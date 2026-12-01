@@ -1,7 +1,12 @@
 {
-  "_hinweis": "Wird mit /init passend zum Stack ausgefüllt. Die Factory nutzt diese Befehle in jedem Job.",
-  "install": "",
-  "dev": "",
-  "preview": "",
-  "checks": {}
+  "install": "npm ci",
+  "dev": "npm run dev -- --port $PORT --strictPort --host 0.0.0.0",
+  "preview": "npm run build && npm run preview -- --port $PORT --strictPort --host 0.0.0.0",
+  "checks": {
+    "lint": "npm run lint",
+    "typecheck": "npm run typecheck",
+    "test": "npm test",
+    "e2e": "npm run e2e",
+    "build": "npm run build"
+  }
 }

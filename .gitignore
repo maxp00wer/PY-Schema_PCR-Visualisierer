@@ -1,5 +1,18 @@
 node_modules/
+dist/
+dist-ssr/
+*.local
+*.log
 .env
 .env.*
 !.env.example
 .DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/

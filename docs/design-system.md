@@ -1,12 +1,46 @@
-# Design-System
+# Design-System: Schema-Lupe
 
-> Wird mit `/init` festgelegt. Die Factory nutzt es für jede Oberfläche.
+**Gefühl:** präzise. Ruhig und dicht wie eine gute IDE, ein Werkzeug für Fachleute, nicht verspielt. Bewusst kein SAP-Blau, keine SAP-Optik.
 
 ## Farben
-_Primär, Sekundär, Hintergrund, Text, Fehler, Erfolg (Hex-Werte)_
+
+### Basis
+| Rolle | Hell | Dunkel |
+|---|---|---|
+| Primär (Petrol) | `#0F766E` | `#2DD4BF` |
+| Hintergrund | `#FFFFFF` | `#0B0F14` |
+| Fläche (Panels, Karten) | `#F8FAFC` | `#111827` |
+| Rahmen | `#E2E8F0` | `#1F2937` |
+| Text | `#0F172A` | `#E5E7EB` |
+| Text gedämpft | `#64748B` | `#9CA3AF` |
+| Fehler | `#DC2626` | `#F87171` |
+| Warnung (z. B. unbekannte Zeile) | `#CA8A04` | `#FACC15` |
+| Erfolg | `#16A34A` | `#4ADE80` |
+
+### Elementtypen (überall gleich: Diagramm-Knoten, Badges, Suchtreffer, Legende)
+| Typ | Hell | Dunkel | Darstellung |
+|---|---|---|---|
+| Schema | `#0F766E` | `#2DD4BF` | Knoten mit durchgezogenem Rand |
+| Unterschema | `#0F766E` | `#2DD4BF` | gestrichelter Rand, Aufklapp-Pfeil |
+| PCR | `#7C3AED` | `#A78BFA` | |
+| Funktion | `#2563EB` | `#60A5FA` | |
+| Operation | `#B45309` | `#FBBF24` | |
+| Lohnart | `#15803D` | `#4ADE80` | |
+
+Farben nie allein als Bedeutungsträger: Jeder Typ hat zusätzlich ein Kürzel-Badge (SCH, USC, PCR, FKT, OP, LA). Kontrast mind. WCAG AA. Später (Diff): hinzugefügt/entfernt/geändert als Hintergrundtönung + Symbol (+ − ~).
 
 ## Typografie
-_Schriften, Größen, Gewichte_
+- **Oberfläche:** Inter (via `@fontsource/inter`), 14 px Basis, Gewichte 400/500/600
+- **Code** (Schemazeilen, PCR-Code, Lohnarten, Operationen): JetBrains Mono (via `@fontsource/jetbrains-mono`), 13 px
+- Größen: 12 (Meta) · 14 (Text) · 16 (Abschnitt) · 20 (Seitentitel). Kein Text über 24 px.
+- SAP-Bezeichner immer in Mono und unverändert (Groß-/Kleinschreibung, führende `/`).
 
 ## Komponenten
-_UI-Bibliothek, Abstände, Ecken, Schatten, Stil (z. B. ruhig und professionell)_
+- **Bibliothek:** shadcn/ui, Tailwind-Tokens aus den Farben oben (CSS-Variablen für hell/dunkel)
+- **Modus:** Hell/Dunkel, Standard folgt dem System, Umschalter in der Kopfzeile
+- **Ecken:** 6 px (`rounded-md`), Badges 4 px
+- **Schatten:** kaum; nur Popover/Dialoge. Flächen trennen sich über Rahmen.
+- **Abstände:** kompakt, 4-px-Raster; Tabellen- und Listenzeilen 28–32 px hoch
+- **Layout:** IDE-Dreispalter: links Navigation/Suche (~280 px, einklappbar), Mitte Diagramm, rechts Detailansicht (~400 px, einklappbar). Kopfzeile mit Dateiname, Suche, Modus-Umschalter.
+- **Leerer Zustand:** großes Drop-Feld „RPDASC00-Export hierher ziehen“ + Hinweis, dass nichts hochgeladen wird
+- **Interaktion:** alles per Tastatur bedienbar; `/` oder `Strg+K` fokussiert die Suche; sichtbarer Fokusring in Primärfarbe
