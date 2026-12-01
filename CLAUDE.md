@@ -20,3 +20,17 @@ Dieses Projekt läuft über die **Software Factory**.
 ## Regeln
 - Erst die Spec, dann die Umsetzung. Kein Feature ohne `spec.md`.
 - Commits: `typ(PROJ-X): Beschreibung`
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues dieses Repos (über `gh`); `factory`/`factory:*`-Labels gehören der Software Factory. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Standard-Vokabular: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` + `docs/adr/` im Repo-Root. See `docs/agents/domain.md`.
