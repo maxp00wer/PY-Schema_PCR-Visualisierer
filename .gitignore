@@ -16,3 +16,6 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
+
+# Echte (anonymisierte) Exporte: nur lokal, nie committen
+fixtures/private/
