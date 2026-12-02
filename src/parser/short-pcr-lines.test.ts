@@ -37,13 +37,31 @@ describe('addExport: short PCR lines (unconverted export)', () => {
     expect(diagnoses.filter((d) => d.kind === 'unknown-line').map((d) => [d.sources[0].line, d.text])).toEqual([
       [18, 'Kurzer Fremdtext'],
       [19, '*** Listenende ***'],
+      [23, 'SUMMEN1234'],
+      [24, 'ABCDEFGHIJ'],
+    ])
+  })
+
+  it('reads a short line only in the context of a PCR line with the same name', () => {
+    const { stand } = load()
+
+    expect(stand.pcrs.has('SUMM')).toBe(false)
+    expect(stand.pcrs.has('ABCD')).toBe(false)
+  })
+
+  it('reads a short PCR line with a blank ESG', () => {
+    const zb01 = load().stand.pcrs.get('ZB01')!
+
+    expect(zb01.lines.map((l) => [l.source.line, l.esg, l.wageType, l.variableKey])).toEqual([
+      [21, '', '****', ''],
+      [22, '', '****', '*'],
     ])
   })
 
   it('keeps a short PCR name without its padding blanks', () => {
     const { stand } = load()
 
-    expect([...stand.pcrs.keys()]).toEqual(['ZW3', 'ZV03', 'ZD01'])
+    expect([...stand.pcrs.keys()]).toEqual(['ZW3', 'ZV03', 'ZD01', 'ZB01'])
     expect(stand.pcrs.get('ZW3')!.lines.map((l) => l.pcr)).toEqual(['ZW3', 'ZW3', 'ZW3'])
     expect(stand.pcrs.get('ZW3')!.lines[0].raw).toBe('ZW3 *****         DOUTWPINWID')
   })

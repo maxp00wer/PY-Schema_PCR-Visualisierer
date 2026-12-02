@@ -17,5 +17,10 @@ ZT96 005 PIT   ZW3  GEN                Kurzer PCR-Name ohne folgenden Block
 ZT96 006 COM                           Fremdzeilen
 Kurzer Fremdtext
 *** Listenende ***
+ZT96 007 PIT   ZB01 GEN                Kurze PCR-Zeile mit leerem ESG
+ZB01 ****         DOUTWPINWID
+ZB01 *****
+SUMMEN1234
+ABCDEFGHIJ
 
 --------------------------------------------------------------------------------

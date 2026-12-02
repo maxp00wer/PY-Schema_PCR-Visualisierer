@@ -11,20 +11,31 @@ const PCR_LINE = /^[^\s\t][^\t]{3}[A-Za-z0-9* ][^\t]{4}[^\t]{8}[ 0-9A-Z][ DPZ][^
  * Short PCR line: ends before the line type (column 18), i.e. without
  * operations, e.g. `DOV34*****` or `XW3 ******`. Stricter than the full raster
  * so that short foreign text stays an unknown line: name of up to 4 characters
- * (no `*`, padded with trailing blanks), ESG and wage type (upper case, digits,
- * `*`, `/`), at most variable key and sequence number, no lower-case letters.
+ * (no `*`, padded with trailing blanks), ESG (may be blank, as in the full
+ * raster) and wage type (upper case, digits, `*`, `/`), at most variable key and
+ * sequence number, no lower-case letters. It is only read in PCR context, see
+ * {@link parsePcrLine}.
  */
-const SHORT_PCR_LINE = /^(?:[^\s*]{4}|[^\s*]{3} |[^\s*]{2} {2}|[^\s*] {3})[A-Z0-9*][A-Z0-9*/]{4}[^\ta-z]{0,9}$/
+const SHORT_PCR_LINE = /^(?:[^\s*]{4}|[^\s*]{3} |[^\s*]{2} {2}|[^\s*] {3})[A-Z0-9* ][A-Z0-9*/]{4}[^\ta-z]{0,9}$/
 export const OPS_START = 19
 const FIELD = 10
 
 /** Operation names, longest first (longest match wins: `ADDWTE` before `ADDWT`). */
 const NAMES = OPERATIONS.map((o) => o.name).sort((a, b) => b.length - a.length)
 
-/** Returns the PCR line, or undefined if the line does not fit the PCR raster. */
-export function parsePcrLine(raw: string, source: SourceRef): PcrLine | undefined {
+/**
+ * Returns the PCR line, or undefined if the line does not fit the PCR raster.
+ * A short line (ending before the line type) is only a PCR line in PCR context:
+ * `currentPcr`, the name of the PCR whose lines directly precede it (ignoring
+ * blank, separator and header lines), must be its name. So short foreign text
+ * like `SUMMEN1234` stays an unknown line.
+ */
+export function parsePcrLine(raw: string, source: SourceRef, currentPcr?: string): PcrLine | undefined {
   const line = raw.trimEnd()
-  const fits = line.length < OPS_START ? SHORT_PCR_LINE.test(line) : PCR_LINE.test(line)
+  const fits =
+    line.length < OPS_START
+      ? SHORT_PCR_LINE.test(line) && line.slice(0, 4).trimEnd() === currentPcr
+      : PCR_LINE.test(line)
   if (!fits) return undefined
 
   const operations: Operation[] = []
