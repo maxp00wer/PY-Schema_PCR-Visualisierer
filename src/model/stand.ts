@@ -10,7 +10,7 @@ export function emptyStand(): Stand {
     calls: [],
     missing: [],
     diagnoses: [],
-    index: { operations: new Map(), wageTypes: new Map() },
+    index: { calls: new Map(), operations: new Map(), wageTypes: new Map() },
   }
 }
 

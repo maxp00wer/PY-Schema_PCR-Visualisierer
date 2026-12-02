@@ -1,6 +1,7 @@
 import type { Export, Pcr, Schema, Stand } from '@/model'
 import { findMissing, missingDiagnoses } from './missing'
 import type { ParsedExport } from './parse-export'
+import { buildXrefIndex } from './xref-index'
 
 /**
  * Merges a parsed export into a Stand and returns a new Stand.
@@ -56,11 +57,12 @@ function derive(stand: Stand): Stand {
     stand.calls.filter((c) => c.from.kind === 'schema-line' && c.to.kind === 'schema').map((c) => c.to.name),
   )
   const missing = findMissing(stand)
-  return {
+  const derived: Stand = {
     ...stand,
     mainSchemas: [...stand.schemas.keys()].filter((name) => !called.has(name)),
     missing,
     // Missing-object diagnoses depend on the whole Stand: recompute them (they vanish once the object is loaded).
     diagnoses: [...stand.diagnoses.filter((d) => d.kind !== 'missing-object'), ...missingDiagnoses(stand, missing)],
   }
+  return { ...derived, index: buildXrefIndex(derived) }
 }

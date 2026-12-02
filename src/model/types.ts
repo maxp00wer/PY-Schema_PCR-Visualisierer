@@ -170,20 +170,46 @@ export interface Diagnosis {
   readonly subject?: string
 }
 
-/** Entry of the cross-reference index. */
+/**
+ * Entry of the cross-reference index for an operation or wage type: the PCR
+ * line it occurs in (authoritative lines only).
+ */
 export interface XrefHit {
   readonly pcr: string
+  readonly line: PcrLine
+  /** Fundstelle of the PCR line. */
   readonly source: SourceRef
-  /** Reachable from the main schemas only via deactivated calls. */
+  /**
+   * „Nur über deaktivierte Aufrufe erreichbar“: reachable from the main schemas,
+   * but only via paths that contain a deactivated call. False for objects that
+   * are reachable via an active path and for objects that are not reachable at all.
+   */
   readonly onlyViaDeactivated: boolean
 }
 
+/** Rolle of a wage type: verarbeitet (wage type field) or erzeugt (operand of a writing operation). */
 export type WageTypeRole = 'processed' | 'generated'
 
-/** Querverweis-Index (built for the whole Stand after every addition). */
+export interface WageTypeHit extends XrefHit {
+  readonly role: WageTypeRole
+}
+
+/** Entry of the cross-reference index for a call. */
+export interface CallHit extends Call {
+  /** The called object is in no export (Fehlendes Objekt). */
+  readonly missing: boolean
+  /** The calling schema or PCR is reachable from the main schemas only via deactivated calls. */
+  readonly onlyViaDeactivated: boolean
+}
+
+/** Querverweis-Index (rebuilt for the whole Stand after every addition). Keys in order of first appearance. */
 export interface XrefIndex {
+  /** Name of the called schema or PCR → its calls. */
+  readonly calls: ReadonlyMap<string, readonly CallHit[]>
+  /** Operation name (raw text for unknown operations) → PCR lines using it. */
   readonly operations: ReadonlyMap<string, readonly XrefHit[]>
-  readonly wageTypes: ReadonlyMap<string, readonly (XrefHit & { readonly role: WageTypeRole })[]>
+  /** Wage type → PCR lines processing or generating it. */
+  readonly wageTypes: ReadonlyMap<string, readonly WageTypeHit[]>
 }
 
 /** Stand: everything merged from one or more exports. */
