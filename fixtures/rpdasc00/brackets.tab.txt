@@ -1,0 +1,23 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZT50	001	COM						Verschachtelte Klammern
+ZT50	002	BLOCK	BEG					Äußerer Block
+ZT50	003	IF						Bedingung
+ZT50	004	WPBP						
+ZT50	005	ELSE						
+ZT50	006	LPBEG						Schleife
+ZT50	007	PRINT	NP	IT				
+ZT50	008	LPEND						
+ZT50	009	ENDIF						
+ZT50	010	BLOCK	END					
+ZT50	011	BLOCK	BEG				*	Deaktivierter Blockanfang
+
+--------------------------------------------------------------------------------
+
+ZT51	001	COM						Defekte Klammern
+ZT51	002	BLOCK	BEG					Nie geschlossen
+ZT51	003	WPBP						
+ZT51	004	ENDIF						Ende ohne Anfang
+
+--------------------------------------------------------------------------------

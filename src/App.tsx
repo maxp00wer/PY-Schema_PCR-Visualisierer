@@ -1,35 +1,87 @@
-import { FileText } from 'lucide-react'
+import { useState } from 'react'
+import { Plus } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { Toaster } from '@/components/ui/sonner'
+import { DetailPanel } from '@/features/import/detail-panel'
+import { DiagnosesList } from '@/features/import/diagnoses-list'
+import { EmptyState } from '@/features/import/empty-state'
+import { FilePickerButton } from '@/features/import/file-picker-button'
+import { OverviewTree } from '@/features/import/overview-tree'
+import { ResetButton } from '@/features/import/reset-button'
+import type { Selection } from '@/features/import/selection'
+import { useImport } from '@/features/import/use-import'
+import { useWindowDrop } from '@/features/import/use-window-drop'
 import { de } from '@/i18n/de'
+import { cn } from '@/lib/utils'
+import { isEmptyStand } from '@/model'
 
 export default function App() {
+  const { stand, addFiles, reset } = useImport()
+  const [selection, setSelection] = useState<Selection>()
+  const empty = isEmptyStand(stand)
+  const dragging = useWindowDrop(addFiles)
+  const showDiagnoses = !empty && selection?.kind === 'diagnoses'
+
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b px-3 sm:px-4">
         <h1 className="text-base font-semibold text-primary">{de.app.name}</h1>
-        <span className="text-xs text-muted-foreground">{de.app.tagline}</span>
-        <div className="ml-auto">
+        <span className="hidden text-xs text-muted-foreground md:inline">{de.app.tagline}</span>
+        <div className="ml-auto flex items-center gap-2">
+          <FilePickerButton variant="outline" size="sm" onFiles={addFiles}>
+            <Plus aria-hidden />
+            <span className="sr-only sm:not-sr-only">{de.header.addFiles}</span>
+          </FilePickerButton>
+          {!empty && (
+            <ResetButton
+              onConfirm={() => {
+                setSelection(undefined)
+                reset()
+              }}
+            />
+          )}
           <ThemeToggle />
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        <aside aria-label={de.shell.navigation} className="w-[280px] shrink-0 border-r bg-card p-3">
-          <p className="text-xs text-muted-foreground">{de.shell.emptyNavigation}</p>
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto md:flex-row md:overflow-visible">
+        <aside aria-label={de.shell.navigation} className="shrink-0 border-b bg-card p-3 md:w-[280px] md:overflow-auto md:border-r md:border-b-0">
+          {empty ? (
+            <p className="text-xs text-muted-foreground">{de.shell.emptyNavigation}</p>
+          ) : (
+            <OverviewTree stand={stand} selection={selection} onSelect={setSelection} />
+          )}
         </aside>
 
-        <main aria-label={de.shell.diagram} className="flex min-w-0 flex-1 items-center justify-center p-6">
-          <div className="flex max-w-md flex-col items-center gap-3 rounded-lg border-2 border-dashed p-10 text-center">
-            <FileText className="size-8 text-muted-foreground" aria-hidden />
-            <h2 className="text-base font-medium">{de.emptyState.title}</h2>
-            <p className="text-sm text-muted-foreground">{de.emptyState.hint}</p>
-          </div>
+        <main
+          aria-label={de.shell.diagram}
+          className={cn(
+            'flex min-w-0 flex-1 p-4 md:overflow-auto md:p-6',
+            showDiagnoses ? 'items-start justify-center' : 'items-center justify-center',
+          )}
+        >
+          {empty ? (
+            <EmptyState onFiles={addFiles} />
+          ) : showDiagnoses ? (
+            <DiagnosesList stand={stand} current={selection.index} />
+          ) : (
+            <p className="max-w-md text-center text-sm text-muted-foreground">{de.diagramPlaceholder}</p>
+          )}
         </main>
 
-        <aside aria-label={de.shell.details} className="w-[400px] shrink-0 border-l bg-card p-3">
-          <p className="text-xs text-muted-foreground">{de.shell.emptyDetails}</p>
+        <aside aria-label={de.shell.details} className="shrink-0 border-t bg-card p-3 md:w-[400px] md:overflow-auto md:border-t-0 md:border-l">
+          <DetailPanel stand={stand} selection={selection} />
         </aside>
       </div>
+      {dragging && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-2 border-dashed border-primary bg-background/80"
+        >
+          <p className="text-base font-medium text-primary">{de.dropOverlay}</p>
+        </div>
+      )}
+      <Toaster position="bottom-right" />
     </div>
   )
 }

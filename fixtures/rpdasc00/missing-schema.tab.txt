@@ -1,0 +1,9 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZT20	001	COM						Schema mit fehlendem Unterschema
+ZT20	002	COPY	ZT29					Nicht exportiertes Unterschema
+ZT20	003	COPY	ZT29				*	Erneuter Aufruf, deaktiviert
+ZT20	004	WPBP						
+
+--------------------------------------------------------------------------------

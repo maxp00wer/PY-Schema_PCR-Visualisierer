@@ -1,0 +1,19 @@
+import { FileText, Upload } from 'lucide-react'
+import { de } from '@/i18n/de'
+import { FilePickerButton } from './file-picker-button'
+
+/** Centre of the empty Stand: drop field look, file selection and privacy notes. */
+export function EmptyState({ onFiles }: { onFiles: (files: File[]) => void }) {
+  return (
+    <div className="flex max-w-md flex-col items-center gap-3 rounded-lg border-2 border-dashed p-6 text-center sm:p-10">
+      <FileText className="size-8 text-muted-foreground" aria-hidden />
+      <h2 className="text-base font-medium">{de.emptyState.title}</h2>
+      <FilePickerButton onFiles={onFiles}>
+        <Upload aria-hidden />
+        {de.emptyState.pickFiles}
+      </FilePickerButton>
+      <p className="text-sm text-muted-foreground">{de.emptyState.hint}</p>
+      <p className="text-sm text-muted-foreground">{de.emptyState.noStorage}</p>
+    </div>
+  )
+}

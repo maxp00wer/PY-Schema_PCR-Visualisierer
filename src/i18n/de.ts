@@ -2,6 +2,11 @@
  * All UI texts (German). No hard-coded strings in JSX.
  * Keep keys stable so an English file can be added later.
  */
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`
+}
+
 export const de = {
   app: {
     name: 'Schema-Lupe',
@@ -12,11 +17,101 @@ export const de = {
     diagram: 'Diagramm',
     details: 'Details',
     emptyNavigation: 'Noch keine Datei geladen.',
-    emptyDetails: 'Element im Diagramm auswählen, um Details zu sehen.',
+    emptyDetails: 'Element in der Übersicht auswählen, um Details zu sehen.',
   },
   emptyState: {
     title: 'RPDASC00-Export hierher ziehen',
     hint: 'Die Datei wird nur in deinem Browser gelesen. Nichts wird hochgeladen.',
+    noStorage: 'Nichts wird gespeichert, auch nicht im Browser. Nach dem Neuladen der Seite ist der Stand weg.',
+    pickFiles: 'Datei auswählen',
+  },
+  header: {
+    addFiles: 'Datei hinzufügen',
+    reset: 'Neu beginnen',
+  },
+  resetDialog: {
+    title: 'Neu beginnen?',
+    description:
+      'Der Stand wird geleert, alle geladenen Exporte verschwinden. Es ist nichts gespeichert: Um weiterzuarbeiten, musst du die Dateien erneut laden.',
+    cancel: 'Abbrechen',
+    confirm: 'Neu beginnen',
+  },
+  dropOverlay: 'Dateien loslassen, um sie zum Stand hinzuzufügen',
+  diagramPlaceholder: 'Hier erscheint später das Ablaufdiagramm. Wähle links ein Schema oder eine PCR aus.',
+  import: {
+    summary: (c: { exports: number; schemas: number; pcrs: number; diagnoses: number }) =>
+      [
+        plural(c.exports, 'Export', 'Exporte'),
+        plural(c.schemas, 'Schema', 'Schemen'),
+        plural(c.pcrs, 'PCR', 'PCRs'),
+        plural(c.diagnoses, 'Diagnose', 'Diagnosen'),
+      ].join(', '),
+    rejected: (fileName: string) => `„${fileName}“ wurde nicht geladen`,
+    reasons: {
+      'not-recognized': 'Kein Schema und keine PCR erkannt. Ist das ein RPDASC00-Export?',
+      'too-large': 'Die Datei ist größer als 20 MB.',
+      'already-loaded': 'Diese Datei ist bereits geladen.',
+    },
+    readError: 'Die Datei konnte nicht gelesen werden.',
+  },
+  overview: {
+    label: 'Übersicht',
+    /** Accessible name of a group row: label plus number of entries. */
+    groupLabel: (label: string, count: number) => `${label} (${count})`,
+    groups: {
+      exports: 'Exporte',
+      mainSchemas: 'Hauptschemen',
+      schemas: 'Schemen',
+      pcrs: 'PCRs',
+      missing: 'Fehlend',
+      diagnoses: 'Diagnosen',
+    },
+  },
+  badges: {
+    schema: { short: 'SCH', long: 'Schema' },
+    subSchema: { short: 'USC', long: 'Unterschema' },
+    pcr: { short: 'PCR', long: 'PCR' },
+  },
+  diagnosisKinds: {
+    'unknown-line': 'Unbekannte Zeile',
+    'unknown-operation': 'Unbekannte Operation',
+    conflict: 'Konflikt',
+    'missing-object': 'Fehlendes Objekt',
+    'unclosed-bracket': 'Nicht geschlossene Klammer',
+  },
+  diagnosisSeverity: {
+    info: 'Hinweis',
+    warning: 'Warnung',
+  },
+  diagnoses: {
+    label: 'Diagnosenliste',
+    title: 'Diagnosen',
+    group: (kind: string, n: number) => `${kind} (${n})`,
+    none: 'Keine Diagnosen. Jede Zeile wurde erkannt.',
+  },
+  variants: {
+    tab: 'Text mit Tabulatoren',
+    fixed: 'unkonvertiert',
+  },
+  detail: {
+    occurrences: (n: number) => plural(n, 'Fundstelle', 'Fundstellen'),
+    lines: 'Zeilen',
+    sourceRef: (fileName: string, line: number) => `${fileName}:${line}`,
+    deactivated: 'deaktiviert',
+    missing: {
+      status: 'Fehlt im Stand',
+      callers: 'Aufrufer',
+      callerCount: (n: number) => plural(n, 'Aufrufer', 'Aufrufer'),
+    },
+    export: {
+      variant: 'Download-Variante',
+      date: 'Datum',
+      title: 'Titel',
+      objects: 'Gefundene Objekte',
+      objectCount: (schemas: number, pcrs: number) =>
+        `${plural(schemas, 'Schema', 'Schemen')}, ${plural(pcrs, 'PCR', 'PCRs')}`,
+      none: '–',
+    },
   },
   theme: {
     toggle: 'Farbmodus wechseln',

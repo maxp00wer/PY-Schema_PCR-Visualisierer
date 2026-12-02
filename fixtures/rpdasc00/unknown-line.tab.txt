@@ -1,0 +1,5 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+ZT00	001	COM						Schema mit fremder Zeile
+Diese Zeile passt in kein Raster
+ZT00	002	WPBP						Arbeitsplatz/Basisbezüge
