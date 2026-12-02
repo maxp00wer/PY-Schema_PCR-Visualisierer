@@ -2,14 +2,16 @@
 
 Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
 
-## Software Factory coexistence (read first)
+## Software Factory
 
-This repo also runs the Software Factory, which uses GitHub issues and its own labels.
+Dieses Repo läuft über die Software Factory im Workflow **pocock** (Matt Pococks Skills).
 
-- `factory` and every `factory:*` label (`factory:new`, `factory:working`, `factory:review`, …) are owned by the Software Factory. **Never add, remove or change them**, and never close or edit issues carrying the `factory` label. Hand-off to the factory happens only via `/to-factory PROJ-X`.
-- Feature specs (the contract) live in `features/PROJ-X-name/spec.md`, not in issues. Skills that write specs (e.g. `to-spec`) should point the user to `/write-spec PROJ-X` instead of creating a spec issue.
-- `ready-for-agent` means "ready for an AFK agent session", **not** "ready for the factory".
-- Issue titles and bodies in German, matching the rest of the project docs.
+- Neue Features: `/grill-with-docs` → `/to-spec`. Die Spec ist das GitHub-Issue selbst (Abschnitte Problem Statement, Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope). Eine separate `spec.md` ist nicht nötig.
+- `/to-spec` setzt dabei das Label `factory` (Rolle `ready-for-agent`, siehe `triage-labels.md`). Ein Issue mit `factory` startet sofort die Factory: Prüfung, `/to-tickets`, Umsetzung, Abnahme, Pull Request.
+- `factory` nur auf vollständige Specs setzen, sonst lehnt die Factory ab. Bugs gehen ohne Spec: Issue mit `factory`, beschreiben, was falsch ist und was erwartet wird.
+- Die `factory:*`-Status-Labels nie selbst setzen oder entfernen, und Issues mit `factory` weder schließen noch ihren Text ändern. Das macht die Factory.
+- `/write-spec` und `/to-factory` gehören zum alten Workflow und werden hier nicht benutzt.
+- Issue-Titel und -Texte auf Deutsch, wie die übrige Projekt-Doku.
 
 ## Conventions
 

@@ -1,6 +1,6 @@
 # Features
 
-> Zentrale Übersicht. `/init` legt die Feature-Karte an, `/write-spec` die Specs, die Factory pflegt den Status.
+> Zentrale Übersicht. `/factory-init` legt die Feature-Karte an, die Specs entstehen mit `/grill-with-docs` → `/to-spec` als GitHub-Issues, die Factory pflegt den Status.
 
 Nächste freie ID: PROJ-9
 

@@ -3,22 +3,25 @@
 Dieses Projekt läuft über die **Software Factory**.
 
 ## Ablauf
-1. `/init`: einmal zu Beginn. Liest `docs/briefing.md`, legt Vision (`docs/PRD.md`), Stack (`docs/stack.md`), Design (`docs/design-system.md`) und Feature-Karte (`features/INDEX.md`) fest und richtet das Projekt-Grundgerüst ein.
-2. `/write-spec PROJ-X`: Spec für ein Feature im Interview erarbeiten → `features/PROJ-X-name/spec.md`. Die Spec ist der Vertrag.
-3. `/to-factory PROJ-X`: an die Factory übergeben. Die Factory baut, testet und öffnet einen Pull Request.
-4. Pull Request prüfen (inkl. Vorschau-Link) und mergen.
+1. `/factory-init`: einmal zu Beginn. Liest `docs/briefing.md`, legt Vision (`docs/PRD.md`), Stack (`docs/stack.md`), Design (`docs/design-system.md`) und Feature-Karte (`features/INDEX.md`) fest und richtet das Projekt-Grundgerüst ein.
+2. Pro Feature `/grill-with-docs`: Feature im Gespräch klären. Dabei entstehen `GLOSSARY.md` und bei harten Entscheidungen ADRs in `docs/adr/`. Committen und pushen.
+3. `/to-spec` in derselben Sitzung (kein `/clear` davor): Die Spec wird ein GitHub-Issue mit Label `factory`. Die Factory prüft, zerlegt in Tickets, baut, testet und öffnet einen Pull Request.
+4. Pull Request prüfen (inkl. Vorschau-Link) und mergen, danach `/retro`.
+
+`/write-spec` und `/to-factory` gehören zum alten Workflow und werden hier nicht benutzt.
 
 ## Wo was liegt
 - `docs/briefing.md`: Ausgangslage
 - `docs/PRD.md`: Vision und Ziele
 - `docs/stack.md`: Technik-Entscheidungen und Konventionen (verbindlich für die Factory)
 - `docs/design-system.md`: Gestaltung
-- `features/`: Feature-Karte und pro Feature `spec.md` (du), `design.md` + `qa-report.md` (Factory)
+- `features/INDEX.md`: Feature-Karte (Specs liegen als GitHub-Issues mit Label `factory`)
+- `GLOSSARY.md`, `docs/adr/`: Begriffe und Entscheidungen (aus `/grill-with-docs`)
 - `.factory/setup.json`: wie installiert, gestartet und geprüft wird
 - `.factory/Dockerfile` (optional): zusätzliche Werkzeuge für die Factory, falls der Stack nicht auf Node läuft
 
 ## Regeln
-- Erst die Spec, dann die Umsetzung. Kein Feature ohne `spec.md`.
+- Erst die Spec, dann die Umsetzung. Kein Feature ohne Spec-Issue aus `/to-spec`.
 - Commits: `typ(PROJ-X): Beschreibung`
 
 ## Agent skills
@@ -29,7 +32,7 @@ GitHub Issues dieses Repos (über `gh`); `factory`/`factory:*`-Labels gehören d
 
 ### Triage labels
 
-Standard-Vokabular: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+Standard-Labels, nur `ready-for-agent` heißt hier `factory` (startet die Software Factory). See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
