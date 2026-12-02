@@ -1,4 +1,5 @@
 import type { Diagnosis, Pcr, PcrBranch, PcrLine } from '@/model'
+import { conflictDiagnosis } from './conflict'
 import { OPS_START } from './pcr-line'
 
 /** What was printed between two lines of a PCR block: nothing, a dashed separator or a page break (header). */
@@ -56,13 +57,7 @@ export function mergePcr(
       branches.push(branch)
       addedLines.push(...branch.lines)
     } else if (!sameLines(known.lines, branch.lines)) {
-      conflicts.push({
-        kind: 'conflict',
-        severity: 'warning',
-        sources: [known.lines[0].source, branch.lines[0].source],
-        text: branch.lines[0].raw,
-        subject: next.name,
-      })
+      conflicts.push(conflictDiagnosis(next.name, known.lines[0].source, branch.lines[0].source, branch.lines[0].raw))
     }
   }
   return {
