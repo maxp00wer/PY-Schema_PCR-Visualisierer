@@ -171,3 +171,62 @@ describe('addExport: brackets', () => {
     expect(result.stand.diagnoses).toEqual(expected)
   })
 })
+
+describe.each(['tab', 'fixed'])('addExport: schema printed inline several times (%s)', (variant) => {
+  const file = `schema-repeat.${variant}.txt`
+  const at = (line: number) => ({ fileName: file, line })
+
+  it('merges an identical repetition silently: lines once, first Fundstelle authoritative, both occurrences', () => {
+    const stand = load(file)
+    const zt81 = stand.schemas.get('ZT81')!
+
+    expect(zt81.lines.map((l) => [l.lineNo, l.source.line])).toEqual([
+      ['001', 6],
+      ['002', 7],
+      ['003', 10],
+    ])
+    expect(zt81.source).toEqual(at(6))
+    expect(zt81.occurrences).toEqual([at(6), at(12)])
+    expect(stand.schemas.get('ZT80')!.lines.map((l) => l.lineNo)).toEqual(['001', '002', '003', '004', '005', '006'])
+  })
+
+  it('keeps the first of two differing repetitions and reports one conflict with both Fundstellen', () => {
+    const { stand, diagnoses } = accepted(addExport(emptyStand(), fixture(file)))
+    const zt82 = stand.schemas.get('ZT82')!
+
+    expect(zt82.lines.map((l) => [l.lineNo, l.text])).toEqual([
+      ['001', 'Fassung A'],
+      ['002', ''],
+    ])
+    expect(zt82.occurrences).toEqual([at(18), at(21)])
+    expect(diagnoses).toEqual([
+      expect.objectContaining({ kind: 'conflict', severity: 'warning', subject: 'ZT82', sources: [at(18), at(21)] }),
+    ])
+    expect(diagnoses[0].text).toContain('Fassung B')
+  })
+
+  it('records the calls of a repeated schema only once (first occurrence)', () => {
+    const stand = load(file)
+    const calls = stand.calls.map((c) => [
+      c.from.kind === 'schema-line' ? c.from.schema : c.from.pcr,
+      c.to.name,
+      c.source.line,
+    ])
+
+    expect(calls).toEqual([
+      ['ZT80', 'ZT81', 5],
+      ['ZT81', 'ZP80', 7],
+      ['ZT80', 'ZT81', 11],
+      ['ZT80', 'ZT82', 17],
+      ['ZT80', 'ZT82', 20],
+    ])
+  })
+
+  it('recognises a PCR line of exactly 19 characters (line type D without operation)', () => {
+    const zp80 = load(file).pcrs.get('ZP80')!
+
+    expect(zp80.lines[0]).toMatchObject({ raw: 'ZP80*****         D', lineType: 'D', operations: [], source: at(8) })
+    expect(zp80.lines).toHaveLength(2)
+    expect(zp80.occurrences).toEqual([at(8), at(14)])
+  })
+})

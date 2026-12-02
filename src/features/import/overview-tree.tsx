@@ -129,7 +129,7 @@ export function OverviewTree({ stand, selection, onSelect }: Props) {
             ref={register(key)}
             role="treeitem"
             aria-level={1}
-            aria-label={`${group.label} (${count})`}
+            aria-label={de.overview.groupLabel(group.label, count)}
             aria-expanded={expandable ? open : undefined}
             aria-selected={own ? sameSelection(selection, own) : undefined}
             tabIndex={key === tabStop ? 0 : -1}

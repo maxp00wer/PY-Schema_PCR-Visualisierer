@@ -16,7 +16,7 @@ const NAMES = OPERATIONS.map((o) => o.name).sort((a, b) => b.length - a.length)
 /** Returns the PCR line, or undefined if the line does not fit the PCR raster. */
 export function parsePcrLine(raw: string, source: SourceRef): PcrLine | undefined {
   const line = raw.trimEnd()
-  if (line.length <= OPS_START || !PCR_LINE.test(line)) return undefined
+  if (line.length < OPS_START || !PCR_LINE.test(line)) return undefined
 
   const operations: Operation[] = []
   let comment = ''

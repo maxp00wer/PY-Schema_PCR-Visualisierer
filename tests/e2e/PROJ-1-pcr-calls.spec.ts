@@ -31,7 +31,7 @@ test('missing PCRs appear in the group Fehlend and a click shows their callers w
   await expect(details.getByRole('heading', { name: 'ZP69' })).toBeVisible()
   await expect(details.getByText('Fehlt im Stand')).toBeVisible()
   await expect(callers).toHaveCount(2)
-  await expect(callers.nth(0)).toContainText(/ZT60 006 PIT\s+ZP69/)
+  await expect(callers.nth(0)).toContainText(/ZT60\s+006\s+PIT\s+ZP69/)
   await expect(callers.nth(0)).toContainText('pcr-calls.tab.txt:13')
   await expect(callers.nth(1)).toContainText('deaktiviert')
   await expect(callers.nth(1)).toContainText('pcr-calls.tab.txt:14')

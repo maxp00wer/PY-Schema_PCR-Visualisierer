@@ -9,7 +9,7 @@ export function decodeExport(bytes: Uint8Array): string {
   } catch {
     text = windows1252.decode(bytes)
   }
-  return text.startsWith('﻿') ? text.slice(1) : text
+  return text.startsWith('\uFEFF') ? text.slice(1) : text
 }
 
 /** Splits text into lines, accepting CRLF and LF. */

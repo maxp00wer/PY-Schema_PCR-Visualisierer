@@ -37,6 +37,7 @@ Hier liegen die Eingabedateien für Parser- und E2E-Tests.
 | `missing-schema-reload.<tab\|fixed>.txt` | das in `missing-schema` fehlende Unterschema `ZT29` zum Nachladen |
 | `xref-index.<tab\|fixed>.txt` | `ZT70` für den Querverweis-Index: `ZP70` aktiv gerufen (`ADDWT1000`, `ADDWTE****`, Lohnart `1000`, unbekannte Operation `ZZZ99`, `ADDWT*`), `ZP71` nur über deaktiviertes `ACTIO` (Lohnart `2000`, `SUBWT2001`, `PCY ZP73`), `ZP73` (`ADDNA/101`), `ZP72` deaktiviert und zusätzlich aktiv gerufen (`ZZZ99`) |
 | `realistic.<tab\|fixed>.txt` | mittelgroßes „realistisches“ Schema für E2E: Hauptschemen `ZRAB` (Unterschemen `ZRIN`, `ZRBR`, `ZRNE`, `ZRAU`, zwei Seiten) und `ZRZT`, 11 PCRs (`ZR01`…`ZR40`, `PCY`/`GCY`, ESG-Varianten, identisch wiederholtes `ZR10`), je eine Diagnose jeder Art: unbekannte Zeile (60), unbekannte Operation `QQQ99` (27), Konflikt `ZR20` (38/45), fehlende Objekte `ZR29` und `ZRUE`, offenes `LPBEG` (43) |
+| `schema-repeat.<tab\|fixed>.txt` | `ZT80` ruft `ZT81` zweimal per `COPY` (beide Male inline identisch gedruckt, darin `PIT ZP80` mit 19 Zeichen langer PCR-Zeile `ZP80*****         D`) und `ZT82` zweimal (zweiter Druck mit anderem Text in `001`: Konflikt 18/21) |
 | `empty.txt` | leere Datei |
 | `foreign-text.txt` | Fremdtext (kein RPDASC00) |
 | `binary.bin` | Binärdaten |

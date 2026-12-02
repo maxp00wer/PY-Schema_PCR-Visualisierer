@@ -22,7 +22,17 @@ function coveredLines(stand: Stand, fileName: string, lines: readonly string[]):
   const add = (source: SourceRef) => {
     if (source.fileName === fileName) covered.add(source.line)
   }
-  for (const schema of stand.schemas.values()) schema.lines.forEach((l) => add(l.source))
+  for (const schema of stand.schemas.values()) {
+    schema.lines.forEach((l) => add(l.source))
+    // A repeated print of a schema is recorded as an occurrence (or conflict) at its first line;
+    // it extends over the following lines of that schema (interrupted by inline sub-schemas).
+    const starts = schema.occurrences.filter((o) => o.fileName === fileName).map((o) => o.line)
+    starts.forEach((start, i) => {
+      for (let line = start; line < (starts[i + 1] ?? lines.length + 1); line++) {
+        if (lines[line - 1].startsWith(schema.name)) covered.add(line)
+      }
+    })
+  }
   for (const diagnosis of stand.diagnoses) diagnosis.sources.forEach(add)
   for (const pcr of stand.pcrs.values()) {
     pcr.lines.forEach((l) => add(l.source))

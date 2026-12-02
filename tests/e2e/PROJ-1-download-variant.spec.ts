@@ -35,6 +35,8 @@ test('a fixed-width Windows-1252 export is recognised and shows its download var
   await schemaItem.click()
   const lines = details.getByRole('listitem')
   await expect(lines).toHaveCount(7)
-  await expect(lines.nth(5)).toContainText('006 PRINT NP   IT   X    1    * Deaktivierte Druckausgabe')
+  expect(await lines.nth(5).locator('code').textContent()).toBe(
+    'ZT00 006 PRINT NP   IT   X    1    *   Deaktivierte Druckausgabe',
+  )
   await expect(lines.nth(5)).toContainText('single-schema-windows-1252.fixed.txt:9')
 })

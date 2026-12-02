@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { de } from '@/i18n/de'
 
@@ -13,15 +14,12 @@ const COLORS: Record<BadgeType, string> = {
 export function TypeBadge({ type, className }: { type: BadgeType; className?: string }) {
   const { short, long } = de.badges[type]
   return (
-    <span
+    <Badge
+      variant="outline"
       title={long}
-      className={cn(
-        'inline-flex h-4 shrink-0 items-center rounded-sm border px-1 font-mono text-[10px] font-medium leading-none',
-        COLORS[type],
-        className,
-      )}
+      className={cn('rounded-sm px-1 font-mono text-xs leading-none', COLORS[type], className)}
     >
       {short}
-    </span>
+    </Badge>
   )
 }

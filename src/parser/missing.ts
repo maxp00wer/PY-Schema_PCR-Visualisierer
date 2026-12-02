@@ -1,4 +1,4 @@
-import type { Call, Diagnosis, MissingObject, SourceRef, Stand } from '@/model'
+import { sameSource, type Call, type Diagnosis, type MissingObject, type SourceRef, type Stand } from '@/model'
 
 /**
  * Fehlende Objekte of the whole Stand: call targets that are in no export,
@@ -30,9 +30,8 @@ export function missingDiagnoses(stand: Pick<Stand, 'schemas' | 'pcrs'>, missing
 }
 
 function rawLineAt(stand: Pick<Stand, 'schemas' | 'pcrs'>, source: SourceRef): string {
-  const same = (s: SourceRef) => s.fileName === source.fileName && s.line === source.line
   for (const owner of [...stand.schemas.values(), ...stand.pcrs.values()]) {
-    const line = (owner.lines as readonly { raw: string; source: SourceRef }[]).find((l) => same(l.source))
+    const line = (owner.lines as readonly { raw: string; source: SourceRef }[]).find((l) => sameSource(l.source, source))
     if (line) return line.raw
   }
   return ''

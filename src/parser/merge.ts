@@ -1,7 +1,8 @@
-import type { Diagnosis, Export, Pcr, Schema, SchemaLine, Stand } from '@/model'
+import type { Diagnosis, Export, Pcr, Schema, Stand } from '@/model'
 import { findMissing, missingDiagnoses } from './missing'
 import type { ParsedExport } from './parse-export'
 import { sameLines } from './pcr-blocks'
+import { sameSchemaLines } from './schema-blocks'
 import { buildXrefIndex } from './xref-index'
 
 /**
@@ -16,23 +17,8 @@ export function mergeExport(
   hash: string,
 ): { stand: Stand; diagnoses: Diagnosis[] } {
   const conflicts: Diagnosis[] = []
-
-  const schemas = new Map(stand.schemas)
-  for (const schema of parsed.schemas) {
-    const existing = schemas.get(schema.name)
-    if (existing && !sameSchemaLines(existing.lines, schema.lines)) {
-      conflicts.push(conflict(existing, schema, schema.lines[0].raw))
-    }
-    schemas.set(schema.name, existing ? addOccurrence(existing, schema) : schema)
-  }
-  const pcrs = new Map(stand.pcrs)
-  for (const pcr of parsed.pcrs) {
-    const existing = pcrs.get(pcr.name)
-    if (existing && !sameLines(existing.lines, pcr.lines)) {
-      conflicts.push(conflict(existing, pcr, pcr.lines[0].raw))
-    }
-    pcrs.set(pcr.name, existing ? addOccurrence(existing, pcr) : pcr)
-  }
+  const schemas = mergeObjects(stand.schemas, parsed.schemas, (a, b) => sameSchemaLines(a.lines, b.lines), conflicts)
+  const pcrs = mergeObjects(stand.pcrs, parsed.pcrs, (a, b) => sameLines(a.lines, b.lines), conflicts)
 
   const exp: Export = {
     fileName: parsed.fileName,
@@ -82,11 +68,20 @@ function newCalls(stand: Stand, parsed: ParsedExport) {
   )
 }
 
-/** Schema content = sequence of its schema lines (fields only: raw text and Fundstelle differ between exports). */
-function sameSchemaLines(a: readonly SchemaLine[], b: readonly SchemaLine[]): boolean {
-  const key = (l: SchemaLine) =>
-    [l.lineNo, l.function, l.par1, l.par2, l.par3, l.par4, l.deactivated, l.text].join('\u0000')
-  return a.length === b.length && a.every((line, i) => key(line) === key(b[i]))
+/** Adds objects by name: the first occurrence stays, a differing repetition is reported in `conflicts`. */
+function mergeObjects<T extends Schema | Pcr>(
+  existing: ReadonlyMap<string, T>,
+  added: readonly T[],
+  same: (a: T, b: T) => boolean,
+  conflicts: Diagnosis[],
+): Map<string, T> {
+  const merged = new Map(existing)
+  for (const next of added) {
+    const first = merged.get(next.name)
+    if (first && !same(first, next)) conflicts.push(conflict(first, next, next.lines[0].raw))
+    merged.set(next.name, first ? addOccurrence(first, next) : next)
+  }
+  return merged
 }
 
 function conflict(existing: Schema | Pcr, next: Schema | Pcr, text: string): Diagnosis {

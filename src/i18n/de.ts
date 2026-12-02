@@ -56,6 +56,8 @@ export const de = {
   },
   overview: {
     label: 'Übersicht',
+    /** Accessible name of a group row: label plus number of entries. */
+    groupLabel: (label: string, count: number) => `${label} (${count})`,
     groups: {
       exports: 'Exporte',
       mainSchemas: 'Hauptschemen',

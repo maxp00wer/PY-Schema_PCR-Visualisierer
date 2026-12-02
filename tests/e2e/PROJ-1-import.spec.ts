@@ -64,9 +64,14 @@ test('clicking a schema shows its raw lines with source reference in mono', asyn
   await expect(details.getByText('1 Fundstelle')).toBeVisible()
   const lines = details.getByRole('listitem')
   await expect(lines).toHaveCount(7)
-  await expect(lines.nth(5)).toContainText('006 PRINT NP   IT   X    1    * Deaktivierte Druckausgabe')
+  // The raw line exactly as in the export (tabs kept), muted with its * marker.
+  expect(await lines.nth(5).locator('code').textContent()).toBe(
+    'ZT00\t006\tPRINT\tNP\tIT\tX\t1\t*\tDeaktivierte Druckausgabe',
+  )
+  await expect(lines.nth(5)).toHaveClass(/text-muted-foreground/)
   await expect(lines.nth(5)).toContainText('single-schema.tab.txt:9')
   await expect(lines.nth(5).locator('code')).toHaveClass(/font-mono/)
+  await expect(lines.nth(5).locator('code')).toHaveCSS('white-space', 'pre')
 })
 
 test('PCRs appear in their group with count and a click shows their raw lines with source reference', async ({
@@ -126,9 +131,9 @@ test('clicking a missing object shows its callers with Fundstelle', async ({ pag
   await expect(details.getByText('Fehlt im Stand')).toBeVisible()
   const callers = details.getByRole('list', { name: 'Aufrufer' }).getByRole('listitem')
   await expect(callers).toHaveCount(2)
-  await expect(callers.nth(0)).toContainText(/ZT20 002 COPY\s+ZT29/)
+  await expect(callers.nth(0)).toContainText(/ZT20\s+002\s+COPY\s+ZT29/)
   await expect(callers.nth(0)).toContainText('missing-schema.tab.txt:5')
-  await expect(callers.nth(1)).toContainText(/ZT20 003 COPY\s+ZT29/)
+  await expect(callers.nth(1)).toContainText(/ZT20\s+003\s+COPY\s+ZT29/)
   await expect(callers.nth(1)).toContainText('deaktiviert')
   await expect(callers.nth(1)).toContainText('missing-schema.tab.txt:6')
 })
@@ -142,7 +147,7 @@ test('a deactivated schema line is muted and marked with *', async ({ page }) =>
 
   const lines = page.getByRole('complementary', { name: 'Details' }).getByRole('listitem')
   await expect(lines).toHaveCount(4)
-  await expect(lines.nth(2)).toContainText('003 COPY  ZT13                * Deaktiviertes Unterschema')
+  expect(await lines.nth(2).locator('code').textContent()).toBe('ZT10\t003\tCOPY\tZT13\t\t\t\t*\tDeaktiviertes Unterschema')
   await expect(lines.nth(2)).toHaveClass(/text-muted-foreground/)
   await expect(lines.nth(1)).not.toHaveClass(/text-muted-foreground/)
 })

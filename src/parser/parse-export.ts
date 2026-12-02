@@ -1,4 +1,5 @@
 import type { Call, Diagnosis, DownloadVariant, Pcr, PcrLine, Schema, SchemaLine, SourceRef } from '@/model'
+import { groupSchemas } from './schema-blocks'
 import { splitLines } from './decode'
 import { groupPcrs } from './pcr-blocks'
 import { parsePcrLine } from './pcr-line'
@@ -86,11 +87,18 @@ export function parseExport(fileName: string, text: string): ParsedExport {
   })
 
   const pcrs = groupPcrs(pcrBlocks)
-  const schemas = groupSchemas(schemaLines).map((schema) => {
+  const grouped = groupSchemas(schemaLines)
+  const schemas = grouped.schemas.map((schema) => {
     const { brackets, diagnoses: bracketDiagnoses } = buildBrackets(schema.name, schema.lines)
     diagnoses.push(...bracketDiagnoses)
     return { ...schema, brackets }
   })
+
+  // Calls only from the authoritative occurrence of a schema (a repetition adds none).
+  const authoritativeLines = new Set([...grouped.authoritative].map((l) => l.source.line))
+  const schemaCalls = detectSchemaCalls(schemaLines, followingPcrBlocks).filter((c) =>
+    authoritativeLines.has(c.source.line),
+  )
 
   return {
     fileName,
@@ -101,27 +109,9 @@ export function parseExport(fileName: string, text: string): ParsedExport {
     lineCount: lines.length,
     schemas,
     pcrs: pcrs.pcrs,
-    calls: inFileOrder([...detectSchemaCalls(schemaLines, followingPcrBlocks), ...detectPcrCalls(pcrs.pcrs)]),
-    diagnoses: [...diagnoses, ...pcrs.diagnoses],
+    calls: inFileOrder([...schemaCalls, ...detectPcrCalls(pcrs.pcrs)]),
+    diagnoses: [...diagnoses, ...grouped.diagnoses, ...pcrs.diagnoses],
   }
-}
-
-/** Collects schema lines per schema name (not by position in the file). */
-function groupSchemas(lines: readonly SchemaLine[]): Schema[] {
-  const byName = new Map<string, SchemaLine[]>()
-  for (const line of lines) {
-    const bucket = byName.get(line.schema)
-    if (bucket) bucket.push(line)
-    else byName.set(line.schema, [line])
-  }
-  return [...byName].map(([name, schemaLines]) => ({
-    name,
-    text: schemaLines.find((l) => l.text !== '')?.text ?? '',
-    lines: schemaLines,
-    brackets: [],
-    source: schemaLines[0].source,
-    occurrences: [schemaLines[0].source],
-  }))
 }
 
 /** Calls ordered by their Fundstelle (stable: calls of the same line keep their order). */

@@ -2,8 +2,7 @@ import type { ReactNode } from 'react'
 import { TypeBadge } from '@/components/type-badge'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
-import type { Call, Export, MissingObject, Pcr, Schema, SourceRef, Stand } from '@/model'
-import { formatSchemaLine } from './format'
+import { sameSource, type Call, type Export, type MissingObject, type Pcr, type Schema, type SourceRef, type Stand } from '@/model'
 import type { Selection } from './selection'
 
 /** Right column: details of the selected element. */
@@ -35,6 +34,31 @@ function Source({ source }: { source: SourceRef }) {
   )
 }
 
+/** One line of the detail column: original line in mono (tabs kept), optional tag, Fundstelle. Deactivated lines are muted. */
+function SourceRow({
+  text,
+  source,
+  deactivated = false,
+  tag,
+  title,
+}: {
+  text: string
+  source: SourceRef
+  deactivated?: boolean
+  tag?: string
+  title?: string
+}) {
+  return (
+    <li className={cn('flex items-baseline gap-3 py-0.5', deactivated && 'text-muted-foreground')} title={title}>
+      <code className="min-w-0 flex-1 font-mono text-[13px] whitespace-pre [tab-size:8]">{text.trimEnd()}</code>
+      {tag && <span className="shrink-0 text-xs">{tag}</span>}
+      <Source source={source} />
+    </li>
+  )
+}
+
+const rowKey = (source: SourceRef) => `${source.fileName}:${source.line}`
+
 function DetailHeader({ badge, name, text, meta }: { badge: ReactNode; name: string; text: string; meta: string }) {
   return (
     <div className="flex flex-col gap-1 border-b pb-3">
@@ -59,14 +83,13 @@ function SchemaDetail({ schema, main }: { schema: Schema; main: boolean }) {
       />
       <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
         {schema.lines.map((line) => (
-          <li
-            key={`${line.source.fileName}:${line.source.line}`}
-            className={cn('flex items-baseline gap-3 py-0.5', line.deactivated && 'text-muted-foreground')}
+          <SourceRow
+            key={rowKey(line.source)}
+            text={line.raw}
+            source={line.source}
+            deactivated={line.deactivated}
             title={line.deactivated ? de.detail.deactivated : undefined}
-          >
-            <code className="min-w-0 flex-1 font-mono text-[13px] whitespace-pre">{formatSchemaLine(line)}</code>
-            <Source source={line.source} />
-          </li>
+          />
         ))}
       </ul>
     </section>
@@ -84,10 +107,7 @@ function PcrDetail({ pcr }: { pcr: Pcr }) {
       />
       <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
         {pcr.lines.map((line) => (
-          <li key={`${line.source.fileName}:${line.source.line}`} className="flex items-baseline gap-3 py-0.5">
-            <code className="min-w-0 flex-1 font-mono text-[13px] whitespace-pre">{line.raw.trimEnd()}</code>
-            <Source source={line.source} />
-          </li>
+          <SourceRow key={rowKey(line.source)} text={line.raw} source={line.source} />
         ))}
       </ul>
     </section>
@@ -105,32 +125,26 @@ function MissingDetail({ stand, missing }: { stand: Stand; missing: MissingObjec
       />
       <ul aria-label={de.detail.missing.callers} className="flex flex-col overflow-auto">
         {missing.callers.map((call) => (
-          <li
-            key={`${call.source.fileName}:${call.source.line}`}
-            className={cn('flex items-baseline gap-3 py-0.5', call.deactivated && 'text-muted-foreground')}
-          >
-            <code className="min-w-0 flex-1 font-mono text-[13px] whitespace-pre">{callerText(stand, call)}</code>
-            {call.deactivated && <span className="shrink-0 text-xs">{de.detail.deactivated}</span>}
-            <Source source={call.source} />
-          </li>
+          <SourceRow
+            key={rowKey(call.source)}
+            text={callerText(stand, call)}
+            source={call.source}
+            deactivated={call.deactivated}
+            tag={call.deactivated ? de.detail.deactivated : undefined}
+          />
         ))}
       </ul>
     </section>
   )
 }
 
-/** Calling line as printed in the detail column: owner name plus its raw line. */
+/** Calling line as printed in the detail column: its raw line (schema or PCR line), else the caller's name. */
 function callerText(stand: Stand, call: Call): string {
-  if (call.from.kind === 'pcr-line') {
-    const { fileName, line: lineNo } = call.source
-    const line = stand.pcrs
-      .get(call.from.pcr)
-      ?.lines.find((l) => l.source.fileName === fileName && l.source.line === lineNo)
-    return line ? line.raw.trimEnd() : call.from.pcr
-  }
-  const { schema, lineNo } = call.from
-  const line = stand.schemas.get(schema)?.lines.find((l) => l.lineNo === lineNo)
-  return line ? `${schema} ${formatSchemaLine(line)}` : `${schema} ${lineNo}`
+  const owner = call.from.kind === 'pcr-line' ? stand.pcrs.get(call.from.pcr) : stand.schemas.get(call.from.schema)
+  const lines: readonly { raw: string; source: SourceRef }[] = owner?.lines ?? []
+  const line = lines.find((l) => sameSource(l.source, call.source))
+  if (line) return line.raw
+  return call.from.kind === 'pcr-line' ? call.from.pcr : `${call.from.schema} ${call.from.lineNo}`
 }
 
 function ExportDetail({ exp }: { exp: Export }) {

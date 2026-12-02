@@ -8,5 +8,16 @@ export type Selection =
   | { readonly kind: 'diagnoses'; readonly index?: number }
 
 export function sameSelection(a: Selection | undefined, b: Selection): boolean {
-  return a !== undefined && JSON.stringify(a) === JSON.stringify(b)
+  if (a === undefined || a.kind !== b.kind) return false
+  switch (b.kind) {
+    case 'export':
+      return a.kind === 'export' && a.index === b.index
+    case 'schema':
+    case 'pcr':
+      return (a.kind === 'schema' || a.kind === 'pcr') && a.name === b.name
+    case 'missing':
+      return a.kind === 'missing' && a.objectKind === b.objectKind && a.name === b.name
+    case 'diagnoses':
+      return a.kind === 'diagnoses' && a.index === b.index
+  }
 }
