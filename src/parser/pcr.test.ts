@@ -10,9 +10,9 @@ function accepted(result: AddExportResult) {
 
 const load = (name: string) => accepted(addExport(emptyStand(), fixture(name)))
 
-describe('addExport: PCR lines (tab export)', () => {
+describe('addExport: PCR lines (fixed-width export)', () => {
   it('collects the PCR blocks by name, including names with special characters', () => {
-    const { stand } = load('pcr-lines.tab.txt')
+    const { stand } = load('pcr-lines.fixed.txt')
 
     expect([...stand.pcrs.keys()]).toEqual(['ZP01', '>ABH', '=AW;', 'ZP03'])
     expect(stand.exports[0].pcrNames).toEqual(['ZP01', '>ABH', '=AW;', 'ZP03'])
@@ -20,7 +20,7 @@ describe('addExport: PCR lines (tab export)', () => {
   })
 
   it('reads every PCR line field: ESG, wage type, variable key, sequence number and line type', () => {
-    const { stand } = load('pcr-lines.tab.txt')
+    const { stand } = load('pcr-lines.fixed.txt')
     const zp01 = stand.pcrs.get('ZP01')!
 
     expect(zp01.lines[0]).toMatchObject({
@@ -32,7 +32,7 @@ describe('addExport: PCR lines (tab export)', () => {
       lineType: 'D',
       comment: '',
       raw: 'ZP01*****         DAMT?0',
-      source: { fileName: 'pcr-lines.tab.txt', line: 6 },
+      source: { fileName: 'pcr-lines.fixed.txt', line: 6 },
     })
     expect(zp01.lines[1]).toMatchObject({ variableKey: '<', seqNo: '1', lineType: '' })
     expect(stand.pcrs.get('=AW;')!.lines[0]).toMatchObject({
@@ -46,7 +46,7 @@ describe('addExport: PCR lines (tab export)', () => {
   })
 
   it('combines the ESG variants of one PCR into one PCR with several branches', () => {
-    const { stand } = load('pcr-lines.tab.txt')
+    const { stand } = load('pcr-lines.fixed.txt')
     const abh = stand.pcrs.get('>ABH')!
 
     expect(abh.lines.map((l) => l.esg)).toEqual(['*', 'A', 'A'])
@@ -57,7 +57,7 @@ describe('addExport: PCR lines (tab export)', () => {
   })
 
   it('splits operations by longest match, keeps control characters in the operand', () => {
-    const { stand } = load('pcr-lines.tab.txt')
+    const { stand } = load('pcr-lines.fixed.txt')
     const ops = (pcr: string, line: number) =>
       stand.pcrs.get(pcr)!.lines[line].operations.map((o) => [o.name, o.operand, o.known])
 
@@ -80,7 +80,7 @@ describe('addExport: PCR lines (tab export)', () => {
   })
 
   it('keeps a comment at the end of a line as comment and creates no operation for it', () => {
-    const { stand } = load('pcr-lines.tab.txt')
+    const { stand } = load('pcr-lines.fixed.txt')
     const line = stand.pcrs.get('ZP01')!.lines[2]
 
     expect(line.comment).toBe('Kommentar am Zeilenende')
@@ -88,7 +88,7 @@ describe('addExport: PCR lines (tab export)', () => {
   })
 
   it('keeps an unknown operation raw and reports it as hint', () => {
-    const result = load('pcr-lines.tab.txt')
+    const result = load('pcr-lines.fixed.txt')
     const line = result.stand.pcrs.get('ZP03')!.lines[0]
 
     expect(line.operations[0]).toEqual({ name: 'QQQ12', operand: '', known: false, raw: 'QQQ12     ' })
@@ -97,7 +97,7 @@ describe('addExport: PCR lines (tab export)', () => {
       {
         kind: 'unknown-operation',
         severity: 'info',
-        sources: [{ fileName: 'pcr-lines.tab.txt', line: 22 }],
+        sources: [{ fileName: 'pcr-lines.fixed.txt', line: 22 }],
         text: 'ZP03*****          QQQ12     ADDWT*',
         subject: 'QQQ12',
       },
@@ -105,14 +105,14 @@ describe('addExport: PCR lines (tab export)', () => {
   })
 
   it('merges an identical repetition of a PCR in one file silently, the first occurrence stays authoritative', () => {
-    const result = load('pcr-lines.tab.txt')
+    const result = load('pcr-lines.fixed.txt')
     const zp01 = result.stand.pcrs.get('ZP01')!
 
     expect(zp01.lines).toHaveLength(4)
-    expect(zp01.source).toEqual({ fileName: 'pcr-lines.tab.txt', line: 6 })
+    expect(zp01.source).toEqual({ fileName: 'pcr-lines.fixed.txt', line: 6 })
     expect(zp01.occurrences).toEqual([
-      { fileName: 'pcr-lines.tab.txt', line: 6 },
-      { fileName: 'pcr-lines.tab.txt', line: 17 },
+      { fileName: 'pcr-lines.fixed.txt', line: 6 },
+      { fileName: 'pcr-lines.fixed.txt', line: 17 },
     ])
     expect(result.diagnoses.filter((d) => d.kind !== 'unknown-operation')).toEqual([])
   })

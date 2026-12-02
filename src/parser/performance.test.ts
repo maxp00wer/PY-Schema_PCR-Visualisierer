@@ -4,7 +4,6 @@ import { addExport } from './index'
 
 const SEP = '-'.repeat(80)
 const name = (prefix: string, n: number) => prefix + n.toString(36).toUpperCase().padStart(3, '0')
-const tab = (...fields: string[]) => fields.join('\t')
 const fixed = (s: string, n: string, f: string, p1: string, p2: string, flag: string, text: string) =>
   `${s} ${n} ${f.padEnd(5)} ${p1.padEnd(4)} ${p2.padEnd(4)}           ${flag || ' '}   ${text}`
 
@@ -13,10 +12,10 @@ const fixed = (s: string, n: string, f: string, p1: string, p2: string, flag: st
  * calling `subSchemas` subschemas inline; every subschema calls PCRs with a printed
  * block (some PCRs printed again at a later call), with page headers in between.
  */
-function generate(variant: 'tab' | 'fixed', subSchemas: number): string {
+function generate(subSchemas: number): string {
   const schemaLine = (s: string, n: number, f: string, p1: string, p2: string, flag: string, text: string) => {
     const no = String(n).padStart(3, '0')
-    return variant === 'tab' ? tab(s, no, f, p1, p2, '', '', flag, text) : fixed(s, no, f, p1, p2, flag, text)
+    return fixed(s, no, f, p1, p2, flag, text)
   }
   const lines: string[] = []
   let page = 1
@@ -38,15 +37,15 @@ function generate(variant: 'tab' | 'fixed', subSchemas: number): string {
   return lines.join('\n')
 }
 
-describe.each(['tab', 'fixed'] as const)('addExport: performance (%s)', (variant) => {
+describe('addExport: performance', () => {
   it('reads a generated export with about 15,000 lines in under one second', () => {
-    const text = generate(variant, 350)
+    const text = generate(350)
     const bytes = new TextEncoder().encode(text)
     expect(text.split('\n').length).toBeGreaterThan(14_500)
     expect(text.split('\n').length).toBeLessThan(16_000)
 
     const start = performance.now()
-    const result = addExport(emptyStand(), { name: `performance.${variant}.txt`, bytes })
+    const result = addExport(emptyStand(), { name: 'performance.fixed.txt', bytes })
     const elapsed = performance.now() - start
 
     expect(result.status).toBe('accepted')

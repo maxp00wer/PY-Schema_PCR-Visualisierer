@@ -22,7 +22,6 @@ export function mergeExport(
 
   const exp: Export = {
     fileName: parsed.fileName,
-    variant: parsed.variant,
     date: parsed.date,
     title: parsed.title,
     hash,

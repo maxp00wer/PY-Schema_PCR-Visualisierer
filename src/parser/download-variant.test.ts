@@ -14,21 +14,18 @@ function load(file: ExportFile): Stand {
 
 /**
  * The Stand as plain data, without what legitimately differs between two files
- * with the same content: file name, byte hash and download variant – and, when
- * comparing the two download variants, the raw line text.
+ * with the same content: file name and byte hash.
  */
-function comparable(stand: Stand, fileName: string, { withRaw }: { withRaw: boolean }): unknown {
-  const ignored = new Set(['hash', 'variant', ...(withRaw ? [] : ['raw'])])
+function comparable(stand: Stand, fileName: string): unknown {
+  const ignored = new Set(['hash'])
   const walk = (value: unknown): unknown => {
     if (value === fileName) return '<file>'
     if (value instanceof Map) return [...value].map(walk)
     if (Array.isArray(value)) return value.map(walk)
     if (value && typeof value === 'object') {
-      // A diagnosis' text is the original (raw) line of its first Fundstelle.
-      const isDiagnosis = 'severity' in value
       return Object.fromEntries(
         Object.entries(value)
-          .filter(([key]) => !ignored.has(key) && !(isDiagnosis && !withRaw && key === 'text'))
+          .filter(([key]) => !ignored.has(key))
           .map(([key, v]) => [key, walk(v)]),
       )
     }
@@ -44,23 +41,6 @@ function text(content: string): ExportFile {
 const HEADER = '01.12.2026   Schemen und Rechenregeln drucken                                   1\n'
 
 describe('addExport: download variant „unkonvertiert“ (fixed width)', () => {
-  it.each(['single-schema', 'unknown-line', 'pcr-lines', 'subschema-nesting', 'missing-schema', 'two-main-schemas', 'brackets', 'pcr-calls', 'pcr-calls-more', 'merge-base', 'merge-identical', 'merge-conflict', 'missing-schema-reload', 'xref-index', 'realistic', 'schema-repeat'])('%s: both download variants yield the same model', (name) => {
-    const tab = `${name}.tab.txt`
-    const fixed = `${name}.fixed.txt`
-
-    const fromFixed = load(fixture(fixed))
-
-    expect(fromFixed.schemas.size).toBeGreaterThan(0)
-    expect(comparable(fromFixed, fixed, { withRaw: false })).toEqual(
-      comparable(load(fixture(tab)), tab, { withRaw: false }),
-    )
-  })
-
-  it('records the detected download variant in the export metadata', () => {
-    expect(load(fixture('single-schema.fixed.txt')).exports[0].variant).toBe('fixed')
-    expect(load(fixture('single-schema.tab.txt')).exports[0].variant).toBe('tab')
-  })
-
   it('reads all fields of a fixed-width schema line and recognises the deactivated line', () => {
     const lines = load(fixture('single-schema.fixed.txt')).schemas.get('ZT00')!.lines
 
@@ -113,25 +93,25 @@ describe('addExport: download variant „unkonvertiert“ (fixed width)', () => 
 })
 
 describe('addExport: character sets and line endings', () => {
-  it.each(['tab', 'fixed'])('%s: Windows-1252 yields the same umlauts and model as UTF-8', (variant) => {
-    const utf8 = `single-schema.${variant}.txt`
-    const cp1252 = `single-schema-windows-1252.${variant}.txt`
+  it('Windows-1252 yields the same umlauts and model as UTF-8', () => {
+    const utf8 = 'single-schema.fixed.txt'
+    const cp1252 = 'single-schema-windows-1252.fixed.txt'
 
     const stand = load(fixture(cp1252))
 
     expect(stand.schemas.get('ZT00')!.text).toBe('Synthetisches Testschema für Grundbezüge')
-    expect(comparable(stand, cp1252, { withRaw: true })).toEqual(
-      comparable(load(fixture(utf8)), utf8, { withRaw: true }),
+    expect(comparable(stand, cp1252)).toEqual(
+      comparable(load(fixture(utf8)), utf8),
     )
   })
 
-  it.each(['tab', 'fixed'])('%s: CRLF yields the same model and line numbers as LF', (variant) => {
-    const lf = `single-schema.${variant}.txt`
-    const crlf = `single-schema-crlf.${variant}.txt`
+  it('CRLF yields the same model and line numbers as LF', () => {
+    const lf = 'single-schema.fixed.txt'
+    const crlf = 'single-schema-crlf.fixed.txt'
 
     const stand = load(fixture(crlf))
 
     expect(stand.schemas.get('ZT00')!.lines[5].source).toEqual({ fileName: crlf, line: 9 })
-    expect(comparable(stand, crlf, { withRaw: true })).toEqual(comparable(load(fixture(lf)), lf, { withRaw: true }))
+    expect(comparable(stand, crlf)).toEqual(comparable(load(fixture(lf)), lf))
   })
 })

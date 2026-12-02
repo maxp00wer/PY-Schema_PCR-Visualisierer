@@ -2,7 +2,7 @@ import type { Operation, PcrLine, PcrLineType, SourceRef } from '@/model'
 import { OPERATIONS } from './operations'
 
 /**
- * PCR-Zeile (raw T52C5 record, fixed width in both download variants, 0-based):
+ * PCR-Zeile (raw T52C5 record, fixed width, 0-based):
  * name 0–3, ESG 4, wage type 5–8, variable key 9–16, sequence number 17,
  * line type 18, operations from 19 in fields of 10 characters.
  */

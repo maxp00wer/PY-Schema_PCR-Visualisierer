@@ -13,7 +13,7 @@ const load = (...names: string[]) =>
 
 describe('addExport: inline sub-schemas', () => {
   it('splits inline, nested sub-schemas and the return into the caller into separate, complete schemas', () => {
-    const stand = load('subschema-nesting.tab.txt')
+    const stand = load('subschema-nesting.fixed.txt')
 
     expect([...stand.schemas.keys()]).toEqual(['ZT10', 'ZT11', 'ZT12', 'ZT13'])
     const lineNos = (name: string) => stand.schemas.get(name)!.lines.map((l) => l.lineNo)
@@ -21,14 +21,14 @@ describe('addExport: inline sub-schemas', () => {
     expect(lineNos('ZT11')).toEqual(['001', '002', '003'])
     expect(lineNos('ZT12')).toEqual(['001', '002'])
     expect(lineNos('ZT13')).toEqual(['001', '002'])
-    expect(stand.schemas.get('ZT11')!.lines[2].source).toEqual({ fileName: 'subschema-nesting.tab.txt', line: 10 })
-    expect(stand.schemas.get('ZT10')!.lines[3].source).toEqual({ fileName: 'subschema-nesting.tab.txt', line: 14 })
+    expect(stand.schemas.get('ZT11')!.lines[2].source).toEqual({ fileName: 'subschema-nesting.fixed.txt', line: 10 })
+    expect(stand.schemas.get('ZT10')!.lines[3].source).toEqual({ fileName: 'subschema-nesting.fixed.txt', line: 14 })
     expect(stand.diagnoses).toEqual([])
   })
 
   it('records each COPY as a call with Fundstelle; a deactivated line gives a deactivated call', () => {
-    const stand = load('subschema-nesting.tab.txt')
-    const file = 'subschema-nesting.tab.txt'
+    const stand = load('subschema-nesting.fixed.txt')
+    const file = 'subschema-nesting.fixed.txt'
 
     expect(stand.calls).toEqual([
       {
@@ -57,15 +57,15 @@ describe('addExport: inline sub-schemas', () => {
 
 describe('addExport: main schemas', () => {
   it('determines the schemas without incoming call from a schema line as main schemas', () => {
-    expect(load('subschema-nesting.tab.txt').mainSchemas).toEqual(['ZT10'])
+    expect(load('subschema-nesting.fixed.txt').mainSchemas).toEqual(['ZT10'])
   })
 
   it('finds two main schemas in one Stand', () => {
-    expect(load('two-main-schemas.tab.txt').mainSchemas).toEqual(['ZT30', 'ZT40'])
+    expect(load('two-main-schemas.fixed.txt').mainSchemas).toEqual(['ZT30', 'ZT40'])
   })
 
   it('recomputes the main schemas after every addition', () => {
-    expect(load('two-main-schemas.tab.txt', 'subschema-nesting.tab.txt').mainSchemas).toEqual([
+    expect(load('two-main-schemas.fixed.txt', 'subschema-nesting.fixed.txt').mainSchemas).toEqual([
       'ZT30',
       'ZT40',
       'ZT10',
@@ -74,7 +74,7 @@ describe('addExport: main schemas', () => {
 })
 
 describe('addExport: missing schemas', () => {
-  const file = 'missing-schema.tab.txt'
+  const file = 'missing-schema.fixed.txt'
 
   it('turns a COPY on a schema that is in no export into a missing object with all its callers', () => {
     const stand = load(file)
@@ -113,7 +113,7 @@ describe('addExport: missing schemas', () => {
         { fileName: file, line: 5 },
         { fileName: file, line: 6 },
       ],
-      text: 'ZT20\t002\tCOPY\tZT29\t\t\t\t\tNicht exportiertes Unterschema',
+      text: 'ZT20 002 COPY  ZT29                    Nicht exportiertes Unterschema',
       subject: 'ZT29',
     }
     expect(result.stand.diagnoses).toEqual([expected])
@@ -122,7 +122,7 @@ describe('addExport: missing schemas', () => {
 })
 
 describe('addExport: brackets', () => {
-  const file = 'brackets.tab.txt'
+  const file = 'brackets.fixed.txt'
 
   it('nests BLOCK, IF/ELSE/ENDIF and LPBEG/LPEND per schema', () => {
     const stand = load(file)
@@ -156,14 +156,14 @@ describe('addExport: brackets', () => {
         kind: 'unclosed-bracket',
         severity: 'warning',
         sources: [{ fileName: file, line: 21 }],
-        text: 'ZT51\t004\tENDIF\t\t\t\t\t\tEnde ohne Anfang',
+        text: 'ZT51 004 ENDIF                         Ende ohne Anfang',
         subject: 'ZT51',
       },
       {
         kind: 'unclosed-bracket',
         severity: 'warning',
         sources: [{ fileName: file, line: 19 }],
-        text: 'ZT51\t002\tBLOCK\tBEG\t\t\t\t\tNie geschlossen',
+        text: 'ZT51 002 BLOCK BEG                     Nie geschlossen',
         subject: 'ZT51',
       },
     ]
@@ -172,8 +172,8 @@ describe('addExport: brackets', () => {
   })
 })
 
-describe.each(['tab', 'fixed'])('addExport: schema printed inline several times (%s)', (variant) => {
-  const file = `schema-repeat.${variant}.txt`
+describe('addExport: schema printed inline several times', () => {
+  const file = 'schema-repeat.fixed.txt'
   const at = (line: number) => ({ fileName: file, line })
 
   it('merges an identical repetition silently: lines once, first Fundstelle authoritative, both occurrences', () => {

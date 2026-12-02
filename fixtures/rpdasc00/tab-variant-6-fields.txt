@@ -1,0 +1,8 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+																
+
+ZT90	001	COM			Synthetisches Tab-Schema mit nur 6 Feldern
+ZT90	002	BLOCK	BEG		Grundbezüge ermitteln
+ZT90	003	PRINT	NP	*	Deaktivierte Druckausgabe				> ZTBAU
+ZT90	004	BLOCK	END
+

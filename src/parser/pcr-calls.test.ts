@@ -11,7 +11,7 @@ function accepted(result: AddExportResult) {
 const load = (...names: string[]) =>
   names.reduce((stand, name) => accepted(addExport(stand, fixture(name))).stand, emptyStand())
 
-const file = 'pcr-calls.tab.txt'
+const file = 'pcr-calls.fixed.txt'
 
 const fromSchemaLine = (lineNo: string, pcr: string, line: number, deactivated = false): Call => ({
   from: { kind: 'schema-line', schema: 'ZT60', lineNo },
@@ -101,14 +101,14 @@ describe('addExport: missing PCRs', () => {
         kind: 'missing-object',
         severity: 'info',
         sources: [at(10)],
-        text: 'ZT60\t004\tARPRV\tX\tY\tZP63\t\t\tZiel in Par3, ohne Block',
+        text: 'ZT60 004 ARPRV X    Y    ZP63          Ziel in Par3, ohne Block',
         subject: 'ZP63',
       },
       {
         kind: 'missing-object',
         severity: 'info',
         sources: [at(13), at(14)],
-        text: 'ZT60\t006\tPIT\tZP69\tGEN\t\t\t\tBekannte Funktion ohne Block',
+        text: 'ZT60 006 PIT   ZP69 GEN                Bekannte Funktion ohne Block',
         subject: 'ZP69',
       },
     ])
@@ -117,8 +117,8 @@ describe('addExport: missing PCRs', () => {
 })
 
 describe('addExport: PCR calls across exports', () => {
-  it.each(['tab', 'fixed'])('%s: fills a missing PCR when a later export contains it, and keeps calls of the first occurrence only', (variant) => {
-    const stand = load(`pcr-calls.${variant}.txt`, `pcr-calls-more.${variant}.txt`)
+  it('fills a missing PCR when a later export contains it, and keeps calls of the first occurrence only', () => {
+    const stand = load('pcr-calls.fixed.txt', 'pcr-calls-more.fixed.txt')
     expect(stand.missing.map((m) => m.name)).toEqual(['ZP63', 'ZP69'])
     // ZP62 is printed again in the second export (identically): its GCY call is not counted twice.
     expect(stand.calls.filter((c) => c.from.kind === 'pcr-line' && c.from.pcr === 'ZP62')).toHaveLength(1)
