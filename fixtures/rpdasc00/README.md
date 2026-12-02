@@ -14,16 +14,20 @@ Hier liegen die Eingabedateien für Parser- und E2E-Tests.
 
 - Alle Dateien sind **synthetisch** (Schemen `ZT..`, PCRs `Z...`), erzeugt nach dem Format in Spec #1 („Erkennung des Exports“).
 - Namensschema: `<fall>.<variante>.txt` mit Variante `tab` („Text mit Tabulatoren“) bzw. `fixed` („unkonvertiert“). Jeder Fall soll in beiden Varianten vorliegen und dasselbe Modell ergeben.
+- Variante „unkonvertiert“ (0-basiert): Schema 0–3, Zeile 5–7, Funktion 9–13, Par1–Par4 an 15/20/25/30, **Ausführungskennzeichen `*` in Spalte 35** (Annahme, nicht durch echte Datei bestätigt; der Parser akzeptiert es irgendwo in 34–38), Text ab 39.
 - Dateien ohne Variante sind Negativfälle für die Ablehnung `nicht-erkannt`.
 
 | Datei | Inhalt |
 |---|---|
 | `single-schema.tab.txt` | ein Schema `ZT00` mit Kopfzeile, Trennlinien, Leerzeilen, `COM`, `**`, Zeile ohne Funktion, deaktivierter Zeile |
 | `unknown-line.tab.txt` | Schema mit einer Zeile, die in kein Raster passt (Diagnose „unbekannte Zeile“ in Zeile 4) |
-| `subschema-nesting.tab.txt` | Hauptschema `ZT10` mit inline `COPY ZT11`, darin verschachtelt `COPY ZT12`, Rückkehr in `ZT11` und `ZT10`, deaktiviertes `COPY ZT13` (mit gedrucktem Block) |
-| `missing-schema.tab.txt` | `ZT20` ruft `ZT29` zweimal per `COPY` (einmal deaktiviert), `ZT29` steht in keinem Export |
-| `two-main-schemas.tab.txt` | zwei Hauptschemen `ZT30` (mit Unterschema `ZT31`) und `ZT40`, mit zweiter Kopfzeile (Seite 2) |
-| `brackets.tab.txt` | `ZT50` mit verschachtelten Klammern `BLOCK` > `IF`/`ELSE`/`ENDIF` > `LPBEG`/`LPEND` und deaktiviertem `BLOCK BEG`; `ZT51` mit offenem `BLOCK BEG` und `ENDIF` ohne Anfang |
+| `single-schema.fixed.txt`, `unknown-line.fixed.txt` | dieselben Fälle in Variante „unkonvertiert“ |
+| `single-schema-crlf.<tab\|fixed>.txt` | wie `single-schema`, Zeilenenden CRLF |
+| `single-schema-windows-1252.<tab\|fixed>.txt` | wie `single-schema`, Kodierung Windows-1252 (Umlaute) |
+| `subschema-nesting.<tab\|fixed>.txt` | Hauptschema `ZT10` mit inline `COPY ZT11`, darin verschachtelt `COPY ZT12`, Rückkehr in `ZT11` und `ZT10`, deaktiviertes `COPY ZT13` (mit gedrucktem Block) |
+| `missing-schema.<tab\|fixed>.txt` | `ZT20` ruft `ZT29` zweimal per `COPY` (einmal deaktiviert), `ZT29` steht in keinem Export |
+| `two-main-schemas.<tab\|fixed>.txt` | zwei Hauptschemen `ZT30` (mit Unterschema `ZT31`) und `ZT40`, mit zweiter Kopfzeile (Seite 2) |
+| `brackets.<tab\|fixed>.txt` | `ZT50` mit verschachtelten Klammern `BLOCK` > `IF`/`ELSE`/`ENDIF` > `LPBEG`/`LPEND` und deaktiviertem `BLOCK BEG`; `ZT51` mit offenem `BLOCK BEG` und `ENDIF` ohne Anfang |
 | `empty.txt` | leere Datei |
 | `foreign-text.txt` | Fremdtext (kein RPDASC00) |
 | `binary.bin` | Binärdaten |
