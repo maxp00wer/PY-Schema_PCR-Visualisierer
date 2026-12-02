@@ -22,9 +22,9 @@ export function parsePcrLine(raw: string, source: SourceRef): PcrLine | undefine
   let comment = ''
   for (let pos = OPS_START; pos < line.length; pos += FIELD) {
     const field = line.slice(pos, pos + FIELD)
-    // A field starting with a blank introduces the comment: the rest of the line.
-    if (field.startsWith(' ')) {
-      comment = line.slice(pos).trim()
+    // A field starting with a blank or `"` introduces the comment: the rest of the line.
+    if (field.startsWith(' ') || field.startsWith('"')) {
+      comment = line.slice(pos).replace(/^\s*"/, '').trim()
       break
     }
     operations.push(parseOperation(field.padEnd(FIELD)))
