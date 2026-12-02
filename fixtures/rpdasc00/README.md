@@ -13,31 +13,32 @@ Hier liegen die Eingabedateien für Parser- und E2E-Tests.
 ## Aufbau
 
 - Alle Dateien sind **synthetisch** (Schemen `ZT..`, PCRs `Z...`), erzeugt nach dem Format in Spec #1 („Erkennung des Exports“).
-- Namensschema: `<fall>.<variante>.txt` mit Variante `tab` („Text mit Tabulatoren“) bzw. `fixed` („unkonvertiert“). Jeder Fall soll in beiden Varianten vorliegen und dasselbe Modell ergeben.
+- Eingelesen wird nur die Download-Variante „unkonvertiert“ (ADR 0002). Namensschema: `<fall>.fixed.txt`.
 - Variante „unkonvertiert“ (0-basiert): Schema 0–3, Zeile 5–7, Funktion 9–13, Par1–Par4 an 15/20/25/30, **Ausführungskennzeichen `*` in Spalte 35** (Annahme, nicht durch echte Datei bestätigt; der Parser akzeptiert es irgendwo in 34–38), Text ab 39.
-- Dateien ohne Variante sind Negativfälle für die Ablehnung `nicht-erkannt`.
+- `tab-variant-6-fields.txt` ist das Ablehnungs-Fixture für „Text mit Tabulatoren“ (Ablehnungsgrund `tab-variant`).
+- Die übrigen Dateien ohne Variante sind Negativfälle für die Ablehnung `not-recognized`.
 
 | Datei | Inhalt |
 |---|---|
-| `single-schema.tab.txt` | ein Schema `ZT00` mit Kopfzeile, Trennlinien, Leerzeilen, `COM`, `**`, Zeile ohne Funktion, deaktivierter Zeile |
-| `unknown-line.tab.txt` | Schema mit einer Zeile, die in kein Raster passt (Diagnose „unbekannte Zeile“ in Zeile 4) |
-| `single-schema.fixed.txt`, `unknown-line.fixed.txt` | dieselben Fälle in Variante „unkonvertiert“ |
-| `single-schema-crlf.<tab\|fixed>.txt` | wie `single-schema`, Zeilenenden CRLF |
-| `single-schema-windows-1252.<tab\|fixed>.txt` | wie `single-schema`, Kodierung Windows-1252 (Umlaute) |
-| `pcr-lines.<tab\|fixed>.txt` | Schema `ZT10` mit PCR-Blöcken: `ZP01` (D-Zeile, Folgenummern, Kommentar am Zeilenende, Operanden mit `=`/`?`/`&`, `ADDWTE`, zweimal identisch gedruckt), `>ABH` (ESG `*` und `A`, Zeilentyp `Z`), `=AW;` (Zeilentyp `P`), `ZP03` (unbekannte Operation `QQQ12` in Zeile 22) |
-| `subschema-nesting.<tab\|fixed>.txt` | Hauptschema `ZT10` mit inline `COPY ZT11`, darin verschachtelt `COPY ZT12`, Rückkehr in `ZT11` und `ZT10`, deaktiviertes `COPY ZT13` (mit gedrucktem Block) |
-| `missing-schema.<tab\|fixed>.txt` | `ZT20` ruft `ZT29` zweimal per `COPY` (einmal deaktiviert), `ZT29` steht in keinem Export |
-| `two-main-schemas.<tab\|fixed>.txt` | zwei Hauptschemen `ZT30` (mit Unterschema `ZT31`) und `ZT40`, mit zweiter Kopfzeile (Seite 2) |
-| `brackets.<tab\|fixed>.txt` | `ZT50` mit verschachtelten Klammern `BLOCK` > `IF`/`ELSE`/`ENDIF` > `LPBEG`/`LPEND` und deaktiviertem `BLOCK BEG`; `ZT51` mit offenem `BLOCK BEG` und `ENDIF` ohne Anfang |
-| `pcr-calls.<tab\|fixed>.txt` | `ZT60` mit PCR-Aufrufen: `PIT ZP60` mit Block (darin `PCY ZP61`, Block `ZP61` folgt), Kundenfunktion `ZKUN` mit `ZP62` in Par2 und Block (darin `GCY ZP65`, fehlt), `ARPRV` mit `ZP63` in Par3 ohne Block (fehlt), deaktiviertes `ACTIO ZP64` mit Block, `PIT ZP69` ohne Block zweimal (einmal deaktiviert, fehlt) |
-| `pcr-calls-more.<tab\|fixed>.txt` | zweiter Export zu `pcr-calls`: `ZT61` ruft `ZP62` (identisch erneut gedruckt), danach Block `ZP65` (ergänzt das fehlende Objekt) |
-| `merge-base.<tab\|fixed>.txt` | Schema `ZT60` mit `PIT ZM01` und PCR-Block `ZM01` (Grundlage der Zusammenführung) |
-| `merge-identical.<tab\|fixed>.txt` | neues Schema `ZT61`, dazu `ZT60` und `ZM01` inhaltsgleich zu `merge-base`, aber in anderen Zeilen |
-| `merge-conflict.<tab\|fixed>.txt` | `ZT60` (Text in Zeile `003`) und `ZM01` (letzte Zeile) abweichend von `merge-base` → zwei Konflikte |
-| `missing-schema-reload.<tab\|fixed>.txt` | das in `missing-schema` fehlende Unterschema `ZT29` zum Nachladen |
-| `xref-index.<tab\|fixed>.txt` | `ZT70` für den Querverweis-Index: `ZP70` aktiv gerufen (`ADDWT1000`, `ADDWTE****`, Lohnart `1000`, unbekannte Operation `ZZZ99`, `ADDWT*`), `ZP71` nur über deaktiviertes `ACTIO` (Lohnart `2000`, `SUBWT2001`, `PCY ZP73`), `ZP73` (`ADDNA/101`), `ZP72` deaktiviert und zusätzlich aktiv gerufen (`ZZZ99`) |
-| `realistic.<tab\|fixed>.txt` | mittelgroßes „realistisches“ Schema für E2E: Hauptschemen `ZRAB` (Unterschemen `ZRIN`, `ZRBR`, `ZRNE`, `ZRAU`, zwei Seiten) und `ZRZT`, 11 PCRs (`ZR01`…`ZR40`, `PCY`/`GCY`, ESG-Varianten, identisch wiederholtes `ZR10`), je eine Diagnose jeder Art: unbekannte Zeile (60), unbekannte Operation `QQQ99` (27), Konflikt `ZR20` (38/45), fehlende Objekte `ZR29` und `ZRUE`, offenes `LPBEG` (43) |
-| `schema-repeat.<tab\|fixed>.txt` | `ZT80` ruft `ZT81` zweimal per `COPY` (beide Male inline identisch gedruckt, darin `PIT ZP80` mit 19 Zeichen langer PCR-Zeile `ZP80*****         D`) und `ZT82` zweimal (zweiter Druck mit anderem Text in `001`: Konflikt 18/21) |
+| `single-schema.fixed.txt` | ein Schema `ZT00` mit Kopfzeile, Trennlinien, Leerzeilen, `COM`, `**`, Zeile ohne Funktion, deaktivierter Zeile |
+| `unknown-line.fixed.txt` | Schema mit einer Zeile, die in kein Raster passt (Diagnose „unbekannte Zeile“ in Zeile 4) |
+| `single-schema-crlf.fixed.txt` | wie `single-schema`, Zeilenenden CRLF |
+| `single-schema-windows-1252.fixed.txt` | wie `single-schema`, Kodierung Windows-1252 (Umlaute) |
+| `pcr-lines.fixed.txt` | Schema `ZT10` mit PCR-Blöcken: `ZP01` (D-Zeile, Folgenummern, Kommentar am Zeilenende, Operanden mit `=`/`?`/`&`, `ADDWTE`, zweimal identisch gedruckt), `>ABH` (ESG `*` und `A`, Zeilentyp `Z`), `=AW;` (Zeilentyp `P`), `ZP03` (unbekannte Operation `QQQ12` in Zeile 22) |
+| `subschema-nesting.fixed.txt` | Hauptschema `ZT10` mit inline `COPY ZT11`, darin verschachtelt `COPY ZT12`, Rückkehr in `ZT11` und `ZT10`, deaktiviertes `COPY ZT13` (mit gedrucktem Block) |
+| `missing-schema.fixed.txt` | `ZT20` ruft `ZT29` zweimal per `COPY` (einmal deaktiviert), `ZT29` steht in keinem Export |
+| `two-main-schemas.fixed.txt` | zwei Hauptschemen `ZT30` (mit Unterschema `ZT31`) und `ZT40`, mit zweiter Kopfzeile (Seite 2) |
+| `brackets.fixed.txt` | `ZT50` mit verschachtelten Klammern `BLOCK` > `IF`/`ELSE`/`ENDIF` > `LPBEG`/`LPEND` und deaktiviertem `BLOCK BEG`; `ZT51` mit offenem `BLOCK BEG` und `ENDIF` ohne Anfang |
+| `pcr-calls.fixed.txt` | `ZT60` mit PCR-Aufrufen: `PIT ZP60` mit Block (darin `PCY ZP61`, Block `ZP61` folgt), Kundenfunktion `ZKUN` mit `ZP62` in Par2 und Block (darin `GCY ZP65`, fehlt), `ARPRV` mit `ZP63` in Par3 ohne Block (fehlt), deaktiviertes `ACTIO ZP64` mit Block, `PIT ZP69` ohne Block zweimal (einmal deaktiviert, fehlt) |
+| `pcr-calls-more.fixed.txt` | zweiter Export zu `pcr-calls`: `ZT61` ruft `ZP62` (identisch erneut gedruckt), danach Block `ZP65` (ergänzt das fehlende Objekt) |
+| `merge-base.fixed.txt` | Schema `ZT60` mit `PIT ZM01` und PCR-Block `ZM01` (Grundlage der Zusammenführung) |
+| `merge-identical.fixed.txt` | neues Schema `ZT61`, dazu `ZT60` und `ZM01` inhaltsgleich zu `merge-base`, aber in anderen Zeilen |
+| `merge-conflict.fixed.txt` | `ZT60` (Text in Zeile `003`) und `ZM01` (letzte Zeile) abweichend von `merge-base` → zwei Konflikte |
+| `missing-schema-reload.fixed.txt` | das in `missing-schema` fehlende Unterschema `ZT29` zum Nachladen |
+| `xref-index.fixed.txt` | `ZT70` für den Querverweis-Index: `ZP70` aktiv gerufen (`ADDWT1000`, `ADDWTE****`, Lohnart `1000`, unbekannte Operation `ZZZ99`, `ADDWT*`), `ZP71` nur über deaktiviertes `ACTIO` (Lohnart `2000`, `SUBWT2001`, `PCY ZP73`), `ZP73` (`ADDNA/101`), `ZP72` deaktiviert und zusätzlich aktiv gerufen (`ZZZ99`) |
+| `realistic.fixed.txt` | mittelgroßes „realistisches“ Schema für E2E: Hauptschemen `ZRAB` (Unterschemen `ZRIN`, `ZRBR`, `ZRNE`, `ZRAU`, zwei Seiten) und `ZRZT`, 11 PCRs (`ZR01`…`ZR40`, `PCY`/`GCY`, ESG-Varianten, identisch wiederholtes `ZR10`), je eine Diagnose jeder Art: unbekannte Zeile (60), unbekannte Operation `QQQ99` (27), Konflikt `ZR20` (38/45), fehlende Objekte `ZR29` und `ZRUE`, offenes `LPBEG` (43) |
+| `schema-repeat.fixed.txt` | `ZT80` ruft `ZT81` zweimal per `COPY` (beide Male inline identisch gedruckt, darin `PIT ZP80` mit 19 Zeichen langer PCR-Zeile `ZP80*****         D`) und `ZT82` zweimal (zweiter Druck mit anderem Text in `001`: Konflikt 18/21) |
+| `tab-variant-6-fields.txt` | als „Text mit Tabulatoren“ gespeichertes Schema `ZT90` mit nur 6 Feldern je Schemazeile (leere Spalten Par2–Par4 weggefallen, leere Felder am Zeilenende fehlen, Bindestriche als Tabs); wird mit `tab-variant` abgelehnt, nicht mit `not-recognized` |
 | `empty.txt` | leere Datei |
 | `foreign-text.txt` | Fremdtext (kein RPDASC00) |
 | `binary.bin` | Binärdaten |
