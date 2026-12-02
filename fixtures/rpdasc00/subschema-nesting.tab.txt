@@ -1,0 +1,16 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZT10	001	COM						Hauptschema mit Unterschemen
+ZT10	002	COPY	ZT11					Vorbereitung
+ZT11	001	COM						Unterschema Vorbereitung
+ZT11	002	COPY	ZT12					Verschachteltes Unterschema
+ZT12	001	COM						Verschachteltes Unterschema
+ZT12	002	WPBP						Arbeitsplatz/Basisbezüge
+ZT11	003	PRINT	NP	IT				Druck nach Rückkehr
+ZT10	003	COPY	ZT13				*	Deaktiviertes Unterschema
+ZT13	001	COM						Deaktiviert gerufenes Schema
+ZT13	002	WPBP						
+ZT10	004	PRINT	NP	IT				Druck im Hauptschema
+
+--------------------------------------------------------------------------------

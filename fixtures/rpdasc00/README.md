@@ -25,6 +25,10 @@ Hier liegen die Eingabedateien für Parser- und E2E-Tests.
 | `single-schema-crlf.<tab\|fixed>.txt` | wie `single-schema`, Zeilenenden CRLF |
 | `single-schema-windows-1252.<tab\|fixed>.txt` | wie `single-schema`, Kodierung Windows-1252 (Umlaute) |
 | `pcr-lines.<tab\|fixed>.txt` | Schema `ZT10` mit PCR-Blöcken: `ZP01` (D-Zeile, Folgenummern, Kommentar am Zeilenende, Operanden mit `=`/`?`/`&`, `ADDWTE`, zweimal identisch gedruckt), `>ABH` (ESG `*` und `A`, Zeilentyp `Z`), `=AW;` (Zeilentyp `P`), `ZP03` (unbekannte Operation `QQQ12` in Zeile 22) |
+| `subschema-nesting.<tab\|fixed>.txt` | Hauptschema `ZT10` mit inline `COPY ZT11`, darin verschachtelt `COPY ZT12`, Rückkehr in `ZT11` und `ZT10`, deaktiviertes `COPY ZT13` (mit gedrucktem Block) |
+| `missing-schema.<tab\|fixed>.txt` | `ZT20` ruft `ZT29` zweimal per `COPY` (einmal deaktiviert), `ZT29` steht in keinem Export |
+| `two-main-schemas.<tab\|fixed>.txt` | zwei Hauptschemen `ZT30` (mit Unterschema `ZT31`) und `ZT40`, mit zweiter Kopfzeile (Seite 2) |
+| `brackets.<tab\|fixed>.txt` | `ZT50` mit verschachtelten Klammern `BLOCK` > `IF`/`ELSE`/`ENDIF` > `LPBEG`/`LPEND` und deaktiviertem `BLOCK BEG`; `ZT51` mit offenem `BLOCK BEG` und `ENDIF` ohne Anfang |
 | `empty.txt` | leere Datei |
 | `foreign-text.txt` | Fremdtext (kein RPDASC00) |
 | `binary.bin` | Binärdaten |

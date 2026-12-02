@@ -1,4 +1,5 @@
 import type { Export, Pcr, Schema, Stand } from '@/model'
+import { findMissing, missingDiagnoses } from './missing'
 import type { ParsedExport } from './parse-export'
 
 /**
@@ -33,18 +34,31 @@ export function mergeExport(stand: Stand, parsed: ParsedExport, hash: string): S
     exports: [...stand.exports, exp],
     schemas,
     pcrs,
+    calls: [...stand.calls, ...newCalls(stand, parsed)],
     diagnoses: [...stand.diagnoses, ...parsed.diagnoses],
   })
+}
+
+/** Calls of this export; calls from a schema that was already in the Stand are dropped (first occurrence wins). */
+function newCalls(stand: Stand, parsed: ParsedExport) {
+  return parsed.calls.filter((call) => call.from.kind !== 'schema-line' || !stand.schemas.has(call.from.schema))
 }
 
 function addOccurrence<T extends Schema | Pcr>(existing: T, next: T): T {
   return { ...existing, occurrences: [...existing.occurrences, ...next.occurrences] }
 }
 
-/** Recomputes everything that depends on the whole Stand (main schemas, …). */
+/** Recomputes everything that depends on the whole Stand (main schemas, missing objects, …). */
 function derive(stand: Stand): Stand {
   const called = new Set(
     stand.calls.filter((c) => c.from.kind === 'schema-line' && c.to.kind === 'schema').map((c) => c.to.name),
   )
-  return { ...stand, mainSchemas: [...stand.schemas.keys()].filter((name) => !called.has(name)) }
+  const missing = findMissing(stand)
+  return {
+    ...stand,
+    mainSchemas: [...stand.schemas.keys()].filter((name) => !called.has(name)),
+    missing,
+    // Missing-object diagnoses depend on the whole Stand: recompute them (they vanish once the object is loaded).
+    diagnoses: [...stand.diagnoses.filter((d) => d.kind !== 'missing-object'), ...missingDiagnoses(stand, missing)],
+  }
 }

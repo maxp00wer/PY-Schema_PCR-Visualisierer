@@ -1,8 +1,10 @@
-import type { Diagnosis, DownloadVariant, Pcr, PcrLine, Schema, SchemaLine, SourceRef } from '@/model'
+import type { Call, Diagnosis, DownloadVariant, Pcr, PcrLine, Schema, SchemaLine, SourceRef } from '@/model'
 import { splitLines } from './decode'
 import { groupPcrs } from './pcr-blocks'
 import { parsePcrLine } from './pcr-line'
 import { parseFixedSchemaLine, parseTabSchemaLine, toSchemaLine } from './schema-line'
+import { detectSchemaCalls } from './schema-calls'
+import { buildBrackets } from './brackets'
 
 /** Everything read from a single export, before it is merged into the Stand. */
 export interface ParsedExport {
@@ -14,6 +16,8 @@ export interface ParsedExport {
   /** Schemas of this export, in order of first appearance. */
   readonly schemas: readonly Schema[]
   readonly pcrs: readonly Pcr[]
+  /** Calls found in this export, in file order. */
+  readonly calls: readonly Call[]
   readonly diagnoses: readonly Diagnosis[]
 }
 
@@ -74,6 +78,12 @@ export function parseExport(fileName: string, text: string): ParsedExport {
   })
 
   const pcrs = groupPcrs(pcrBlocks)
+  const schemas = groupSchemas(schemaLines).map((schema) => {
+    const { brackets, diagnoses: bracketDiagnoses } = buildBrackets(schema.name, schema.lines)
+    diagnoses.push(...bracketDiagnoses)
+    return { ...schema, brackets }
+  })
+
   return {
     fileName,
     // Download variant per file: schema lines with tabs → „Text mit Tabulatoren“, else „unkonvertiert“.
@@ -81,8 +91,9 @@ export function parseExport(fileName: string, text: string): ParsedExport {
     date,
     title,
     lineCount: lines.length,
-    schemas: groupSchemas(schemaLines),
+    schemas,
     pcrs: pcrs.pcrs,
+    calls: detectSchemaCalls(schemaLines),
     diagnoses: [...diagnoses, ...pcrs.diagnoses],
   }
 }
