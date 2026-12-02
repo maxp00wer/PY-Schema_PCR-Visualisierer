@@ -15,8 +15,8 @@ const SEPARATOR = /^\s*-+\s*$/
 /**
  * Line numbers of an export that ended up in the Stand: schema lines, PCR lines,
  * Fundstellen of diagnoses, and the lines of every printed PCR block (a repeated
- * block is recorded as an occurrence or conflict at its first line; the block
- * extends over the following lines of the same PCR).
+ * print is recorded as an occurrence at its first line; it extends over the
+ * following lines of the same PCR, across the separator lines between its ESG blocks).
  */
 function coveredLines(stand: Stand, fileName: string, lines: readonly string[]): Set<number> {
   const covered = new Set<number>()
@@ -38,8 +38,10 @@ function coveredLines(stand: Stand, fileName: string, lines: readonly string[]):
   for (const pcr of stand.pcrs.values()) {
     pcr.lines.forEach((l) => add(l.source))
     for (const start of pcr.occurrences.filter((o) => o.fileName === fileName)) {
-      for (let line = start.line; line <= lines.length && lines[line - 1].startsWith(pcr.name); line++) {
-        covered.add(line)
+      for (let line = start.line; line <= lines.length; line++) {
+        const text = lines[line - 1]
+        if (text.startsWith(pcr.name)) covered.add(line)
+        else if (!(text.trim() === '' || HEADER.test(text) || SEPARATOR.test(text))) break
       }
     }
   }

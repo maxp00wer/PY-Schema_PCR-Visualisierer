@@ -37,7 +37,10 @@ export function parseExport(fileName: string, text: string): ParsedExport {
   const schemaLines: SchemaLine[] = []
   const diagnoses: Diagnosis[] = []
   let tabSchemaLineSeen = false
-  /** PCR blocks: runs of consecutive PCR lines with the same name. */
+  /**
+   * PCR blocks: runs of PCR lines with the same name. Blank, separator and header
+   * lines do not end a block (RPDASC00 separates the ESG blocks of a PCR by dashed lines).
+   */
   const pcrBlocks: PcrLine[][] = []
   let pcrBlock: PcrLine[] | undefined
   /** Last schema line, as long as only PCR blocks (or blank/header lines) followed it. */
@@ -47,9 +50,9 @@ export function parseExport(fileName: string, text: string): ParsedExport {
 
   lines.forEach((raw, index) => {
     const source: SourceRef = { fileName, line: index + 1 }
+    if (raw.trim() === '' || SEPARATOR.test(raw)) return
     const previousBlock = pcrBlock
     pcrBlock = undefined
-    if (raw.trim() === '' || SEPARATOR.test(raw)) return
 
     const header = HEADER.exec(raw)
     if (header) {
@@ -58,6 +61,8 @@ export function parseExport(fileName: string, text: string): ParsedExport {
         title = header[2].trim()
         headerSeen = true
       }
+      // A page break does not end a PCR block.
+      pcrBlock = previousBlock
       return
     }
 
