@@ -24,9 +24,11 @@ function comparable(stand: Stand, fileName: string, { withRaw }: { withRaw: bool
     if (value instanceof Map) return [...value].map(walk)
     if (Array.isArray(value)) return value.map(walk)
     if (value && typeof value === 'object') {
+      // A diagnosis' text is the original (raw) line of its first Fundstelle.
+      const isDiagnosis = 'severity' in value
       return Object.fromEntries(
         Object.entries(value)
-          .filter(([key]) => !ignored.has(key))
+          .filter(([key]) => !ignored.has(key) && !(isDiagnosis && !withRaw && key === 'text'))
           .map(([key, v]) => [key, walk(v)]),
       )
     }
@@ -42,7 +44,7 @@ function text(content: string): ExportFile {
 const HEADER = '01.12.2026   Schemen und Rechenregeln drucken                                   1\n'
 
 describe('addExport: download variant „unkonvertiert“ (fixed width)', () => {
-  it.each(['single-schema', 'unknown-line'])('%s: both download variants yield the same model', (name) => {
+  it.each(['single-schema', 'unknown-line', 'subschema-nesting', 'missing-schema', 'two-main-schemas', 'brackets'])('%s: both download variants yield the same model', (name) => {
     const tab = `${name}.tab.txt`
     const fixed = `${name}.fixed.txt`
 
