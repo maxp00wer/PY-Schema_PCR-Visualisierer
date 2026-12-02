@@ -1,4 +1,5 @@
 import type { Diagnosis, Export, Pcr, Schema, Stand } from '@/model'
+import { conflictDiagnosis } from './conflict'
 import { findMissing, missingDiagnoses } from './missing'
 import type { ParsedExport } from './parse-export'
 import { mergePcr } from './pcr-blocks'
@@ -98,20 +99,10 @@ function mergeSchemas(
   const merged = new Map(existing)
   for (const next of added) {
     const first = merged.get(next.name)
-    if (first && !sameSchemaLines(first.lines, next.lines)) conflicts.push(conflict(first, next))
+    if (first && !sameSchemaLines(first.lines, next.lines)) conflicts.push(conflictDiagnosis(next.name, first.source, next.source, next.lines[0].raw))
     merged.set(next.name, first ? { ...first, occurrences: [...first.occurrences, ...next.occurrences] } : next)
   }
   return merged
-}
-
-function conflict(existing: Schema, next: Schema): Diagnosis {
-  return {
-    kind: 'conflict',
-    severity: 'warning',
-    sources: [existing.source, next.source],
-    text: next.lines[0].raw,
-    subject: next.name,
-  }
 }
 
 /** Recomputes everything that depends on the whole Stand (main schemas, missing objects, …). */

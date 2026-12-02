@@ -1,7 +1,7 @@
-import type { Call, Diagnosis, Pcr, PcrLine, Schema, SchemaLine, SourceRef } from '@/model'
+import type { Call, Diagnosis, Pcr, Schema, SchemaLine, SourceRef } from '@/model'
 import { groupSchemas } from './schema-blocks'
 import { splitLines } from './decode'
-import { groupPcrs } from './pcr-blocks'
+import { groupPcrs, type BlockBoundary, type PrintedPcrLine } from './pcr-blocks'
 import { parsePcrLine } from './pcr-line'
 import { isTabSchemaLine, parseFixedSchemaLine, toSchemaLine } from './schema-line'
 import { detectSchemaCalls } from './schema-calls'
@@ -41,8 +41,10 @@ export function parseExport(fileName: string, text: string): ParsedExport {
    * PCR blocks: runs of PCR lines with the same name. Blank, separator and header
    * lines do not end a block (RPDASC00 separates the ESG blocks of a PCR by dashed lines).
    */
-  const pcrBlocks: PcrLine[][] = []
-  let pcrBlock: PcrLine[] | undefined
+  const pcrBlocks: PrintedPcrLine[][] = []
+  let pcrBlock: PrintedPcrLine[] | undefined
+  /** What was printed between the previous line of the PCR block and the next one. */
+  let boundary: BlockBoundary = 'none'
   /** Last schema line, as long as only PCR blocks (or blank/header lines) followed it. */
   let blockCaller: SchemaLine | undefined
   /** Names of the PCR blocks printed directly after a schema line (structural call detection). */
@@ -50,7 +52,11 @@ export function parseExport(fileName: string, text: string): ParsedExport {
 
   lines.forEach((raw, index) => {
     const source: SourceRef = { fileName, line: index + 1 }
-    if (raw.trim() === '' || SEPARATOR.test(raw)) return
+    if (raw.trim() === '') return
+    if (SEPARATOR.test(raw)) {
+      if (boundary === 'none') boundary = 'separator'
+      return
+    }
     const previousBlock = pcrBlock
     pcrBlock = undefined
 
@@ -63,9 +69,12 @@ export function parseExport(fileName: string, text: string): ParsedExport {
       }
       // A page break does not end a PCR block.
       pcrBlock = previousBlock
+      boundary = 'page-break'
       return
     }
 
+    const after = boundary
+    boundary = 'none'
     if (isTabSchemaLine(raw)) {
       tabSchemaLineSeen = true
       return
@@ -77,13 +86,13 @@ export function parseExport(fileName: string, text: string): ParsedExport {
       return
     }
 
-    const pcrLine = parsePcrLine(raw, source)
+    const pcrLine = parsePcrLine(raw, source, previousBlock?.[0].line.pcr)
     if (pcrLine) {
-      if (previousBlock && previousBlock[0].pcr === pcrLine.pcr) {
-        previousBlock.push(pcrLine)
+      if (previousBlock && previousBlock[0].line.pcr === pcrLine.pcr) {
+        previousBlock.push({ line: pcrLine, after })
         pcrBlock = previousBlock
       } else {
-        pcrBlock = [pcrLine]
+        pcrBlock = [{ line: pcrLine, after: 'none' }]
         pcrBlocks.push(pcrBlock)
         if (blockCaller) followingPcrBlocks.set(blockCaller, [...(followingPcrBlocks.get(blockCaller) ?? []), pcrLine.pcr])
       }
