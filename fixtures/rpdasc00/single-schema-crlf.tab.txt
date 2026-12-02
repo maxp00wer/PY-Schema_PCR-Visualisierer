@@ -1,0 +1,12 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZT00	001	COM						Synthetisches Testschema für Grundbezüge
+ZT00	002	BLOCK	BEG					Grundbezüge ermitteln
+ZT00	003	WPBP						Arbeitsplatz/Basisbezüge
+ZT00	004	**						Kommentarzeile mit Sternen
+ZT00	005							
+ZT00	006	PRINT	NP	IT	X	1	*	Deaktivierte Druckausgabe
+ZT00	007	BLOCK	END					
+
+--------------------------------------------------------------------------------
