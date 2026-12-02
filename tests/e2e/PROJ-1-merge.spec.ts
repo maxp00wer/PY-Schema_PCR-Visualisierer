@@ -120,3 +120,22 @@ test('„Neu beginnen“ asks for confirmation: cancel keeps the Stand, confirm 
   await pickFiles(page, 'merge-base.fixed.txt')
   await expect(group(page, 'Exporte', 1)).toBeVisible()
 })
+
+test('the ESG blocks of a PCR are merged into one PCR whose detail shows the lines of every ESG', async ({ page }) => {
+  await page.goto('/')
+  await pickFiles(page, 'esg-blocks.fixed.txt')
+  // Conflict ZE02 (same ESG, differing line) and unknown operation QQQ12 (reported once).
+  await expect(page.getByText('1 Export, 1 Schema, 3 PCRs, 2 Diagnosen')).toBeVisible()
+
+  await addFiles(page, 'esg-blocks-more.fixed.txt')
+  // Plus conflict ZE01 (ESG 2 differs) and missing ZE04 (called from the new ESG 4).
+  await expect(page.getByText('2 Exporte, 2 Schemen, 3 PCRs, 4 Diagnosen')).toBeVisible()
+
+  await group(page, 'PCRs', 3).getByText('PCRs').click()
+  await group(page, 'PCRs', 3).getByRole('treeitem', { name: /ZE01/ }).click()
+  const details = page.getByRole('complementary', { name: 'Details' })
+  await expect(details.getByRole('heading', { name: 'ZE01' })).toBeVisible()
+  await expect(details.getByText('3 Fundstellen')).toBeVisible()
+  await expect(details.getByRole('list', { name: 'Zeilen' }).getByRole('listitem')).toHaveCount(7)
+  await expect(details.getByText('ZE014****          PCY ZE04')).toBeVisible()
+})
