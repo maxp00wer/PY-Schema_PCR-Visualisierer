@@ -1,0 +1,14 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZT66 001 COM                           PCY/GCY: aufgerufene PCR aus Stelle 5-8
+ZT66 002 PIT   ZQ01 GEN                Aufrufe mit Kennzeichen und Zusatzzeichen
+ZQ01*****        1 GCY X312* PCY DV25A
+ZQ01*****        2 GCYGD005B GCYGDS35
+ZQ01*****        3 PCY XW13  GCY DPP1
+ZQ01*****        4 PCY XW3
+X312*****          ADDWT*
+DV25*****          ADDWT*
+DS35*****          ADDWT*
+
+--------------------------------------------------------------------------------
