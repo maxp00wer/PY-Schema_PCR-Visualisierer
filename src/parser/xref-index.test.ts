@@ -17,8 +17,8 @@ const brief = (hits: readonly XrefHit[] | undefined) =>
 
 const operation = (stand: Stand, name: string) => brief(stand.index.operations.get(name))
 
-describe.each(['tab', 'fixed'])('addExport: cross-reference index (%s)', (variant) => {
-  const file = `xref-index.${variant}.txt`
+describe('addExport: cross-reference index', () => {
+  const file = 'xref-index.fixed.txt'
 
   describe('operations', () => {
     it('lists every PCR with PCR line and Fundstelle that uses an operation', () => {
@@ -94,18 +94,18 @@ describe.each(['tab', 'fixed'])('addExport: cross-reference index (%s)', (varian
     })
 
     it('marks calls on missing objects', () => {
-      const stand = load(`pcr-calls.${variant}.txt`)
+      const stand = load('pcr-calls.fixed.txt')
       expect(callers(stand, 'ZP63')).toEqual([['schema-line', 10, false, true, false]])
       expect(callers(stand, 'ZP60')).toEqual([['schema-line', 5, false, false, false]])
     })
   })
 
   it('rebuilds the index for the whole Stand after every addition', () => {
-    const first = load(`pcr-calls.${variant}.txt`)
+    const first = load('pcr-calls.fixed.txt')
     expect(first.index.calls.get('ZP65')?.map((c) => c.missing)).toEqual([true])
     expect(operation(first, 'ADDWT')?.map(([pcr]) => pcr)).toEqual(['ZP60', 'ZP61', 'ZP64'])
 
-    const second = load(`pcr-calls.${variant}.txt`, `pcr-calls-more.${variant}.txt`)
+    const second = load('pcr-calls.fixed.txt', 'pcr-calls-more.fixed.txt')
     expect(second.index.calls.get('ZP65')?.map((c) => c.missing)).toEqual([false])
     expect(operation(second, 'ADDWT')).toEqual([
       ['ZP60', 6, false],
@@ -114,6 +114,6 @@ describe.each(['tab', 'fixed'])('addExport: cross-reference index (%s)', (varian
       ['ZP64', 12, true],
       ['ZP65', 6, false],
     ])
-    expect(second.index.operations.get('ADDWT')![3].source.fileName).toBe(`pcr-calls-more.${variant}.txt`)
+    expect(second.index.operations.get('ADDWT')![3].source.fileName).toBe('pcr-calls-more.fixed.txt')
   })
 })

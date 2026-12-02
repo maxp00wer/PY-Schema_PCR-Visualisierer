@@ -15,7 +15,7 @@ const group = (page: Page, label: string, count: number) =>
 
 test('the realistic export shows plausible counts for all six groups', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'realistic.tab.txt')
+  await pickFiles(page, 'realistic.fixed.txt')
 
   await expect(page.getByText('1 Export, 6 Schemen, 11 PCRs, 6 Diagnosen')).toBeVisible()
   await expect(group(page, 'Exporte', 1)).toBeVisible()
@@ -30,7 +30,7 @@ test('clicking „Diagnosen“ shows the list in the centre, grouped by kind wit
   page,
 }) => {
   await page.goto('/')
-  await pickFiles(page, 'realistic.tab.txt')
+  await pickFiles(page, 'realistic.fixed.txt')
 
   await group(page, 'Diagnosen', 6).getByText('Diagnosen').click()
 
@@ -48,13 +48,13 @@ test('clicking „Diagnosen“ shows the list in the centre, grouped by kind wit
   const unknownLine = list.getByRole('list', { name: 'Unbekannte Zeile' }).getByRole('listitem')
   await expect(unknownLine).toHaveCount(1)
   await expect(unknownLine).toContainText('Unbekannte Zeile')
-  await expect(unknownLine).toContainText('realistic.tab.txt:60')
+  await expect(unknownLine).toContainText('realistic.fixed.txt:60')
   await expect(unknownLine.locator('code')).toHaveText('*** Listenende ***')
   await expect(unknownLine.locator('code')).toHaveClass(/font-mono/)
 
   const conflict = list.getByRole('list', { name: 'Konflikt' }).getByRole('listitem')
-  await expect(conflict).toContainText('realistic.tab.txt:38')
-  await expect(conflict).toContainText('realistic.tab.txt:45')
+  await expect(conflict).toContainText('realistic.fixed.txt:38')
+  await expect(conflict).toContainText('realistic.fixed.txt:45')
   await expect(conflict.locator('code')).toHaveText('ZR20*/101          ELIMI*    ADDWT/550')
 
   const missing = list.getByRole('list', { name: 'Fehlendes Objekt' }).getByRole('listitem')
@@ -65,10 +65,10 @@ test('clicking „Diagnosen“ shows the list in the centre, grouped by kind wit
 
 test('clicking a single diagnosis in the tree highlights it in the list', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'realistic.tab.txt')
+  await pickFiles(page, 'realistic.fixed.txt')
 
   await group(page, 'Diagnosen', 6).getByText('Diagnosen').click()
-  await group(page, 'Diagnosen', 6).getByRole('treeitem', { name: /realistic\.tab\.txt:27/ }).click()
+  await group(page, 'Diagnosen', 6).getByRole('treeitem', { name: /realistic\.fixed\.txt:27/ }).click()
 
   const entry = page
     .getByRole('region', { name: 'Diagnosenliste' })
@@ -88,7 +88,7 @@ test('clicking an export shows its metadata', async ({ page }) => {
   const details = page.getByRole('complementary', { name: 'Details' })
   await expect(details.getByRole('heading', { name: 'realistic.fixed.txt' })).toBeVisible()
   const value = (label: string) => details.locator(`dt:text-is("${label}") + dd`)
-  await expect(value('Download-Variante')).toHaveText('unkonvertiert')
+  await expect(value('Download-Variante')).toHaveCount(0)
   await expect(value('Datum')).toHaveText('15.11.2026')
   await expect(value('Titel')).toHaveText('Schemen und Rechenregeln drucken')
   await expect(value('Gefundene Objekte')).toHaveText('6 Schemen, 11 PCRs')
@@ -96,7 +96,7 @@ test('clicking an export shows its metadata', async ({ page }) => {
 
 test('the tree can be operated with the keyboard', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'realistic.tab.txt')
+  await pickFiles(page, 'realistic.fixed.txt')
   await expect(group(page, 'Exporte', 1)).toBeVisible()
 
   // Tab reaches the tree: one tab stop, on the first group.
@@ -144,7 +144,7 @@ test('the tree can be operated with the keyboard', async ({ page }) => {
 
 test('the focused tree item shows a visible focus ring', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'realistic.tab.txt')
+  await pickFiles(page, 'realistic.fixed.txt')
   await expect(group(page, 'Exporte', 1)).toBeVisible()
 
   await page.getByRole('button', { name: 'Datei hinzufügen' }).focus()
@@ -170,7 +170,7 @@ test('the app works at 375px width without horizontal overflow and without conso
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Datei auswählen' })).toBeVisible()
-  await pickFiles(page, 'realistic.tab.txt')
+  await pickFiles(page, 'realistic.fixed.txt')
   await expect(group(page, 'Diagnosen', 6)).toBeVisible()
   await group(page, 'Diagnosen', 6).getByText('Diagnosen').click()
   await expect(page.getByRole('region', { name: 'Diagnosenliste' })).toBeVisible()

@@ -10,7 +10,7 @@ export interface ExportFile {
   readonly bytes: Uint8Array
 }
 
-export type RejectReason = 'not-recognized' | 'too-large' | 'already-loaded'
+export type RejectReason = 'tab-variant' | 'not-recognized' | 'too-large' | 'already-loaded'
 
 /** Largest accepted export (20 MB). Callers with a File should check its size before reading it. */
 export const MAX_EXPORT_BYTES = 20 * 1024 * 1024
@@ -42,6 +42,7 @@ export function addExport(stand: Stand, file: ExportFile): AddExportResult {
     return { status: 'rejected', reason: 'already-loaded' }
   }
   const parsed = parseExport(file.name, decodeExport(file.bytes))
+  if (parsed.tabVariant) return { status: 'rejected', reason: 'tab-variant' }
   if (parsed.schemas.length === 0 && parsed.pcrs.length === 0) {
     return { status: 'rejected', reason: 'not-recognized' }
   }
