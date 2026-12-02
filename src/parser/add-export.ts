@@ -21,6 +21,13 @@ export type AddExportResult =
     }
   | { readonly status: 'rejected'; readonly reason: RejectReason }
 
+/** Missing-object diagnoses (derived for the whole Stand) with a caller in this export. */
+function missingFrom(stand: Stand, fileName: string): Diagnosis[] {
+  return stand.diagnoses.filter(
+    (d) => d.kind === 'missing-object' && d.sources.some((s) => s.fileName === fileName),
+  )
+}
+
 /**
  * „Export zum Stand hinzufügen“ (ADR 0001). Pure: the given Stand is never
  * changed; an accepted export yields a new Stand.
@@ -30,9 +37,6 @@ export function addExport(stand: Stand, file: ExportFile): AddExportResult {
   if (parsed.schemas.length === 0 && parsed.pcrs.length === 0) {
     return { status: 'rejected', reason: 'not-recognized' }
   }
-  return {
-    status: 'accepted',
-    stand: mergeExport(stand, parsed, hashBytes(file.bytes)),
-    diagnoses: parsed.diagnoses,
-  }
+  const next = mergeExport(stand, parsed, hashBytes(file.bytes))
+  return { status: 'accepted', stand: next, diagnoses: [...parsed.diagnoses, ...missingFrom(next, file.name)] }
 }

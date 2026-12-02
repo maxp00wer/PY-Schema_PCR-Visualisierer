@@ -1,6 +1,8 @@
-import type { Diagnosis, DownloadVariant, Pcr, Schema, SchemaLine, SourceRef } from '@/model'
+import type { Call, Diagnosis, DownloadVariant, Pcr, Schema, SchemaLine, SourceRef } from '@/model'
 import { splitLines } from './decode'
 import { parseTabSchemaLine, toSchemaLine } from './schema-line'
+import { detectSchemaCalls } from './schema-calls'
+import { buildBrackets } from './brackets'
 
 /** Everything read from a single export, before it is merged into the Stand. */
 export interface ParsedExport {
@@ -12,6 +14,8 @@ export interface ParsedExport {
   /** Schemas of this export, in order of first appearance. */
   readonly schemas: readonly Schema[]
   readonly pcrs: readonly Pcr[]
+  /** Calls found in this export, in file order. */
+  readonly calls: readonly Call[]
   readonly diagnoses: readonly Diagnosis[]
 }
 
@@ -51,14 +55,21 @@ export function parseExport(fileName: string, text: string): ParsedExport {
     diagnoses.push({ kind: 'unknown-line', severity: 'info', sources: [source], text: raw })
   })
 
+  const schemas = groupSchemas(schemaLines).map((schema) => {
+    const { brackets, diagnoses: bracketDiagnoses } = buildBrackets(schema.name, schema.lines)
+    diagnoses.push(...bracketDiagnoses)
+    return { ...schema, brackets }
+  })
+
   return {
     fileName,
     variant: 'tab',
     date,
     title,
     lineCount: lines.length,
-    schemas: groupSchemas(schemaLines),
+    schemas,
     pcrs: [],
+    calls: detectSchemaCalls(schemaLines),
     diagnoses,
   }
 }

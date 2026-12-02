@@ -74,6 +74,11 @@ export const de = {
     lines: 'Zeilen',
     sourceRef: (fileName: string, line: number) => `${fileName}:${line}`,
     deactivated: 'deaktiviert',
+    missing: {
+      status: 'Fehlt im Stand',
+      callers: 'Aufrufer',
+      callerCount: (n: number) => plural(n, 'Aufrufer', 'Aufrufer'),
+    },
     export: {
       variant: 'Download-Variante',
       date: 'Datum',

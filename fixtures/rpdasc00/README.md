@@ -20,6 +20,10 @@ Hier liegen die Eingabedateien für Parser- und E2E-Tests.
 |---|---|
 | `single-schema.tab.txt` | ein Schema `ZT00` mit Kopfzeile, Trennlinien, Leerzeilen, `COM`, `**`, Zeile ohne Funktion, deaktivierter Zeile |
 | `unknown-line.tab.txt` | Schema mit einer Zeile, die in kein Raster passt (Diagnose „unbekannte Zeile“ in Zeile 4) |
+| `subschema-nesting.tab.txt` | Hauptschema `ZT10` mit inline `COPY ZT11`, darin verschachtelt `COPY ZT12`, Rückkehr in `ZT11` und `ZT10`, deaktiviertes `COPY ZT13` (mit gedrucktem Block) |
+| `missing-schema.tab.txt` | `ZT20` ruft `ZT29` zweimal per `COPY` (einmal deaktiviert), `ZT29` steht in keinem Export |
+| `two-main-schemas.tab.txt` | zwei Hauptschemen `ZT30` (mit Unterschema `ZT31`) und `ZT40`, mit zweiter Kopfzeile (Seite 2) |
+| `brackets.tab.txt` | `ZT50` mit verschachtelten Klammern `BLOCK` > `IF`/`ELSE`/`ENDIF` > `LPBEG`/`LPEND` und deaktiviertem `BLOCK BEG`; `ZT51` mit offenem `BLOCK BEG` und `ENDIF` ohne Anfang |
 | `empty.txt` | leere Datei |
 | `foreign-text.txt` | Fremdtext (kein RPDASC00) |
 | `binary.bin` | Binärdaten |

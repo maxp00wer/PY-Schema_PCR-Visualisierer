@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest'
+import { emptyStand } from '@/model'
+import { fixture } from '@/test/fixture'
+import { addExport, type AddExportResult } from './index'
+
+function accepted(result: AddExportResult) {
+  if (result.status !== 'accepted') throw new Error(`expected accepted, got ${result.reason}`)
+  return result
+}
+
+const load = (...names: string[]) =>
+  names.reduce((stand, name) => accepted(addExport(stand, fixture(name))).stand, emptyStand())
+
+describe('addExport: inline sub-schemas', () => {
+  it('splits inline, nested sub-schemas and the return into the caller into separate, complete schemas', () => {
+    const stand = load('subschema-nesting.tab.txt')
+
+    expect([...stand.schemas.keys()]).toEqual(['ZT10', 'ZT11', 'ZT12', 'ZT13'])
+    const lineNos = (name: string) => stand.schemas.get(name)!.lines.map((l) => l.lineNo)
+    expect(lineNos('ZT10')).toEqual(['001', '002', '003', '004'])
+    expect(lineNos('ZT11')).toEqual(['001', '002', '003'])
+    expect(lineNos('ZT12')).toEqual(['001', '002'])
+    expect(lineNos('ZT13')).toEqual(['001', '002'])
+    expect(stand.schemas.get('ZT11')!.lines[2].source).toEqual({ fileName: 'subschema-nesting.tab.txt', line: 10 })
+    expect(stand.schemas.get('ZT10')!.lines[3].source).toEqual({ fileName: 'subschema-nesting.tab.txt', line: 14 })
+    expect(stand.diagnoses).toEqual([])
+  })
+
+  it('records each COPY as a call with Fundstelle; a deactivated line gives a deactivated call', () => {
+    const stand = load('subschema-nesting.tab.txt')
+    const file = 'subschema-nesting.tab.txt'
+
+    expect(stand.calls).toEqual([
+      {
+        from: { kind: 'schema-line', schema: 'ZT10', lineNo: '002' },
+        to: { kind: 'schema', name: 'ZT11' },
+        source: { fileName: file, line: 5 },
+        deactivated: false,
+      },
+      {
+        from: { kind: 'schema-line', schema: 'ZT11', lineNo: '002' },
+        to: { kind: 'schema', name: 'ZT12' },
+        source: { fileName: file, line: 7 },
+        deactivated: false,
+      },
+      {
+        from: { kind: 'schema-line', schema: 'ZT10', lineNo: '003' },
+        to: { kind: 'schema', name: 'ZT13' },
+        source: { fileName: file, line: 11 },
+        deactivated: true,
+      },
+    ])
+    expect(stand.schemas.has('ZT13')).toBe(true)
+    expect(stand.missing).toEqual([])
+  })
+})
+
+describe('addExport: main schemas', () => {
+  it('determines the schemas without incoming call from a schema line as main schemas', () => {
+    expect(load('subschema-nesting.tab.txt').mainSchemas).toEqual(['ZT10'])
+  })
+
+  it('finds two main schemas in one Stand', () => {
+    expect(load('two-main-schemas.tab.txt').mainSchemas).toEqual(['ZT30', 'ZT40'])
+  })
+
+  it('recomputes the main schemas after every addition', () => {
+    expect(load('two-main-schemas.tab.txt', 'subschema-nesting.tab.txt').mainSchemas).toEqual([
+      'ZT30',
+      'ZT40',
+      'ZT10',
+    ])
+  })
+})
+
+describe('addExport: missing schemas', () => {
+  const file = 'missing-schema.tab.txt'
+
+  it('turns a COPY on a schema that is in no export into a missing object with all its callers', () => {
+    const stand = load(file)
+
+    expect(stand.schemas.has('ZT29')).toBe(false)
+    expect(stand.missing).toEqual([
+      {
+        kind: 'schema',
+        name: 'ZT29',
+        callers: [
+          {
+            from: { kind: 'schema-line', schema: 'ZT20', lineNo: '002' },
+            to: { kind: 'schema', name: 'ZT29' },
+            source: { fileName: file, line: 5 },
+            deactivated: false,
+          },
+          {
+            from: { kind: 'schema-line', schema: 'ZT20', lineNo: '003' },
+            to: { kind: 'schema', name: 'ZT29' },
+            source: { fileName: file, line: 6 },
+            deactivated: true,
+          },
+        ],
+      },
+    ])
+    expect(stand.mainSchemas).toEqual(['ZT20'])
+  })
+
+  it('reports one diagnosis „missing object“ per missing object, with every caller as Fundstelle', () => {
+    const result = accepted(addExport(emptyStand(), fixture(file)))
+
+    const expected = {
+      kind: 'missing-object',
+      severity: 'info',
+      sources: [
+        { fileName: file, line: 5 },
+        { fileName: file, line: 6 },
+      ],
+      text: 'ZT20\t002\tCOPY\tZT29\t\t\t\t\tNicht exportiertes Unterschema',
+      subject: 'ZT29',
+    }
+    expect(result.stand.diagnoses).toEqual([expected])
+    expect(result.diagnoses).toEqual([expected])
+  })
+})
+
+describe('addExport: brackets', () => {
+  const file = 'brackets.tab.txt'
+
+  it('nests BLOCK, IF/ELSE/ENDIF and LPBEG/LPEND per schema', () => {
+    const stand = load(file)
+
+    expect(stand.schemas.get('ZT50')!.brackets).toEqual([
+      {
+        kind: 'block',
+        start: 1,
+        end: 9,
+        children: [
+          { kind: 'if', start: 2, else: 4, end: 8, children: [{ kind: 'loop', start: 5, end: 7, children: [] }] },
+        ],
+      },
+    ])
+  })
+
+  it('ignores deactivated bracket lines', () => {
+    const stand = load(file)
+
+    expect(stand.schemas.get('ZT50')!.brackets).toHaveLength(1)
+    expect(stand.diagnoses.filter((d) => d.subject === 'ZT50')).toEqual([])
+  })
+
+  it('reports an unclosed bracket and an end without start as „unclosed bracket“ warnings and keeps reading', () => {
+    const result = accepted(addExport(emptyStand(), fixture(file)))
+
+    expect(result.stand.schemas.get('ZT51')!.lines).toHaveLength(4)
+    expect(result.stand.schemas.get('ZT51')!.brackets).toEqual([{ kind: 'block', start: 1, children: [] }])
+    const expected = [
+      {
+        kind: 'unclosed-bracket',
+        severity: 'warning',
+        sources: [{ fileName: file, line: 21 }],
+        text: 'ZT51\t004\tENDIF\t\t\t\t\t\tEnde ohne Anfang',
+        subject: 'ZT51',
+      },
+      {
+        kind: 'unclosed-bracket',
+        severity: 'warning',
+        sources: [{ fileName: file, line: 19 }],
+        text: 'ZT51\t002\tBLOCK\tBEG\t\t\t\t\tNie geschlossen',
+        subject: 'ZT51',
+      },
+    ]
+    expect(result.diagnoses).toEqual(expected)
+    expect(result.stand.diagnoses).toEqual(expected)
+  })
+})
