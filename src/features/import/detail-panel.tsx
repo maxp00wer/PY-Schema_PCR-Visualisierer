@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { TypeBadge } from '@/components/type-badge'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
-import type { Export, Schema, SourceRef, Stand } from '@/model'
+import type { Export, Pcr, Schema, SourceRef, Stand } from '@/model'
 import { formatSchemaLine } from './format'
 import type { Selection } from './selection'
 
@@ -11,6 +11,10 @@ export function DetailPanel({ stand, selection }: { stand: Stand; selection: Sel
   if (selection?.kind === 'schema') {
     const schema = stand.schemas.get(selection.name)
     if (schema) return <SchemaDetail schema={schema} main={stand.mainSchemas.includes(schema.name)} />
+  }
+  if (selection?.kind === 'pcr') {
+    const pcr = stand.pcrs.get(selection.name)
+    if (pcr) return <PcrDetail pcr={pcr} />
   }
   if (selection?.kind === 'export') {
     const exp = stand.exports[selection.index]
@@ -57,6 +61,27 @@ function SchemaDetail({ schema, main }: { schema: Schema; main: boolean }) {
             title={line.deactivated ? de.detail.deactivated : undefined}
           >
             <code className="min-w-0 flex-1 font-mono text-[13px] whitespace-pre">{formatSchemaLine(line)}</code>
+            <Source source={line.source} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function PcrDetail({ pcr }: { pcr: Pcr }) {
+  return (
+    <section className="flex min-h-0 flex-col gap-3">
+      <DetailHeader
+        badge={<TypeBadge type="pcr" />}
+        name={pcr.name}
+        text={pcr.text}
+        meta={de.detail.occurrences(pcr.occurrences.length)}
+      />
+      <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
+        {pcr.lines.map((line) => (
+          <li key={`${line.source.fileName}:${line.source.line}`} className="flex items-baseline gap-3 py-0.5">
+            <code className="min-w-0 flex-1 font-mono text-[13px] whitespace-pre">{line.raw.trimEnd()}</code>
             <Source source={line.source} />
           </li>
         ))}

@@ -69,6 +69,29 @@ test('clicking a schema shows its raw lines with source reference in mono', asyn
   await expect(lines.nth(5).locator('code')).toHaveClass(/font-mono/)
 })
 
+test('PCRs appear in their group with count and a click shows their raw lines with source reference', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await pickFiles(page, 'pcr-lines.tab.txt')
+
+  await expect(page.getByText('1 Export, 1 Schema, 4 PCRs, 1 Diagnose')).toBeVisible()
+  await group(page, 'PCRs', 4).getByText('PCRs').click()
+  const item = group(page, 'PCRs', 4).getByRole('treeitem', { name: /ZP01/ })
+  await expect(item).toContainText('PCR')
+  await expect(group(page, 'PCRs', 4).getByRole('treeitem', { name: /=AW;/ })).toBeVisible()
+  await item.click()
+
+  const details = page.getByRole('complementary', { name: 'Details' })
+  await expect(details.getByRole('heading', { name: 'ZP01' })).toBeVisible()
+  await expect(details.getByText('2 Fundstellen')).toBeVisible()
+  const lines = details.getByRole('listitem')
+  await expect(lines).toHaveCount(4)
+  await expect(lines.nth(2)).toContainText('ZP01*****=       1 OUTWPPERSBAMT=      ADDWTM100  Kommentar am Zeilenende')
+  await expect(lines.nth(2)).toContainText('pcr-lines.tab.txt:8')
+  await expect(lines.nth(2).locator('code')).toHaveClass(/font-mono/)
+})
+
 test('an unrecognised file is rejected with an error toast and the Stand stays unchanged', async ({ page }) => {
   await page.goto('/')
   await pickFiles(page, 'foreign-text.txt')

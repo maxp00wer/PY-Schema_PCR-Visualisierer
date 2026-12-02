@@ -20,6 +20,7 @@ Hier liegen die Eingabedateien für Parser- und E2E-Tests.
 |---|---|
 | `single-schema.tab.txt` | ein Schema `ZT00` mit Kopfzeile, Trennlinien, Leerzeilen, `COM`, `**`, Zeile ohne Funktion, deaktivierter Zeile |
 | `unknown-line.tab.txt` | Schema mit einer Zeile, die in kein Raster passt (Diagnose „unbekannte Zeile“ in Zeile 4) |
+| `pcr-lines.tab.txt` | Schema `ZT10` mit PCR-Blöcken: `ZP01` (D-Zeile, Folgenummern, Kommentar am Zeilenende, Operanden mit `=`/`?`/`&`, `ADDWTE`, zweimal identisch gedruckt), `>ABH` (ESG `*` und `A`, Zeilentyp `Z`), `=AW;` (Zeilentyp `P`), `ZP03` (unbekannte Operation `QQQ12` in Zeile 22) |
 | `empty.txt` | leere Datei |
 | `foreign-text.txt` | Fremdtext (kein RPDASC00) |
 | `binary.bin` | Binärdaten |

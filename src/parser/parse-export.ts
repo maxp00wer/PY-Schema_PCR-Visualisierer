@@ -1,5 +1,7 @@
-import type { Diagnosis, DownloadVariant, Pcr, Schema, SchemaLine, SourceRef } from '@/model'
+import type { Diagnosis, DownloadVariant, Pcr, PcrLine, Schema, SchemaLine, SourceRef } from '@/model'
 import { splitLines } from './decode'
+import { groupPcrs } from './pcr-blocks'
+import { parsePcrLine } from './pcr-line'
 import { parseTabSchemaLine, toSchemaLine } from './schema-line'
 
 /** Everything read from a single export, before it is merged into the Stand. */
@@ -27,9 +29,14 @@ export function parseExport(fileName: string, text: string): ParsedExport {
   let headerSeen = false
   const schemaLines: SchemaLine[] = []
   const diagnoses: Diagnosis[] = []
+  /** PCR blocks: runs of consecutive PCR lines with the same name. */
+  const pcrBlocks: PcrLine[][] = []
+  let pcrBlock: PcrLine[] | undefined
 
   lines.forEach((raw, index) => {
     const source: SourceRef = { fileName, line: index + 1 }
+    const previousBlock = pcrBlock
+    pcrBlock = undefined
     if (raw.trim() === '' || SEPARATOR.test(raw)) return
 
     const header = HEADER.exec(raw)
@@ -48,9 +55,22 @@ export function parseExport(fileName: string, text: string): ParsedExport {
       return
     }
 
+    const pcrLine = parsePcrLine(raw, source)
+    if (pcrLine) {
+      if (previousBlock && previousBlock[0].pcr === pcrLine.pcr) {
+        previousBlock.push(pcrLine)
+        pcrBlock = previousBlock
+      } else {
+        pcrBlock = [pcrLine]
+        pcrBlocks.push(pcrBlock)
+      }
+      return
+    }
+
     diagnoses.push({ kind: 'unknown-line', severity: 'info', sources: [source], text: raw })
   })
 
+  const pcrs = groupPcrs(pcrBlocks)
   return {
     fileName,
     variant: 'tab',
@@ -58,8 +78,8 @@ export function parseExport(fileName: string, text: string): ParsedExport {
     title,
     lineCount: lines.length,
     schemas: groupSchemas(schemaLines),
-    pcrs: [],
-    diagnoses,
+    pcrs: pcrs.pcrs,
+    diagnoses: [...diagnoses, ...pcrs.diagnoses],
   }
 }
 

@@ -111,11 +111,20 @@ export interface PcrLine {
   readonly source: SourceRef
 }
 
+/** Zweig of a PCR: all lines of one ESG variant (in order of appearance). */
+export interface PcrBranch {
+  readonly esg: string
+  readonly lines: readonly PcrLine[]
+}
+
 /** PCR (Personalrechenregel), identified by its 4-character name. */
 export interface Pcr {
   readonly name: string
+  /** RPDASC00 prints no PCR text, so this stays empty for imported PCRs. */
   readonly text: string
   readonly lines: readonly PcrLine[]
+  /** ESG variants of this PCR, one branch per ESG in order of first appearance. */
+  readonly branches: readonly PcrBranch[]
   readonly source: SourceRef
   readonly occurrences: readonly SourceRef[]
 }
