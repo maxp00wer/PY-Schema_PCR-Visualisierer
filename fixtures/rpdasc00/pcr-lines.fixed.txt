@@ -1,0 +1,24 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZT10 001 COM                           Synthetisches Schema mit PCRs
+ZT10 002 PIT   ZP01 GEN                Bruttolohnarten verarbeiten
+ZP01*****         DAMT?0
+ZP01*****<       1 ZERO=     ADDWTE*
+ZP01*****=       1 OUTWPPERSBAMT=      ADDWTM100  Kommentar am Zeilenende
+ZP01*****>       1 NUM=&ZT01 ADDWT*
+ZT10 003 PIT   >ABH GEN                Abzüge
+>ABH*****        1 ADDWT*
+>ABHAM100        1 NUM?      ADDWT*
+>ABHAM100        2ZADDWTIM200
+ZT10 004 PIT   =AW; NOAB               Sonderzeichen im Namen
+=AW;1/101AB CD   APADDWT*
+ZT10 005 PIT   ZP01 GEN                Bruttolohnarten erneut
+ZP01*****         DAMT?0
+ZP01*****<       1 ZERO=     ADDWTE*
+ZP01*****=       1 OUTWPPERSBAMT=      ADDWTM100  Kommentar am Zeilenende
+ZP01*****>       1 NUM=&ZT01 ADDWT*
+ZT10 006 PIT   ZP03 GEN                Kundenoperation
+ZP03*****          QQQ12     ADDWT*
+
+--------------------------------------------------------------------------------

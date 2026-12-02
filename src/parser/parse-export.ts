@@ -2,7 +2,7 @@ import type { Diagnosis, DownloadVariant, Pcr, PcrLine, Schema, SchemaLine, Sour
 import { splitLines } from './decode'
 import { groupPcrs } from './pcr-blocks'
 import { parsePcrLine } from './pcr-line'
-import { parseTabSchemaLine, toSchemaLine } from './schema-line'
+import { parseFixedSchemaLine, parseTabSchemaLine, toSchemaLine } from './schema-line'
 
 /** Everything read from a single export, before it is merged into the Stand. */
 export interface ParsedExport {
@@ -29,6 +29,7 @@ export function parseExport(fileName: string, text: string): ParsedExport {
   let headerSeen = false
   const schemaLines: SchemaLine[] = []
   const diagnoses: Diagnosis[] = []
+  let tabSchemaLineSeen = false
   /** PCR blocks: runs of consecutive PCR lines with the same name. */
   const pcrBlocks: PcrLine[][] = []
   let pcrBlock: PcrLine[] | undefined
@@ -49,7 +50,9 @@ export function parseExport(fileName: string, text: string): ParsedExport {
       return
     }
 
-    const fields = parseTabSchemaLine(raw)
+    const tabFields = parseTabSchemaLine(raw)
+    if (tabFields) tabSchemaLineSeen = true
+    const fields = tabFields ?? parseFixedSchemaLine(raw)
     if (fields) {
       schemaLines.push(toSchemaLine(fields, raw, source))
       return
@@ -73,7 +76,8 @@ export function parseExport(fileName: string, text: string): ParsedExport {
   const pcrs = groupPcrs(pcrBlocks)
   return {
     fileName,
-    variant: 'tab',
+    // Download variant per file: schema lines with tabs → „Text mit Tabulatoren“, else „unkonvertiert“.
+    variant: tabSchemaLineSeen ? 'tab' : 'fixed',
     date,
     title,
     lineCount: lines.length,
