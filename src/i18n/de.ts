@@ -49,7 +49,7 @@ export const de = {
     rejected: (fileName: string) => `„${fileName}“ wurde nicht geladen`,
     reasons: {
       'tab-variant':
-        'Dieser Export wurde als ‚Text mit Tabulatoren‘ gespeichert. Bitte in der SAP GUI erneut als ‚unkonvertiert‘ speichern (Liste → Exportieren → Lokale Datei → unkonvertiert).',
+        'Dieser Export wurde als ‚Text mit Tabulatoren‘ gespeichert. Bitte in der SAP GUI erneut als ‚unkonvertiert‘ speichern (Liste → Exportieren/Sichern → ‚unkonvertiert‘).',
       'not-recognized': 'Kein Schema und keine PCR erkannt. Ist das ein RPDASC00-Export?',
       'too-large': 'Die Datei ist größer als 20 MB.',
       'already-loaded': 'Diese Datei ist bereits geladen.',
@@ -68,6 +68,8 @@ export const de = {
       missing: 'Fehlend',
       diagnoses: 'Diagnosen',
     },
+    /** Text of an export entry whose list header has no date. */
+    noDate: 'ohne Datum',
   },
   badges: {
     schema: { short: 'SCH', long: 'Schema' },

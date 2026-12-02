@@ -35,7 +35,7 @@ export function overviewGroups(stand: Stand): OverviewGroup[] {
     exports: stand.exports.map((exp, index) => ({
       key: String(index),
       name: exp.fileName,
-      text: exp.date,
+      text: exp.date || de.overview.noDate,
       selection: { kind: 'export', index },
     })),
     mainSchemas: stand.mainSchemas.map(schemaItem),
