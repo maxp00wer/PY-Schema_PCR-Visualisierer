@@ -31,6 +31,10 @@ Hier liegen die Eingabedateien für Parser- und E2E-Tests.
 | `brackets.<tab\|fixed>.txt` | `ZT50` mit verschachtelten Klammern `BLOCK` > `IF`/`ELSE`/`ENDIF` > `LPBEG`/`LPEND` und deaktiviertem `BLOCK BEG`; `ZT51` mit offenem `BLOCK BEG` und `ENDIF` ohne Anfang |
 | `pcr-calls.<tab\|fixed>.txt` | `ZT60` mit PCR-Aufrufen: `PIT ZP60` mit Block (darin `PCY ZP61`, Block `ZP61` folgt), Kundenfunktion `ZKUN` mit `ZP62` in Par2 und Block (darin `GCY ZP65`, fehlt), `ARPRV` mit `ZP63` in Par3 ohne Block (fehlt), deaktiviertes `ACTIO ZP64` mit Block, `PIT ZP69` ohne Block zweimal (einmal deaktiviert, fehlt) |
 | `pcr-calls-more.<tab\|fixed>.txt` | zweiter Export zu `pcr-calls`: `ZT61` ruft `ZP62` (identisch erneut gedruckt), danach Block `ZP65` (ergänzt das fehlende Objekt) |
+| `merge-base.<tab\|fixed>.txt` | Schema `ZT60` mit `PIT ZM01` und PCR-Block `ZM01` (Grundlage der Zusammenführung) |
+| `merge-identical.<tab\|fixed>.txt` | neues Schema `ZT61`, dazu `ZT60` und `ZM01` inhaltsgleich zu `merge-base`, aber in anderen Zeilen |
+| `merge-conflict.<tab\|fixed>.txt` | `ZT60` (Text in Zeile `003`) und `ZM01` (letzte Zeile) abweichend von `merge-base` → zwei Konflikte |
+| `missing-schema-reload.<tab\|fixed>.txt` | das in `missing-schema` fehlende Unterschema `ZT29` zum Nachladen |
 | `xref-index.<tab\|fixed>.txt` | `ZT70` für den Querverweis-Index: `ZP70` aktiv gerufen (`ADDWT1000`, `ADDWTE****`, Lohnart `1000`, unbekannte Operation `ZZZ99`, `ADDWT*`), `ZP71` nur über deaktiviertes `ACTIO` (Lohnart `2000`, `SUBWT2001`, `PCY ZP73`), `ZP73` (`ADDNA/101`), `ZP72` deaktiviert und zusätzlich aktiv gerufen (`ZZZ99`) |
 | `empty.txt` | leere Datei |
 | `foreign-text.txt` | Fremdtext (kein RPDASC00) |

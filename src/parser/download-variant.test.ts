@@ -44,7 +44,7 @@ function text(content: string): ExportFile {
 const HEADER = '01.12.2026   Schemen und Rechenregeln drucken                                   1\n'
 
 describe('addExport: download variant „unkonvertiert“ (fixed width)', () => {
-  it.each(['single-schema', 'unknown-line', 'pcr-lines', 'subschema-nesting', 'missing-schema', 'two-main-schemas', 'brackets', 'pcr-calls', 'pcr-calls-more', 'xref-index'])('%s: both download variants yield the same model', (name) => {
+  it.each(['single-schema', 'unknown-line', 'pcr-lines', 'subschema-nesting', 'missing-schema', 'two-main-schemas', 'brackets', 'pcr-calls', 'pcr-calls-more', 'merge-base', 'merge-identical', 'merge-conflict', 'missing-schema-reload', 'xref-index'])('%s: both download variants yield the same model', (name) => {
     const tab = `${name}.tab.txt`
     const fixed = `${name}.fixed.txt`
 

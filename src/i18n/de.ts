@@ -25,6 +25,18 @@ export const de = {
     noStorage: 'Nichts wird gespeichert, auch nicht im Browser. Nach dem Neuladen der Seite ist der Stand weg.',
     pickFiles: 'Datei auswählen',
   },
+  header: {
+    addFiles: 'Datei hinzufügen',
+    reset: 'Neu beginnen',
+  },
+  resetDialog: {
+    title: 'Neu beginnen?',
+    description:
+      'Der Stand wird geleert, alle geladenen Exporte verschwinden. Es ist nichts gespeichert: Um weiterzuarbeiten, musst du die Dateien erneut laden.',
+    cancel: 'Abbrechen',
+    confirm: 'Neu beginnen',
+  },
+  dropOverlay: 'Dateien loslassen, um sie zum Stand hinzuzufügen',
   diagramPlaceholder: 'Hier erscheint später das Ablaufdiagramm. Wähle links ein Schema oder eine PCR aus.',
   import: {
     summary: (c: { exports: number; schemas: number; pcrs: number; diagnoses: number }) =>

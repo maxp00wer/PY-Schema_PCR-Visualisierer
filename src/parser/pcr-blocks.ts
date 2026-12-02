@@ -54,7 +54,7 @@ function toPcr(name: string, lines: readonly PcrLine[]): Pcr {
 }
 
 /** PCR content = set of its lines (order and Fundstellen do not matter). */
-function sameLines(a: readonly PcrLine[], b: readonly PcrLine[]): boolean {
+export function sameLines(a: readonly PcrLine[], b: readonly PcrLine[]): boolean {
   const key = (lines: readonly PcrLine[]) => new Set(lines.map((l) => l.raw.trimEnd()))
   const ka = key(a)
   const kb = key(b)
