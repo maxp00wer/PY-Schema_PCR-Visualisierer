@@ -5,11 +5,11 @@ Begriffe rund um SAP-HCM-Abrechnungsschemen und Personalrechenregeln, wie sie di
 ## Einlesen
 
 **Export**:
-Eine einzelne Textdatei mit der Ausgabe von Report RPDASC00, in einer der beiden Download-Varianten.
+Eine einzelne Textdatei mit der Ausgabe von Report RPDASC00, in der Download-Variante „unkonvertiert“.
 _Avoid_: Datei (als Fachbegriff), Upload, Dump
 
 **Download-Variante**:
-Die Form, in der die SAP GUI die RPDASC00-Liste gespeichert hat: „Text mit Tabulatoren“ oder „unkonvertiert“ (festbreitig).
+Die Form, in der die SAP GUI die RPDASC00-Liste gespeichert hat: „unkonvertiert“ (festbreitig) oder „Text mit Tabulatoren“. Nur „unkonvertiert“ wird eingelesen, „Text mit Tabulatoren“ wird abgelehnt (ADR 0002).
 _Avoid_: Format, Dateityp
 
 **Stand**:
@@ -22,7 +22,7 @@ _Avoid_: Fehler (als Oberbegriff), Warnung, Log
 
 **Konflikt**:
 Ein Objekt kommt im Stand mehrfach mit abweichendem Inhalt vor. Das zuerst gelesene Vorkommen gilt.
-_Avoid_: Duplikat (identische Wiederholungen sind normal und kein Konflikt)
+_Avoid_: Duplikat (identische Wiederholungen sind normal und kein Konflikt; ebenso wenig die ESG-Blöcke einer PCR)
 
 **Fehlendes Objekt**:
 Ein Schema oder eine PCR, das bzw. die im Stand aufgerufen wird, deren Inhalt aber in keinem Export steht.
@@ -69,11 +69,11 @@ _Avoid_: auskommentiert, inaktiv, gelöscht
 ## Personalrechenregeln
 
 **PCR**:
-Eine Personalrechenregel, identifiziert durch ihren 4-stelligen Namen (z. B. `X013`). Sie ist ein Entscheidungsbaum aus ESG, Lohnart, Variablenargument und Operationen.
+Eine Personalrechenregel, identifiziert durch ihren bis zu 4-stelligen Namen (z. B. `X013`, `XW3`). Sie ist ein Entscheidungsbaum aus ESG, Lohnart, Variablenargument und Operationen.
 _Avoid_: Regel, Rechenregel, Zyklus, Cycle
 
 **ESG**:
-Mitarbeiterkreisgruppierung für die PCR, die oberste Verzweigung einer PCR (`*` = alle).
+Mitarbeiterkreisgruppierung für die PCR, die oberste Verzweigung einer PCR (`*` = alle). RPDASC00 druckt jede ESG einer PCR als eigenen Block.
 _Avoid_: ABART, Mitarbeiterkreis
 
 **Lohnart**:
