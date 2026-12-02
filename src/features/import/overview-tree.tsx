@@ -1,10 +1,10 @@
 import { ChevronRight, FileText } from 'lucide-react'
-import { useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { TypeBadge } from '@/components/type-badge'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import type { Stand } from '@/model'
-import { overviewGroups, type GroupId, type OverviewItem } from './overview'
+import { overviewGroups, type GroupId, type OverviewGroup, type OverviewItem } from './overview'
 import { sameSelection, type Selection } from './selection'
 
 interface Props {
@@ -16,60 +16,168 @@ interface Props {
 const ROW = 'flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-1.5 text-sm hover:bg-accent'
 const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-function onActivate(handler: () => void) {
-  return (event: KeyboardEvent) => {
-    if (event.target !== event.currentTarget) return
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      handler()
-    }
-  }
+/** Selection made by the group row itself (only „Diagnosen“ opens a view of its own). */
+const GROUP_SELECTION: Partial<Record<GroupId, Selection>> = { diagnoses: { kind: 'diagnoses' } }
+
+/** A visible row of the tree, in display order (used for keyboard navigation). */
+interface Row {
+  readonly key: string
+  readonly group: OverviewGroup
+  readonly item?: OverviewItem
 }
 
-/** Left column: collapsible overview of the Stand with counts per group. */
+const groupKey = (id: GroupId) => `group:${id}`
+const itemKey = (id: GroupId, item: OverviewItem) => `item:${id}:${item.key}`
+
+/**
+ * Left column: collapsible overview of the Stand with counts per group.
+ * ARIA tree with one tab stop (roving tabindex): ↑/↓ move, → opens a group or
+ * enters it, ← closes it or returns to the group, Home/End, Enter/Space select.
+ */
 export function OverviewTree({ stand, selection, onSelect }: Props) {
   const [expanded, setExpanded] = useState<ReadonlySet<GroupId>>(new Set())
-  const toggle = (id: GroupId) =>
+  const [focused, setFocused] = useState<string>(groupKey('exports'))
+  const elements = useRef(new Map<string, HTMLElement>())
+
+  const groups = overviewGroups(stand)
+  const isOpen = (group: OverviewGroup) => group.items.length > 0 && expanded.has(group.id)
+  const rows: Row[] = groups.flatMap((group) => [
+    { key: groupKey(group.id), group },
+    ...(isOpen(group) ? group.items.map((item) => ({ key: itemKey(group.id, item), group, item })) : []),
+  ])
+  // The tab stop falls back to the first row if the focused row disappeared (group closed, Stand changed).
+  const tabStop = rows.some((r) => r.key === focused) ? focused : rows[0]?.key
+
+  const setOpen = (id: GroupId, open: boolean) =>
     setExpanded((current) => {
       const next = new Set(current)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
+      if (open) next.add(id)
+      else next.delete(id)
       return next
     })
+  const toggle = (group: OverviewGroup) => setOpen(group.id, !expanded.has(group.id))
+  const focus = (key: string | undefined) => {
+    if (key === undefined) return
+    setFocused(key)
+    elements.current.get(key)?.focus()
+  }
+  const activate = (row: Row) => {
+    if (row.item) {
+      if (row.item.selection) onSelect(row.item.selection)
+      return
+    }
+    const own = GROUP_SELECTION[row.group.id]
+    if (own) onSelect(own)
+    if (row.group.items.length > 0) toggle(row.group)
+  }
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const index = rows.findIndex((r) => r.key === tabStop)
+    const row = rows[index]
+    if (!row) return
+    const handled = (() => {
+      switch (event.key) {
+        case 'ArrowDown':
+          focus(rows[index + 1]?.key)
+          return true
+        case 'ArrowUp':
+          focus(rows[index - 1]?.key)
+          return true
+        case 'Home':
+          focus(rows[0].key)
+          return true
+        case 'End':
+          focus(rows[rows.length - 1].key)
+          return true
+        case 'ArrowRight':
+          if (row.item || row.group.items.length === 0) return true
+          if (!isOpen(row.group)) setOpen(row.group.id, true)
+          else focus(rows[index + 1]?.key)
+          return true
+        case 'ArrowLeft':
+          if (row.item) focus(groupKey(row.group.id))
+          else if (isOpen(row.group)) setOpen(row.group.id, false)
+          return true
+        case 'Enter':
+        case ' ':
+          activate(row)
+          return true
+        default:
+          return false
+      }
+    })()
+    if (handled) event.preventDefault()
+  }
+
+  const register = (key: string) => (el: HTMLElement | null) => {
+    if (el) elements.current.set(key, el)
+    else elements.current.delete(key)
+  }
 
   return (
-    <ul role="tree" aria-label={de.overview.label} className="flex flex-col gap-0.5">
-      {overviewGroups(stand).map((group) => {
+    <ul role="tree" aria-label={de.overview.label} className="flex flex-col gap-0.5" onKeyDown={onKeyDown}>
+      {groups.map((group) => {
+        const key = groupKey(group.id)
         const count = group.items.length
         const expandable = count > 0
-        const isOpen = expandable && expanded.has(group.id)
+        const open = isOpen(group)
+        const own = GROUP_SELECTION[group.id]
+        const clickable = expandable || own !== undefined
         return (
           <li
             key={group.id}
+            ref={register(key)}
             role="treeitem"
             aria-level={1}
             aria-label={`${group.label} (${count})`}
-            aria-expanded={expandable ? isOpen : undefined}
-            tabIndex={0}
+            aria-expanded={expandable ? open : undefined}
+            aria-selected={own ? sameSelection(selection, own) : undefined}
+            tabIndex={key === tabStop ? 0 : -1}
             className={FOCUS + ' rounded-sm'}
-            onKeyDown={expandable ? onActivate(() => toggle(group.id)) : undefined}
+            onFocus={(event) => {
+              if (event.target === event.currentTarget) setFocused(key)
+            }}
           >
             <div
-              className={cn(ROW, 'font-medium', !expandable && 'cursor-default text-muted-foreground hover:bg-transparent')}
-              onClick={expandable ? () => toggle(group.id) : undefined}
+              className={cn(
+                ROW,
+                'font-medium',
+                own && sameSelection(selection, own) && 'bg-accent text-accent-foreground',
+                !expandable && 'text-muted-foreground',
+                !clickable && 'cursor-default hover:bg-transparent',
+              )}
+              onClick={
+                clickable
+                  ? () => {
+                      focus(key)
+                      activate({ key, group })
+                    }
+                  : undefined
+              }
             >
               <ChevronRight
                 aria-hidden
-                className={cn('size-3.5 shrink-0 transition-transform', isOpen && 'rotate-90', !expandable && 'invisible')}
+                className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90', !expandable && 'invisible')}
               />
               <span>{group.label}</span>
               <span className="ml-auto text-xs tabular-nums text-muted-foreground">{count}</span>
             </div>
-            {isOpen && (
+            {open && (
               <ul role="group" className="flex flex-col gap-0.5 pl-4">
-                {group.items.map((item) => (
-                  <TreeLeaf key={item.key} item={item} selection={selection} onSelect={onSelect} />
-                ))}
+                {group.items.map((item) => {
+                  const leafKey = itemKey(group.id, item)
+                  return (
+                    <TreeLeaf
+                      key={item.key}
+                      item={item}
+                      selected={item.selection !== undefined && sameSelection(selection, item.selection)}
+                      tabStop={leafKey === tabStop}
+                      itemRef={register(leafKey)}
+                      onFocus={() => setFocused(leafKey)}
+                      onClick={() => activate({ key: leafKey, group, item })}
+                    />
+                  )
+                })}
               </ul>
             )}
           </li>
@@ -81,25 +189,29 @@ export function OverviewTree({ stand, selection, onSelect }: Props) {
 
 function TreeLeaf({
   item,
-  selection,
-  onSelect,
+  selected,
+  tabStop,
+  itemRef,
+  onFocus,
+  onClick,
 }: {
   item: OverviewItem
-  selection: Selection | undefined
-  onSelect: (selection: Selection) => void
+  selected: boolean
+  tabStop: boolean
+  itemRef: (el: HTMLElement | null) => void
+  onFocus: () => void
+  onClick: () => void
 }) {
-  const target = item.selection
-  const selected = target !== undefined && sameSelection(selection, target)
-  const select = target ? () => onSelect(target) : undefined
   return (
     <li
+      ref={itemRef}
       role="treeitem"
       aria-level={2}
       aria-selected={selected}
-      tabIndex={0}
+      tabIndex={tabStop ? 0 : -1}
       className={cn(ROW, FOCUS, selected && 'bg-accent text-accent-foreground')}
-      onClick={select}
-      onKeyDown={select ? onActivate(select) : undefined}
+      onFocus={onFocus}
+      onClick={onClick}
     >
       {item.badge ? (
         <TypeBadge type={item.badge} />

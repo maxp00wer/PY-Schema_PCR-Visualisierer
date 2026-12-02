@@ -77,6 +77,16 @@ export const de = {
     'missing-object': 'Fehlendes Objekt',
     'unclosed-bracket': 'Nicht geschlossene Klammer',
   },
+  diagnosisSeverity: {
+    info: 'Hinweis',
+    warning: 'Warnung',
+  },
+  diagnoses: {
+    label: 'Diagnosenliste',
+    title: 'Diagnosen',
+    group: (kind: string, n: number) => `${kind} (${n})`,
+    none: 'Keine Diagnosen. Jede Zeile wurde erkannt.',
+  },
   variants: {
     tab: 'Text mit Tabulatoren',
     fixed: 'unkonvertiert',

@@ -20,7 +20,7 @@ export function ResetButton({ onConfirm }: { onConfirm: () => void }) {
       <AlertDialogTrigger asChild>
         <Button variant="ghost" size="sm">
           <RotateCcw aria-hidden />
-          {de.header.reset}
+          <span className="sr-only sm:not-sr-only">{de.header.reset}</span>
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>

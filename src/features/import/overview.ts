@@ -58,7 +58,7 @@ export function overviewGroups(stand: Stand): OverviewGroup[] {
       key: String(index),
       name: de.detail.sourceRef(d.sources[0].fileName, d.sources[0].line),
       text: de.diagnosisKinds[d.kind],
-      selection: { kind: 'diagnoses' },
+      selection: { kind: 'diagnoses', index },
     })),
   }
 

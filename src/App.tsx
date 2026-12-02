@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Toaster } from '@/components/ui/sonner'
 import { DetailPanel } from '@/features/import/detail-panel'
+import { DiagnosesList } from '@/features/import/diagnoses-list'
 import { EmptyState } from '@/features/import/empty-state'
 import { FilePickerButton } from '@/features/import/file-picker-button'
 import { OverviewTree } from '@/features/import/overview-tree'
@@ -11,6 +12,7 @@ import type { Selection } from '@/features/import/selection'
 import { useImport } from '@/features/import/use-import'
 import { useWindowDrop } from '@/features/import/use-window-drop'
 import { de } from '@/i18n/de'
+import { cn } from '@/lib/utils'
 import { isEmptyStand } from '@/model'
 
 export default function App() {
@@ -18,16 +20,17 @@ export default function App() {
   const [selection, setSelection] = useState<Selection>()
   const empty = isEmptyStand(stand)
   const dragging = useWindowDrop(addFiles)
+  const showDiagnoses = !empty && selection?.kind === 'diagnoses'
 
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b px-3 sm:px-4">
         <h1 className="text-base font-semibold text-primary">{de.app.name}</h1>
-        <span className="text-xs text-muted-foreground">{de.app.tagline}</span>
+        <span className="hidden text-xs text-muted-foreground md:inline">{de.app.tagline}</span>
         <div className="ml-auto flex items-center gap-2">
           <FilePickerButton variant="outline" size="sm" onFiles={addFiles}>
             <Plus aria-hidden />
-            {de.header.addFiles}
+            <span className="sr-only sm:not-sr-only">{de.header.addFiles}</span>
           </FilePickerButton>
           {!empty && (
             <ResetButton
@@ -41,8 +44,8 @@ export default function App() {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        <aside aria-label={de.shell.navigation} className="w-[280px] shrink-0 overflow-auto border-r bg-card p-3">
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto md:flex-row md:overflow-visible">
+        <aside aria-label={de.shell.navigation} className="shrink-0 border-b bg-card p-3 md:w-[280px] md:overflow-auto md:border-r md:border-b-0">
           {empty ? (
             <p className="text-xs text-muted-foreground">{de.shell.emptyNavigation}</p>
           ) : (
@@ -50,15 +53,23 @@ export default function App() {
           )}
         </aside>
 
-        <main aria-label={de.shell.diagram} className="flex min-w-0 flex-1 items-center justify-center p-6">
+        <main
+          aria-label={de.shell.diagram}
+          className={cn(
+            'flex min-w-0 flex-1 p-4 md:overflow-auto md:p-6',
+            showDiagnoses ? 'items-start justify-center' : 'items-center justify-center',
+          )}
+        >
           {empty ? (
             <EmptyState onFiles={addFiles} />
+          ) : showDiagnoses ? (
+            <DiagnosesList stand={stand} current={selection.index} />
           ) : (
             <p className="max-w-md text-center text-sm text-muted-foreground">{de.diagramPlaceholder}</p>
           )}
         </main>
 
-        <aside aria-label={de.shell.details} className="w-[400px] shrink-0 overflow-auto border-l bg-card p-3">
+        <aside aria-label={de.shell.details} className="shrink-0 border-t bg-card p-3 md:w-[400px] md:overflow-auto md:border-t-0 md:border-l">
           <DetailPanel stand={stand} selection={selection} />
         </aside>
       </div>
