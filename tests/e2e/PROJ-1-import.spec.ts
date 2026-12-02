@@ -28,9 +28,9 @@ test('file chooser allows selecting several files', async ({ page }) => {
   expect((await chooser).isMultiple()).toBe(true)
 })
 
-test('loading a tab export shows a summary toast and the overview with counts', async ({ page }) => {
+test('loading an export shows a summary toast and the overview with counts', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'single-schema.tab.txt')
+  await pickFiles(page, 'single-schema.fixed.txt')
 
   await expect(page.getByText('1 Export, 1 Schema, 0 PCRs, 0 Diagnosen')).toBeVisible()
   await expect(group(page, 'Exporte', 1)).toBeVisible()
@@ -51,7 +51,7 @@ test('loading a tab export shows a summary toast and the overview with counts', 
 
 test('clicking a schema shows its raw lines with source reference in mono', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'single-schema.tab.txt')
+  await pickFiles(page, 'single-schema.fixed.txt')
 
   await group(page, 'Schemen', 1).getByText('Schemen').click()
   const item = group(page, 'Schemen', 1).getByRole('treeitem', { name: /ZT00/ })
@@ -64,12 +64,12 @@ test('clicking a schema shows its raw lines with source reference in mono', asyn
   await expect(details.getByText('1 Fundstelle')).toBeVisible()
   const lines = details.getByRole('listitem')
   await expect(lines).toHaveCount(7)
-  // The raw line exactly as in the export (tabs kept), muted with its * marker.
+  // The raw line exactly as in the export (blanks kept), muted with its * marker.
   expect(await lines.nth(5).locator('code').textContent()).toBe(
-    'ZT00\t006\tPRINT\tNP\tIT\tX\t1\t*\tDeaktivierte Druckausgabe',
+    'ZT00 006 PRINT NP   IT   X    1    *   Deaktivierte Druckausgabe',
   )
   await expect(lines.nth(5)).toHaveClass(/text-muted-foreground/)
-  await expect(lines.nth(5)).toContainText('single-schema.tab.txt:9')
+  await expect(lines.nth(5)).toContainText('single-schema.fixed.txt:9')
   await expect(lines.nth(5).locator('code')).toHaveClass(/font-mono/)
   await expect(lines.nth(5).locator('code')).toHaveCSS('white-space', 'pre')
 })
@@ -78,7 +78,7 @@ test('PCRs appear in their group with count and a click shows their raw lines wi
   page,
 }) => {
   await page.goto('/')
-  await pickFiles(page, 'pcr-lines.tab.txt')
+  await pickFiles(page, 'pcr-lines.fixed.txt')
 
   await expect(page.getByText('1 Export, 1 Schema, 4 PCRs, 1 Diagnose')).toBeVisible()
   await group(page, 'PCRs', 4).getByText('PCRs').click()
@@ -93,13 +93,13 @@ test('PCRs appear in their group with count and a click shows their raw lines wi
   const lines = details.getByRole('listitem')
   await expect(lines).toHaveCount(4)
   await expect(lines.nth(2)).toContainText('ZP01*****=       1 OUTWPPERSBAMT=      ADDWTM100  Kommentar am Zeilenende')
-  await expect(lines.nth(2)).toContainText('pcr-lines.tab.txt:8')
+  await expect(lines.nth(2)).toContainText('pcr-lines.fixed.txt:8')
   await expect(lines.nth(2).locator('code')).toHaveClass(/font-mono/)
 })
 
 test('main schemas group with count, badges SCH for main and USC for called schemas', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'subschema-nesting.tab.txt', 'missing-schema.tab.txt')
+  await pickFiles(page, 'subschema-nesting.fixed.txt', 'missing-schema.fixed.txt')
 
   await expect(group(page, 'Hauptschemen', 2)).toBeVisible()
   await expect(group(page, 'Schemen', 5)).toBeVisible()
@@ -119,7 +119,7 @@ test('main schemas group with count, badges SCH for main and USC for called sche
 
 test('clicking a missing object shows its callers with Fundstelle', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'missing-schema.tab.txt')
+  await pickFiles(page, 'missing-schema.fixed.txt')
 
   await expect(group(page, 'Fehlend', 1)).toBeVisible()
   await expect(group(page, 'Diagnosen', 1)).toBeVisible()
@@ -132,22 +132,22 @@ test('clicking a missing object shows its callers with Fundstelle', async ({ pag
   const callers = details.getByRole('list', { name: 'Aufrufer' }).getByRole('listitem')
   await expect(callers).toHaveCount(2)
   await expect(callers.nth(0)).toContainText(/ZT20\s+002\s+COPY\s+ZT29/)
-  await expect(callers.nth(0)).toContainText('missing-schema.tab.txt:5')
+  await expect(callers.nth(0)).toContainText('missing-schema.fixed.txt:5')
   await expect(callers.nth(1)).toContainText(/ZT20\s+003\s+COPY\s+ZT29/)
   await expect(callers.nth(1)).toContainText('deaktiviert')
-  await expect(callers.nth(1)).toContainText('missing-schema.tab.txt:6')
+  await expect(callers.nth(1)).toContainText('missing-schema.fixed.txt:6')
 })
 
 test('a deactivated schema line is muted and marked with *', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'subschema-nesting.tab.txt')
+  await pickFiles(page, 'subschema-nesting.fixed.txt')
 
   await group(page, 'Schemen', 4).getByText('Schemen').click()
   await group(page, 'Schemen', 4).getByRole('treeitem', { name: /ZT10/ }).click()
 
   const lines = page.getByRole('complementary', { name: 'Details' }).getByRole('listitem')
   await expect(lines).toHaveCount(4)
-  expect(await lines.nth(2).locator('code').textContent()).toBe('ZT10\t003\tCOPY\tZT13\t\t\t\t*\tDeaktiviertes Unterschema')
+  expect(await lines.nth(2).locator('code').textContent()).toBe('ZT10 003 COPY  ZT13                *   Deaktiviertes Unterschema')
   await expect(lines.nth(2)).toHaveClass(/text-muted-foreground/)
   await expect(lines.nth(1)).not.toHaveClass(/text-muted-foreground/)
 })
@@ -163,7 +163,7 @@ test('an unrecognised file is rejected with an error toast and the Stand stays u
 
 test('a rejected file next to a valid one leaves the loaded Stand untouched', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'single-schema.tab.txt', 'binary.bin')
+  await pickFiles(page, 'single-schema.fixed.txt', 'binary.bin')
 
   await expect(page.getByText('„binary.bin“ wurde nicht geladen')).toBeVisible()
   await expect(group(page, 'Exporte', 1)).toBeVisible()
