@@ -1,0 +1,34 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZT52 001 COM                           Deaktiviertes IF und ELSE, aktives ENDIF
+ZT52 002 IF    PDC                 *   Wenn BDE aktiv
+ZT52 003 WPBP
+ZT52 004 ELSE                      *   BDE nicht aktiv
+ZT52 005 IF    BAU                     Bauwirtschaft ?
+ZT52 006 PRINT NP
+ZT52 007 ENDIF                         Ende Baulohn
+ZT52 008 ENDIF                         Ende BDE aktiv
+
+--------------------------------------------------------------------------------
+
+ZT53 001 IF                        *   Deaktivierter Anfang
+ZT53 002 WPBP
+ZT53 003 ENDIF                         Aktives Ende
+
+--------------------------------------------------------------------------------
+
+ZT54 001 BLOCK BEG                 *   Deaktivierter Blockanfang
+ZT54 002 LPBEG                     *   Deaktivierte Schleife
+ZT54 003 WPBP
+ZT54 004 LPEND                         Aktives Schleifenende
+ZT54 005 BLOCK END                     Aktives Blockende
+
+--------------------------------------------------------------------------------
+
+ZT55 001 IF                        *   Deaktivierter Anfang
+ZT55 002 ENDIF                         Ende zum deaktivierten Anfang
+ZT55 003 ENDIF                         Ende ohne Anfang
+ZT55 004 IF                            Nie geschlossen
+ZT55 005 WPBP
+
