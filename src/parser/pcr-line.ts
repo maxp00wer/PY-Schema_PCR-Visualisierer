@@ -15,7 +15,7 @@ const PCR_LINE = /^[^\s\t][^\t]{3}[A-Za-z0-9* ][^\t]{4}[^\t]{8}[ 0-9A-Z][ DPZ][^
  * `*`, `/`), at most variable key and sequence number, no lower-case letters.
  */
 const SHORT_PCR_LINE = /^(?:[^\s*]{4}|[^\s*]{3} |[^\s*]{2} {2}|[^\s*] {3})[A-Z0-9*][A-Z0-9*/]{4}[^\ta-z]{0,9}$/
-const OPS_START = 19
+export const OPS_START = 19
 const FIELD = 10
 
 /** Operation names, longest first (longest match wins: `ADDWTE` before `ADDWT`). */
