@@ -15,4 +15,19 @@ export interface KnownCallFunction {
  */
 export const KNOWN_CALL_FUNCTIONS: Readonly<Record<string, KnownCallFunction>> = {
   COPY: { param: 'par1', target: 'schema' },
+  PIT: { param: 'par1', target: 'pcr' },
+  ACTIO: { param: 'par1', target: 'pcr' },
+  PORT: { param: 'par1', target: 'pcr' },
+  PRT: { param: 'par1', target: 'pcr' },
+  PLRT: { param: 'par1', target: 'pcr' },
+  PDT: { param: 'par1', target: 'pcr' },
+  PAIT: { param: 'par1', target: 'pcr' },
+  PALP: { param: 'par1', target: 'pcr' },
+  PGRT: { param: 'par1', target: 'pcr' },
+  MOD: { param: 'par1', target: 'pcr' },
+  IF: { param: 'par1', target: 'pcr' },
+  ARPRV: { param: 'par3', target: 'pcr' },
 }
+
+/** PCR operations whose operand names the called PCR (PCR → PCR calls). Extend freely. */
+export const PCR_CALL_OPERATIONS: ReadonlySet<string> = new Set(['PCY', 'GCY'])

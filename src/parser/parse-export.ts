@@ -4,6 +4,7 @@ import { groupPcrs } from './pcr-blocks'
 import { parsePcrLine } from './pcr-line'
 import { parseFixedSchemaLine, parseTabSchemaLine, toSchemaLine } from './schema-line'
 import { detectSchemaCalls } from './schema-calls'
+import { detectPcrCalls } from './pcr-calls'
 import { buildBrackets } from './brackets'
 
 /** Everything read from a single export, before it is merged into the Stand. */
@@ -37,6 +38,10 @@ export function parseExport(fileName: string, text: string): ParsedExport {
   /** PCR blocks: runs of consecutive PCR lines with the same name. */
   const pcrBlocks: PcrLine[][] = []
   let pcrBlock: PcrLine[] | undefined
+  /** Last schema line, as long as only PCR blocks (or blank/header lines) followed it. */
+  let blockCaller: SchemaLine | undefined
+  /** Names of the PCR blocks printed directly after a schema line (structural call detection). */
+  const followingPcrBlocks = new Map<SchemaLine, string[]>()
 
   lines.forEach((raw, index) => {
     const source: SourceRef = { fileName, line: index + 1 }
@@ -58,7 +63,8 @@ export function parseExport(fileName: string, text: string): ParsedExport {
     if (tabFields) tabSchemaLineSeen = true
     const fields = tabFields ?? parseFixedSchemaLine(raw)
     if (fields) {
-      schemaLines.push(toSchemaLine(fields, raw, source))
+      blockCaller = toSchemaLine(fields, raw, source)
+      schemaLines.push(blockCaller)
       return
     }
 
@@ -70,10 +76,12 @@ export function parseExport(fileName: string, text: string): ParsedExport {
       } else {
         pcrBlock = [pcrLine]
         pcrBlocks.push(pcrBlock)
+        if (blockCaller) followingPcrBlocks.set(blockCaller, [...(followingPcrBlocks.get(blockCaller) ?? []), pcrLine.pcr])
       }
       return
     }
 
+    blockCaller = undefined
     diagnoses.push({ kind: 'unknown-line', severity: 'info', sources: [source], text: raw })
   })
 
@@ -93,7 +101,7 @@ export function parseExport(fileName: string, text: string): ParsedExport {
     lineCount: lines.length,
     schemas,
     pcrs: pcrs.pcrs,
-    calls: detectSchemaCalls(schemaLines),
+    calls: inFileOrder([...detectSchemaCalls(schemaLines, followingPcrBlocks), ...detectPcrCalls(pcrs.pcrs)]),
     diagnoses: [...diagnoses, ...pcrs.diagnoses],
   }
 }
@@ -114,4 +122,9 @@ function groupSchemas(lines: readonly SchemaLine[]): Schema[] {
     source: schemaLines[0].source,
     occurrences: [schemaLines[0].source],
   }))
+}
+
+/** Calls ordered by their Fundstelle (stable: calls of the same line keep their order). */
+function inFileOrder(calls: readonly Call[]): Call[] {
+  return [...calls].sort((a, b) => a.source.line - b.source.line)
 }
