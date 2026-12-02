@@ -29,6 +29,8 @@ Hier liegen die Eingabedateien für Parser- und E2E-Tests.
 | `missing-schema.<tab\|fixed>.txt` | `ZT20` ruft `ZT29` zweimal per `COPY` (einmal deaktiviert), `ZT29` steht in keinem Export |
 | `two-main-schemas.<tab\|fixed>.txt` | zwei Hauptschemen `ZT30` (mit Unterschema `ZT31`) und `ZT40`, mit zweiter Kopfzeile (Seite 2) |
 | `brackets.<tab\|fixed>.txt` | `ZT50` mit verschachtelten Klammern `BLOCK` > `IF`/`ELSE`/`ENDIF` > `LPBEG`/`LPEND` und deaktiviertem `BLOCK BEG`; `ZT51` mit offenem `BLOCK BEG` und `ENDIF` ohne Anfang |
+| `pcr-calls.<tab\|fixed>.txt` | `ZT60` mit PCR-Aufrufen: `PIT ZP60` mit Block (darin `PCY ZP61`, Block `ZP61` folgt), Kundenfunktion `ZKUN` mit `ZP62` in Par2 und Block (darin `GCY ZP65`, fehlt), `ARPRV` mit `ZP63` in Par3 ohne Block (fehlt), deaktiviertes `ACTIO ZP64` mit Block, `PIT ZP69` ohne Block zweimal (einmal deaktiviert, fehlt) |
+| `pcr-calls-more.<tab\|fixed>.txt` | zweiter Export zu `pcr-calls`: `ZT61` ruft `ZP62` (identisch erneut gedruckt), danach Block `ZP65` (ergänzt das fehlende Objekt) |
 | `empty.txt` | leere Datei |
 | `foreign-text.txt` | Fremdtext (kein RPDASC00) |
 | `binary.bin` | Binärdaten |

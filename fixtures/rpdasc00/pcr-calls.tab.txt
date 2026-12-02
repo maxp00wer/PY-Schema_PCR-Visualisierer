@@ -1,0 +1,16 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZT60	001	COM						Synthetisches Schema mit PCR-Aufrufen
+ZT60	002	PIT	ZP60	GEN				Bekannte Funktion mit Block
+ZP60*****          ADDWT*    PCY ZP61
+ZP61*****          ADDWT*
+ZT60	003	ZKUN	GEN	ZP62				Kundenfunktion mit Block
+ZP62*****          GCY ZP65
+ZT60	004	ARPRV	X	Y	ZP63			Ziel in Par3, ohne Block
+ZT60	005	ACTIO	ZP64	GEN			*	Deaktivierter Aufruf mit Block
+ZP64*****          ADDWT*
+ZT60	006	PIT	ZP69	GEN				Bekannte Funktion ohne Block
+ZT60	007	PIT	ZP69	GEN			*	Erneuter Aufruf, deaktiviert
+
+--------------------------------------------------------------------------------

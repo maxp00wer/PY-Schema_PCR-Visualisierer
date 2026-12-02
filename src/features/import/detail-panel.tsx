@@ -121,7 +121,13 @@ function MissingDetail({ stand, missing }: { stand: Stand; missing: MissingObjec
 
 /** Calling line as printed in the detail column: owner name plus its raw line. */
 function callerText(stand: Stand, call: Call): string {
-  if (call.from.kind === 'pcr-line') return call.from.pcr
+  if (call.from.kind === 'pcr-line') {
+    const { fileName, line: lineNo } = call.source
+    const line = stand.pcrs
+      .get(call.from.pcr)
+      ?.lines.find((l) => l.source.fileName === fileName && l.source.line === lineNo)
+    return line ? line.raw.trimEnd() : call.from.pcr
+  }
   const { schema, lineNo } = call.from
   const line = stand.schemas.get(schema)?.lines.find((l) => l.lineNo === lineNo)
   return line ? `${schema} ${formatSchemaLine(line)}` : `${schema} ${lineNo}`

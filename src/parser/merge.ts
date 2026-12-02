@@ -39,9 +39,11 @@ export function mergeExport(stand: Stand, parsed: ParsedExport, hash: string): S
   })
 }
 
-/** Calls of this export; calls from a schema that was already in the Stand are dropped (first occurrence wins). */
+/** Calls of this export; calls from a schema or PCR that was already in the Stand are dropped (first occurrence wins). */
 function newCalls(stand: Stand, parsed: ParsedExport) {
-  return parsed.calls.filter((call) => call.from.kind !== 'schema-line' || !stand.schemas.has(call.from.schema))
+  return parsed.calls.filter((call) =>
+    call.from.kind === 'schema-line' ? !stand.schemas.has(call.from.schema) : !stand.pcrs.has(call.from.pcr),
+  )
 }
 
 function addOccurrence<T extends Schema | Pcr>(existing: T, next: T): T {
