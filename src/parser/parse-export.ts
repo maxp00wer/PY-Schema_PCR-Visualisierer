@@ -1,9 +1,9 @@
-import type { Call, Diagnosis, DownloadVariant, Pcr, PcrLine, Schema, SchemaLine, SourceRef } from '@/model'
+import type { Call, Diagnosis, Pcr, PcrLine, Schema, SchemaLine, SourceRef } from '@/model'
 import { groupSchemas } from './schema-blocks'
 import { splitLines } from './decode'
 import { groupPcrs } from './pcr-blocks'
 import { parsePcrLine } from './pcr-line'
-import { parseFixedSchemaLine, parseTabSchemaLine, toSchemaLine } from './schema-line'
+import { isTabSchemaLine, parseFixedSchemaLine, toSchemaLine } from './schema-line'
 import { detectSchemaCalls } from './schema-calls'
 import { detectPcrCalls } from './pcr-calls'
 import { buildBrackets } from './brackets'
@@ -11,7 +11,8 @@ import { buildBrackets } from './brackets'
 /** Everything read from a single export, before it is merged into the Stand. */
 export interface ParsedExport {
   readonly fileName: string
-  readonly variant: DownloadVariant
+  /** Saved as „Text mit Tabulatoren“ (ADR 0002): the export must be rejected. */
+  readonly tabVariant: boolean
   readonly date: string
   readonly title: string
   readonly lineCount: number
@@ -60,9 +61,11 @@ export function parseExport(fileName: string, text: string): ParsedExport {
       return
     }
 
-    const tabFields = parseTabSchemaLine(raw)
-    if (tabFields) tabSchemaLineSeen = true
-    const fields = tabFields ?? parseFixedSchemaLine(raw)
+    if (isTabSchemaLine(raw)) {
+      tabSchemaLineSeen = true
+      return
+    }
+    const fields = parseFixedSchemaLine(raw)
     if (fields) {
       blockCaller = toSchemaLine(fields, raw, source)
       schemaLines.push(blockCaller)
@@ -102,8 +105,7 @@ export function parseExport(fileName: string, text: string): ParsedExport {
 
   return {
     fileName,
-    // Download variant per file: schema lines with tabs → „Text mit Tabulatoren“, else „unkonvertiert“.
-    variant: tabSchemaLineSeen ? 'tab' : 'fixed',
+    tabVariant: tabSchemaLineSeen,
     date,
     title,
     lineCount: lines.length,

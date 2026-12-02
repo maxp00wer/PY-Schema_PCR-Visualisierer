@@ -13,9 +13,9 @@ function loadAll(...names: string[]): Stand {
   return names.reduce((stand, name) => accepted(addExport(stand, fixture(name))).stand, emptyStand())
 }
 
-describe.each(['tab', 'fixed'])('addExport: merging several exports (%s)', (variant) => {
-  const base = `merge-base.${variant}.txt`
-  const identical = `merge-identical.${variant}.txt`
+describe('addExport: merging several exports', () => {
+  const base = 'merge-base.fixed.txt'
+  const identical = 'merge-identical.fixed.txt'
 
   it('merges overlapping identical schemas and PCRs silently and keeps every occurrence', () => {
     const first = loadAll(base)
@@ -39,7 +39,7 @@ describe.each(['tab', 'fixed'])('addExport: merging several exports (%s)', (vari
   })
 
   it('keeps the first occurrence of a differing schema and PCR and reports a conflict with both Fundstellen', () => {
-    const conflict = `merge-conflict.${variant}.txt`
+    const conflict = 'merge-conflict.fixed.txt'
     const first = loadAll(base)
     const result = accepted(addExport(first, fixture(conflict)))
     const stand = result.stand
@@ -76,10 +76,10 @@ describe.each(['tab', 'fixed'])('addExport: merging several exports (%s)', (vari
   })
 
   it('adds a missing object when a later export contains it and removes it from the missing objects', () => {
-    const first = loadAll(`missing-schema.${variant}.txt`)
+    const first = loadAll('missing-schema.fixed.txt')
     expect(first.missing.map((m) => m.name)).toEqual(['ZT29'])
 
-    const result = accepted(addExport(first, fixture(`missing-schema-reload.${variant}.txt`)))
+    const result = accepted(addExport(first, fixture('missing-schema-reload.fixed.txt')))
     const stand = result.stand
 
     expect(stand.schemas.has('ZT29')).toBe(true)
@@ -92,24 +92,24 @@ describe.each(['tab', 'fixed'])('addExport: merging several exports (%s)', (vari
 
 describe('addExport: rejections already-loaded and too-large', () => {
   it('rejects a file with the same name and the same bytes as already loaded and leaves the Stand unchanged', () => {
-    const stand = loadAll('merge-base.tab.txt')
+    const stand = loadAll('merge-base.fixed.txt')
     const snapshot = structuredClone(stand)
 
-    expect(addExport(stand, fixture('merge-base.tab.txt'))).toEqual({ status: 'rejected', reason: 'already-loaded' })
+    expect(addExport(stand, fixture('merge-base.fixed.txt'))).toEqual({ status: 'rejected', reason: 'already-loaded' })
     expect(stand).toEqual(snapshot)
   })
 
   it('accepts the same bytes under another name and another content under the same name', () => {
-    const stand = loadAll('merge-base.tab.txt')
+    const stand = loadAll('merge-base.fixed.txt')
 
-    expect(addExport(stand, { ...fixture('merge-base.tab.txt'), name: 'other.txt' }).status).toBe('accepted')
-    expect(addExport(stand, { ...fixture('merge-conflict.tab.txt'), name: 'merge-base.tab.txt' }).status).toBe(
+    expect(addExport(stand, { ...fixture('merge-base.fixed.txt'), name: 'other.txt' }).status).toBe('accepted')
+    expect(addExport(stand, { ...fixture('merge-conflict.fixed.txt'), name: 'merge-base.fixed.txt' }).status).toBe(
       'accepted',
     )
   })
 
   it('rejects a file larger than 20 MB without reading it and leaves the Stand unchanged', () => {
-    const stand = loadAll('merge-base.tab.txt')
+    const stand = loadAll('merge-base.fixed.txt')
     const snapshot = structuredClone(stand)
     const bytes = new Uint8Array(MAX_EXPORT_BYTES + 1)
 
@@ -120,7 +120,7 @@ describe('addExport: rejections already-loaded and too-large', () => {
 })
 
 describe('addExport: repeated objects across exports', () => {
-  it.each(['brackets.tab.txt', 'pcr-lines.tab.txt'])(
+  it.each(['brackets.fixed.txt', 'pcr-lines.fixed.txt'])(
     'does not report the bracket and operation findings of %s a second time when the same objects are loaded again',
     (name) => {
       const first = loadAll(name)
@@ -132,11 +132,4 @@ describe('addExport: repeated objects across exports', () => {
       expect(result.stand.diagnoses).toEqual(first.diagnoses)
     },
   )
-})
-
-describe('addExport: merging both download variants', () => {
-  it('treats the same schema from a tab and a fixed-width export as identical', () => {
-    const stand = loadAll('merge-base.tab.txt', 'merge-identical.fixed.txt')
-    expect(stand.diagnoses).toEqual([])
-  })
 })

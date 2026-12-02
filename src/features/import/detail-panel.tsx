@@ -149,7 +149,6 @@ function callerText(stand: Stand, call: Call): string {
 
 function ExportDetail({ exp }: { exp: Export }) {
   const rows: [string, string][] = [
-    [de.detail.export.variant, de.variants[exp.variant]],
     [de.detail.export.date, exp.date || de.detail.export.none],
     [de.detail.export.title, exp.title || de.detail.export.none],
     [de.detail.export.objects, de.detail.export.objectCount(exp.schemaNames.length, exp.pcrNames.length)],

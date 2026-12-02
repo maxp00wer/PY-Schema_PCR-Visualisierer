@@ -23,7 +23,7 @@ const group = (page: Page, label: string, count: number) =>
 
 test('reloading via „Datei hinzufügen“ adds the missing schema and updates the counts', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'missing-schema.tab.txt')
+  await pickFiles(page, 'missing-schema.fixed.txt')
   await expect(group(page, 'Fehlend', 1)).toBeVisible()
   await expect(group(page, 'Diagnosen', 1)).toBeVisible()
 
@@ -39,12 +39,12 @@ test('reloading via „Datei hinzufügen“ adds the missing schema and updates 
 
 test('a multiple selection with an already loaded file loads the others and shows the error toast', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'merge-base.tab.txt')
+  await pickFiles(page, 'merge-base.fixed.txt')
   await expect(group(page, 'Exporte', 1)).toBeVisible()
 
-  await addFiles(page, 'merge-base.tab.txt', 'merge-identical.tab.txt')
+  await addFiles(page, 'merge-base.fixed.txt', 'merge-identical.fixed.txt')
 
-  await expect(page.getByText('„merge-base.tab.txt“ wurde nicht geladen')).toBeVisible()
+  await expect(page.getByText('„merge-base.fixed.txt“ wurde nicht geladen')).toBeVisible()
   await expect(page.getByText('Diese Datei ist bereits geladen.')).toBeVisible()
   await expect(group(page, 'Exporte', 2)).toBeVisible()
   await expect(group(page, 'Schemen', 2)).toBeVisible()
@@ -53,7 +53,7 @@ test('a multiple selection with an already loaded file loads the others and show
 
 test('differing content of the same schema and PCR yields two conflict diagnoses', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'merge-base.tab.txt', 'merge-conflict.fixed.txt')
+  await pickFiles(page, 'merge-base.fixed.txt', 'merge-conflict.fixed.txt')
 
   await expect(page.getByText('2 Exporte, 1 Schema, 1 PCR, 2 Diagnosen')).toBeVisible()
   await expect(group(page, 'Diagnosen', 2)).toBeVisible()
@@ -61,7 +61,7 @@ test('differing content of the same schema and PCR yields two conflict diagnoses
 
 test('a file larger than 20 MB is rejected and the Stand stays unchanged', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'merge-base.tab.txt')
+  await pickFiles(page, 'merge-base.fixed.txt')
   await expect(group(page, 'Exporte', 1)).toBeVisible()
 
   await choose(page, 'Datei hinzufügen', {
@@ -77,13 +77,13 @@ test('a file larger than 20 MB is rejected and the Stand stays unchanged', async
 
 test('files dropped anywhere on the window are added, also to a loaded Stand', async ({ page }) => {
   await page.goto('/')
-  await pickFiles(page, 'missing-schema.tab.txt')
+  await pickFiles(page, 'missing-schema.fixed.txt')
   await expect(group(page, 'Exporte', 1)).toBeVisible()
 
-  const content = readFileSync(fixture('missing-schema-reload.tab.txt'), 'utf8')
+  const content = readFileSync(fixture('missing-schema-reload.fixed.txt'), 'utf8')
   const dataTransfer = await page.evaluateHandle((text) => {
     const dt = new DataTransfer()
-    dt.items.add(new File([text], 'missing-schema-reload.tab.txt', { type: 'text/plain' }))
+    dt.items.add(new File([text], 'missing-schema-reload.fixed.txt', { type: 'text/plain' }))
     return dt
   }, content)
   const target = page.getByRole('complementary', { name: 'Details' })
@@ -100,7 +100,7 @@ test('„Neu beginnen“ asks for confirmation: cancel keeps the Stand, confirm 
 }) => {
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Neu beginnen' })).toHaveCount(0)
-  await pickFiles(page, 'merge-base.tab.txt')
+  await pickFiles(page, 'merge-base.fixed.txt')
   await expect(group(page, 'Exporte', 1)).toBeVisible()
 
   await page.getByRole('button', { name: 'Neu beginnen' }).click()
@@ -117,6 +117,6 @@ test('„Neu beginnen“ asks for confirmation: cancel keeps the Stand, confirm 
   await expect(page.getByRole('button', { name: 'Neu beginnen' })).toHaveCount(0)
 
   // The same file can be loaded again after starting over.
-  await pickFiles(page, 'merge-base.tab.txt')
+  await pickFiles(page, 'merge-base.fixed.txt')
   await expect(group(page, 'Exporte', 1)).toBeVisible()
 })
