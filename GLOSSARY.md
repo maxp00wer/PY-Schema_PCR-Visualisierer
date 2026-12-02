@@ -1,0 +1,115 @@
+# Schema-Lupe
+
+Begriffe rund um SAP-HCM-Abrechnungsschemen und Personalrechenregeln, wie sie die Schema-Lupe einliest, darstellt und vergleicht.
+
+## Einlesen
+
+**Export**:
+Eine einzelne Textdatei mit der Ausgabe von Report RPDASC00, in einer der beiden Download-Varianten.
+_Avoid_: Datei (als Fachbegriff), Upload, Dump
+
+**Download-Variante**:
+Die Form, in der die SAP GUI die RPDASC00-Liste gespeichert hat: „Text mit Tabulatoren“ oder „unkonvertiert“ (festbreitig).
+_Avoid_: Format, Dateityp
+
+**Stand**:
+Die Gesamtheit der Schemen und PCRs, die aus einem oder mehreren Exporten zusammengeführt wurde. Er ist die Einheit, die angezeigt und später verglichen wird.
+_Avoid_: Projekt, Arbeitsbereich, Snapshot, Version
+
+**Diagnose**:
+Ein Befund beim Einlesen, der auf eine Stelle im Export zeigt: unbekannte Zeile, Konflikt oder fehlendes Objekt.
+_Avoid_: Fehler (als Oberbegriff), Warnung, Log
+
+**Konflikt**:
+Ein Objekt kommt im Stand mehrfach mit abweichendem Inhalt vor. Das zuerst gelesene Vorkommen gilt.
+_Avoid_: Duplikat (identische Wiederholungen sind normal und kein Konflikt)
+
+**Fehlendes Objekt**:
+Ein Schema oder eine PCR, das bzw. die im Stand aufgerufen wird, deren Inhalt aber in keinem Export steht.
+_Avoid_: unbekanntes Objekt, toter Link
+
+**Fundstelle**:
+Die Position einer Zeile in ihrem Export: Export plus Zeilennummer in der Datei.
+_Avoid_: Quelle, Position, Ort
+
+## Schemen
+
+**Schema**:
+Eine benannte, geordnete Folge von Schemazeilen (4-stelliger Name, z. B. `D000`), die den Ablauf der Abrechnung steuert.
+_Avoid_: Abrechnungsschema (nur als Langform), Programm
+
+**Hauptschema**:
+Ein Schema, das von keiner Schemazeile im Stand aufgerufen wird. Es ist ein Einstiegspunkt der Abrechnung. Ein Stand kann mehrere haben.
+_Avoid_: Root-Schema, Top-Schema, Wurzel
+
+**Unterschema**:
+Ein Schema in der Rolle des Aufgerufenen, also eines, das aus einer Schemazeile eines anderen Schemas heraus aufgerufen wird (z. B. per `COPY`). Es ist kein eigener Objekttyp.
+_Avoid_: Subschema, Teilschema
+
+**Schemazeile**:
+Eine Zeile eines Schemas mit Zeilennummer, Funktion, Parametern 1–4, Ausführungskennzeichen und Text.
+_Avoid_: Schritt, Befehl, Anweisung
+
+**Funktion**:
+Der Befehl einer Schemazeile (z. B. `COPY`, `PIT`, `BLOCK`, `COM`), der festlegt, was die Zeile tut.
+_Avoid_: Operation (das ist ein PCR-Begriff), Befehl
+
+**Parameter**:
+Eines der vier Argumentfelder (Par1–Par4) einer Schemazeile, z. B. der Name einer aufgerufenen PCR.
+_Avoid_: Argument
+
+**Klammer**:
+Ein Paar zusammengehöriger Schemazeilen, das andere Schemazeilen umschließt: `BLOCK BEG`/`END`, `IF`/`ELSE`/`ENDIF`, `LPBEG`/`LPEND`.
+_Avoid_: Scope, Ebene, Abschnitt
+
+**Deaktivierte Schemazeile**:
+Eine Schemazeile mit `*` im Ausführungskennzeichen (Spalte D). Ihre Funktion wird bei der Abrechnung nicht ausgeführt.
+_Avoid_: auskommentiert, inaktiv, gelöscht
+
+## Personalrechenregeln
+
+**PCR**:
+Eine Personalrechenregel, identifiziert durch ihren 4-stelligen Namen (z. B. `X013`). Sie ist ein Entscheidungsbaum aus ESG, Lohnart, Variablenargument und Operationen.
+_Avoid_: Regel, Rechenregel, Zyklus, Cycle
+
+**ESG**:
+Mitarbeiterkreisgruppierung für die PCR, die oberste Verzweigung einer PCR (`*` = alle).
+_Avoid_: ABART, Mitarbeiterkreis
+
+**Lohnart**:
+Ein 4-stelliger Lohnartenschlüssel (z. B. `/101`, `M100`), nach dem eine PCR verzweigt oder den eine Operation liest bzw. schreibt.
+_Avoid_: Wage Type, LGART, Lohnartenschlüssel (nur als Langform)
+
+**Variablenargument**:
+Der Schlüssel aus den Ergebnissen der Entscheidungsoperationen, nach dem eine PCR unterhalb von ESG und Lohnart verzweigt.
+_Avoid_: VARGT, Var.Arg., Schlüssel
+
+**Operation**:
+Ein einzelner Befehl innerhalb einer PCR-Zeile (z. B. `ADDWT`, `ELIMI`, `VAKEY`), optional mit Operanden.
+_Avoid_: Funktion (das ist ein Schemabegriff), Befehl
+
+**Unbekannte Operation**:
+Ein Operationsfeld einer PCR-Zeile, dessen Operation die Schema-Lupe nicht kennt. Es bleibt im Rohtext erhalten.
+_Avoid_: ungültige Operation, Kundenoperation
+
+**Verarbeitete Lohnart**:
+Eine Lohnart, nach der eine PCR verzweigt, die also von der PCR bearbeitet wird.
+_Avoid_: Eingangslohnart, Input
+
+**Erzeugte Lohnart**:
+Eine Lohnart, die eine Operation einer PCR in eine Ergebnistabelle schreibt (z. B. per `ADDWT`).
+_Avoid_: Ausgangslohnart, Output, Ziellohnart
+
+## Beziehungen
+
+**Aufruf**:
+Ein Verweis von einer Schemazeile oder einer PCR auf ein anderes Schema oder eine andere PCR. Das sind Schemazeile → Schema, Schemazeile → PCR sowie PCR → PCR per `PCY`/`GCY`.
+_Avoid_: Link, Referenz, Call
+
+**Deaktivierter Aufruf**:
+Ein Aufruf aus einer deaktivierten Schemazeile. Das aufgerufene Objekt bleibt Teil des Stands.
+_Avoid_: toter Aufruf, inaktiver Link
+
+**Querverweis**:
+Die Rückrichtung einer Beziehung: wo ein Schema, eine PCR, eine Lohnart oder eine Operation im Stand vorkommt.
+_Avoid_: Where-used, Verwendungsnachweis (nur als Langform)
