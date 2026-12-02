@@ -32,47 +32,76 @@ interface Open {
   children: Open[]
 }
 
+/** A deactivated bracket start: forms no Klammer, but may absorb an active end. */
+interface Deactivated {
+  kind: BracketKind
+  deactivated: true
+}
+
+type Entry = Open | Deactivated
+
+const isDeactivated = (entry: Entry): entry is Deactivated => 'deactivated' in entry
+
 /**
  * Builds the Klammern of one schema with a stack. Deactivated lines are not
- * executed and therefore do not open or close brackets. A bracket still open
- * at the end of the schema, or an end/ELSE without a matching start, gives a
- * diagnosis „nicht geschlossene Klammer“; reading goes on.
+ * executed and therefore form no brackets. A deactivated start still stands on
+ * the stack: SAP standard often deactivates only the `IF` (and `ELSE`) and
+ * leaves the `ENDIF` active, so an active end whose nearest start of the same
+ * kind is deactivated closes nothing and is no defect. A deactivated end
+ * removes a deactivated start in the same way. An active bracket still open at
+ * the end of the schema, or an end/ELSE without any start, gives a diagnosis
+ * „nicht geschlossene Klammer“; reading goes on.
  */
 export function buildBrackets(
   schema: string,
   lines: readonly SchemaLine[],
 ): { brackets: Bracket[]; diagnoses: Diagnosis[] } {
   const top: Open[] = []
-  const stack: Open[] = []
+  const stack: Entry[] = []
   const diagnoses: Diagnosis[] = []
   const report = (line: SchemaLine) =>
     diagnoses.push({ kind: 'unclosed-bracket', severity: 'warning', sources: [line.source], text: line.raw, subject: schema })
+  const reportUnclosed = (entries: Entry[]) => {
+    for (const entry of entries) if (!isDeactivated(entry)) report(lines[entry.start])
+  }
 
   lines.forEach((line, index) => {
-    const role = line.deactivated ? undefined : roleOf(line)
+    const role = roleOf(line)
     if (!role) return
+    if (line.deactivated) {
+      if (role.role === 'open') stack.push({ kind: role.kind, deactivated: true })
+      if (role.role === 'close') {
+        const nearest = stack.findLast((e) => e.kind === role.kind)
+        if (nearest && isDeactivated(nearest)) stack.splice(stack.lastIndexOf(nearest), 1)
+      }
+      return
+    }
     if (role.role === 'open') {
       const bracket: Open = { kind: role.kind, start: index, children: [] }
-      ;(stack.at(-1)?.children ?? top).push(bracket)
+      const parent = stack.findLast((e): e is Open => !isDeactivated(e))
+      ;(parent?.children ?? top).push(bracket)
       stack.push(bracket)
       return
     }
     const current = stack.at(-1)
     if (role.role === 'else') {
-      if (current?.kind === 'if' && current.else === undefined) current.else = index
+      if (current?.kind !== 'if') report(line)
+      else if (isDeactivated(current)) return
+      else if (current.else === undefined) current.else = index
       else report(line)
       return
     }
-    const depth = stack.findLastIndex((b) => b.kind === role.kind)
+    const depth = stack.findLastIndex((e) => e.kind === role.kind)
     if (depth < 0) {
       report(line)
       return
     }
     // Brackets opened inside the one being closed were never closed themselves.
-    for (const unclosed of stack.splice(depth + 1)) report(lines[unclosed.start])
-    stack.pop()!.end = index
+    reportUnclosed(stack.splice(depth + 1))
+    const closed = stack.pop()!
+    if (!isDeactivated(closed)) closed.end = index
   })
-  for (const unclosed of stack) report(lines[unclosed.start])
+  reportUnclosed(stack)
 
   return { brackets: top.map(freeze), diagnoses }
 }
