@@ -7,6 +7,14 @@ import { OPERATIONS } from './operations'
  * line type 18, operations from 19 in fields of 10 characters.
  */
 const PCR_LINE = /^[^\s\t][^\t]{3}[A-Za-z0-9* ][^\t]{4}[^\t]{8}[ 0-9A-Z][ DPZ][^\t]*$/
+/**
+ * Short PCR line: ends before the line type (column 18), i.e. without
+ * operations, e.g. `DOV34*****` or `XW3 ******`. Stricter than the full raster
+ * so that short foreign text stays an unknown line: name of up to 4 characters
+ * (no `*`, padded with trailing blanks), ESG and wage type (upper case, digits,
+ * `*`, `/`), at most variable key and sequence number, no lower-case letters.
+ */
+const SHORT_PCR_LINE = /^(?:[^\s*]{4}|[^\s*]{3} |[^\s*]{2} {2}|[^\s*] {3})[A-Z0-9*][A-Z0-9*/]{4}[^\ta-z]{0,9}$/
 const OPS_START = 19
 const FIELD = 10
 
@@ -16,7 +24,8 @@ const NAMES = OPERATIONS.map((o) => o.name).sort((a, b) => b.length - a.length)
 /** Returns the PCR line, or undefined if the line does not fit the PCR raster. */
 export function parsePcrLine(raw: string, source: SourceRef): PcrLine | undefined {
   const line = raw.trimEnd()
-  if (line.length < OPS_START || !PCR_LINE.test(line)) return undefined
+  const fits = line.length < OPS_START ? SHORT_PCR_LINE.test(line) : PCR_LINE.test(line)
+  if (!fits) return undefined
 
   const operations: Operation[] = []
   let comment = ''
@@ -27,16 +36,19 @@ export function parsePcrLine(raw: string, source: SourceRef): PcrLine | undefine
       comment = line.slice(pos).replace(/^\s*"/, '').trim()
       break
     }
+    // A single `*` directly after the last operation (also in column 80) is no operation; it stays in `raw`.
+    if (field === '*' && operations.length > 0) break
     operations.push(parseOperation(field.padEnd(FIELD)))
   }
 
   return {
-    pcr: line.slice(0, 4),
+    // Short PCR names are padded with blanks (`XW3 `); the name is kept and compared without them.
+    pcr: line.slice(0, 4).trimEnd(),
     esg: line[4].trim(),
     wageType: line.slice(5, 9).trim(),
     variableKey: line.slice(9, 17).trim(),
-    seqNo: line[17].trim(),
-    lineType: line[18].trim() as PcrLineType,
+    seqNo: (line[17] ?? '').trim(),
+    lineType: (line[18] ?? '').trim() as PcrLineType,
     operations,
     comment,
     raw,
