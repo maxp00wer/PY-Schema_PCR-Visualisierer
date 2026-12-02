@@ -29,6 +29,10 @@ Hier liegen die Eingabedateien für Parser- und E2E-Tests.
 | `missing-schema.<tab\|fixed>.txt` | `ZT20` ruft `ZT29` zweimal per `COPY` (einmal deaktiviert), `ZT29` steht in keinem Export |
 | `two-main-schemas.<tab\|fixed>.txt` | zwei Hauptschemen `ZT30` (mit Unterschema `ZT31`) und `ZT40`, mit zweiter Kopfzeile (Seite 2) |
 | `brackets.<tab\|fixed>.txt` | `ZT50` mit verschachtelten Klammern `BLOCK` > `IF`/`ELSE`/`ENDIF` > `LPBEG`/`LPEND` und deaktiviertem `BLOCK BEG`; `ZT51` mit offenem `BLOCK BEG` und `ENDIF` ohne Anfang |
+| `merge-base.<tab\|fixed>.txt` | Schema `ZT60` mit `PIT ZM01` und PCR-Block `ZM01` (Grundlage der Zusammenführung) |
+| `merge-identical.<tab\|fixed>.txt` | neues Schema `ZT61`, dazu `ZT60` und `ZM01` inhaltsgleich zu `merge-base`, aber in anderen Zeilen |
+| `merge-conflict.<tab\|fixed>.txt` | `ZT60` (Text in Zeile `003`) und `ZM01` (letzte Zeile) abweichend von `merge-base` → zwei Konflikte |
+| `missing-schema-reload.<tab\|fixed>.txt` | das in `missing-schema` fehlende Unterschema `ZT29` zum Nachladen |
 | `empty.txt` | leere Datei |
 | `foreign-text.txt` | Fremdtext (kein RPDASC00) |
 | `binary.bin` | Binärdaten |

@@ -12,6 +12,9 @@ export interface ExportFile {
 
 export type RejectReason = 'not-recognized' | 'too-large' | 'already-loaded'
 
+/** Largest accepted export (20 MB). Callers with a File should check its size before reading it. */
+export const MAX_EXPORT_BYTES = 20 * 1024 * 1024
+
 export type AddExportResult =
   | {
       readonly status: 'accepted'
@@ -33,10 +36,19 @@ function missingFrom(stand: Stand, fileName: string): Diagnosis[] {
  * changed; an accepted export yields a new Stand.
  */
 export function addExport(stand: Stand, file: ExportFile): AddExportResult {
+  if (file.bytes.length > MAX_EXPORT_BYTES) return { status: 'rejected', reason: 'too-large' }
+  const hash = hashBytes(file.bytes)
+  if (stand.exports.some((e) => e.fileName === file.name && e.hash === hash)) {
+    return { status: 'rejected', reason: 'already-loaded' }
+  }
   const parsed = parseExport(file.name, decodeExport(file.bytes))
   if (parsed.schemas.length === 0 && parsed.pcrs.length === 0) {
     return { status: 'rejected', reason: 'not-recognized' }
   }
-  const next = mergeExport(stand, parsed, hashBytes(file.bytes))
-  return { status: 'accepted', stand: next, diagnoses: [...parsed.diagnoses, ...missingFrom(next, file.name)] }
+  const merged = mergeExport(stand, parsed, hash)
+  return {
+    status: 'accepted',
+    stand: merged.stand,
+    diagnoses: [...merged.diagnoses, ...missingFrom(merged.stand, file.name)],
+  }
 }

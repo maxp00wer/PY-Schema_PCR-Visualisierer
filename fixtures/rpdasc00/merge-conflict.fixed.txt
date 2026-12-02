@@ -1,0 +1,11 @@
+03.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZT60 001 COM                           Schema in zwei Exporten
+ZT60 002 PIT   ZM01 GEN                Bruttolohnarten verarbeiten
+ZM01*****         DAMT?0
+ZM01*****<       1 ZERO=     ADDWTE*
+ZM01*****>       1 ADDWTM100
+ZT60 003 WPBP                          Abweichender Text
+
+--------------------------------------------------------------------------------

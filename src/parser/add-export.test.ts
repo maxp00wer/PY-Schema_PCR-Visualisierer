@@ -112,7 +112,7 @@ describe('addExport: purity', () => {
     const first = accepted(addExport(emptyStand(), fixture('single-schema.tab.txt'))).stand
     const snapshot = structuredClone(first)
 
-    const second = accepted(addExport(first, fixture('unknown-line.tab.txt'))).stand
+    const second = accepted(addExport(first, fixture('pcr-lines.tab.txt'))).stand
 
     expect(first).toEqual(snapshot)
     expect(second).not.toBe(first)

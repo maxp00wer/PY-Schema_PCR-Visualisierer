@@ -1,5 +1,5 @@
 import type { Stand } from '@/model'
-import { addExport, type AddExportResult } from '@/parser'
+import { addExport, MAX_EXPORT_BYTES, type AddExportResult } from '@/parser'
 
 export interface FileOutcome {
   readonly fileName: string
@@ -18,6 +18,11 @@ export async function loadFiles(
   let current = stand
   const outcomes: FileOutcome[] = []
   for (const file of files) {
+    // Checked before reading, so a huge file never ends up in memory.
+    if (file.size > MAX_EXPORT_BYTES) {
+      outcomes.push({ fileName: file.name, result: { status: 'rejected', reason: 'too-large' } })
+      continue
+    }
     let bytes: Uint8Array
     try {
       bytes = new Uint8Array(await file.arrayBuffer())
