@@ -1,0 +1,82 @@
+import type { Diagnosis, DownloadVariant, Pcr, Schema, SchemaLine, SourceRef } from '@/model'
+import { splitLines } from './decode'
+import { parseTabSchemaLine, toSchemaLine } from './schema-line'
+
+/** Everything read from a single export, before it is merged into the Stand. */
+export interface ParsedExport {
+  readonly fileName: string
+  readonly variant: DownloadVariant
+  readonly date: string
+  readonly title: string
+  readonly lineCount: number
+  /** Schemas of this export, in order of first appearance. */
+  readonly schemas: readonly Schema[]
+  readonly pcrs: readonly Pcr[]
+  readonly diagnoses: readonly Diagnosis[]
+}
+
+/** List header: date, title, page number, e.g. `01.10.2026   Schemen drucken   1`. */
+const HEADER = /^\s*(\d{2}\.\d{2}\.\d{4})\s+(.*?)\s+\d+\s*$/
+const SEPARATOR = /^\s*-+\s*$/
+
+/** Reads the decoded text of one export into a ParsedExport. Never throws. */
+export function parseExport(fileName: string, text: string): ParsedExport {
+  const lines = splitLines(text)
+  let date = ''
+  let title = ''
+  let headerSeen = false
+  const schemaLines: SchemaLine[] = []
+  const diagnoses: Diagnosis[] = []
+
+  lines.forEach((raw, index) => {
+    const source: SourceRef = { fileName, line: index + 1 }
+    if (raw.trim() === '' || SEPARATOR.test(raw)) return
+
+    const header = HEADER.exec(raw)
+    if (header) {
+      if (!headerSeen) {
+        date = header[1]
+        title = header[2].trim()
+        headerSeen = true
+      }
+      return
+    }
+
+    const fields = parseTabSchemaLine(raw)
+    if (fields) {
+      schemaLines.push(toSchemaLine(fields, raw, source))
+      return
+    }
+
+    diagnoses.push({ kind: 'unknown-line', severity: 'info', sources: [source], text: raw })
+  })
+
+  return {
+    fileName,
+    variant: 'tab',
+    date,
+    title,
+    lineCount: lines.length,
+    schemas: groupSchemas(schemaLines),
+    pcrs: [],
+    diagnoses,
+  }
+}
+
+/** Collects schema lines per schema name (not by position in the file). */
+function groupSchemas(lines: readonly SchemaLine[]): Schema[] {
+  const byName = new Map<string, SchemaLine[]>()
+  for (const line of lines) {
+    const bucket = byName.get(line.schema)
+    if (bucket) bucket.push(line)
+    else byName.set(line.schema, [line])
+  }
+  return [...byName].map(([name, schemaLines]) => ({
+    name,
+    text: schemaLines.find((l) => l.text !== '')?.text ?? '',
+    lines: schemaLines,
+    brackets: [],
+    source: schemaLines[0].source,
+    occurrences: [schemaLines[0].source],
+  }))
+}

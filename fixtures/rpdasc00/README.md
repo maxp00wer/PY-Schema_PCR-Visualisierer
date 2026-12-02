@@ -10,4 +10,16 @@ Hier liegen die Eingabedateien für Parser- und E2E-Tests.
 - Nur synthetische oder anonymisierte Dateien. Aus dem SAP-Standard nur kurze Auszüge, die zum Testen einer Parser-Regel nötig sind.
 - Dateiname beschreibt den Inhalt, z. B. `d000-excerpt.txt`, `synthetic-subschema-nesting.txt`.
 
-_Noch leer: Beispieldaten folgen._
+## Aufbau
+
+- Alle Dateien sind **synthetisch** (Schemen `ZT..`, PCRs `Z...`), erzeugt nach dem Format in Spec #1 („Erkennung des Exports“).
+- Namensschema: `<fall>.<variante>.txt` mit Variante `tab` („Text mit Tabulatoren“) bzw. `fixed` („unkonvertiert“). Jeder Fall soll in beiden Varianten vorliegen und dasselbe Modell ergeben.
+- Dateien ohne Variante sind Negativfälle für die Ablehnung `nicht-erkannt`.
+
+| Datei | Inhalt |
+|---|---|
+| `single-schema.tab.txt` | ein Schema `ZT00` mit Kopfzeile, Trennlinien, Leerzeilen, `COM`, `**`, Zeile ohne Funktion, deaktivierter Zeile |
+| `unknown-line.tab.txt` | Schema mit einer Zeile, die in kein Raster passt (Diagnose „unbekannte Zeile“ in Zeile 4) |
+| `empty.txt` | leere Datei |
+| `foreign-text.txt` | Fremdtext (kein RPDASC00) |
+| `binary.bin` | Binärdaten |
