@@ -6,7 +6,7 @@ Dieses Projekt läuft über die **Software Factory**.
 1. `/factory-init`: einmal zu Beginn. Liest `docs/briefing.md`, legt Vision (`docs/PRD.md`), Stack (`docs/stack.md`), Design (`docs/design-system.md`) und Feature-Karte (`features/INDEX.md`) fest und richtet das Projekt-Grundgerüst ein.
 2. Pro Feature `/grill-with-docs`: Feature im Gespräch klären. Dabei entstehen `GLOSSARY.md` und bei harten Entscheidungen ADRs in `docs/adr/`. Committen und pushen.
 3. `/to-spec` in derselben Sitzung (kein `/clear` davor): Die Spec wird ein GitHub-Issue mit Label `factory`. Die Factory prüft, zerlegt in Tickets, baut, testet und öffnet einen Pull Request.
-4. Pull Request prüfen (inkl. Vorschau-Link) und mergen, danach `/retro`.
+4. Pull Request prüfen (inkl. Vorschau-Link) und mergen, danach `/retro`. Ändert der PR den Import, vor dem Merge `npm run accept:real` laufen lassen (liest die echten Exporte in `fixtures/private/`, nur lokal).
 
 `/write-spec` und `/to-factory` gehören zum alten Workflow und werden hier nicht benutzt.
 
@@ -17,6 +17,7 @@ Dieses Projekt läuft über die **Software Factory**.
 - `docs/design-system.md`: Gestaltung
 - `features/INDEX.md`: Feature-Karte (Specs liegen als GitHub-Issues mit Label `factory`)
 - `GLOSSARY.md`, `docs/adr/`: Begriffe und Entscheidungen (aus `/grill-with-docs`)
+- `docs/rpdasc00-format.md`: an echten Exporten bestätigtes Druckbild von RPDASC00. Lesen vor jeder Änderung am Import (`src/parser/`) oder an seinen Fixtures.
 - `.factory/setup.json`: wie installiert, gestartet und geprüft wird
 - `.factory/Dockerfile` (optional): zusätzliche Werkzeuge für die Factory, falls der Stack nicht auf Node läuft
 

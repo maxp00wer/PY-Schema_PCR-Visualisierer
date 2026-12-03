@@ -25,8 +25,8 @@ const FIXED_FLAG = /^ *\*? *$/
 
 /**
  * Variant „unkonvertiert“ (fixed width, 0-based columns): Schema 0–3, line 5–7,
- * function 9–13, Par1–Par4 15/20/25/30 (4 wide), execution flag somewhere in
- * 34–38 (position not confirmed by a real export), text from 39.
+ * function 9–13, Par1–Par4 15/20/25/30 (4 wide), execution flag in 35 (confirmed
+ * by a real export, see docs/rpdasc00-format.md; accepted anywhere in 34–38), text from 39.
  * Returns undefined if the line does not fit.
  */
 export function parseFixedSchemaLine(line: string): SchemaLineFields | undefined {

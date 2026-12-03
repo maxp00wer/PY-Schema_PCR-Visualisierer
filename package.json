@@ -11,7 +11,8 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "accept:real": "vitest run --config vitest.accept.config.ts"
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.4",

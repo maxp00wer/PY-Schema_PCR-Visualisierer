@@ -12,9 +12,10 @@ Hier liegen die Eingabedateien für Parser- und E2E-Tests.
 
 ## Aufbau
 
-- Alle Dateien sind **synthetisch** (Schemen `ZT..`, PCRs `Z...`), erzeugt nach dem Format in Spec #1 („Erkennung des Exports“).
+- Alle Dateien sind **synthetisch** (Schemen `ZT..`, PCRs `Z...`), erzeugt nach dem Druckbild in `docs/rpdasc00-format.md`.
 - Eingelesen wird nur die Download-Variante „unkonvertiert“ (ADR 0002). Namensschema: `<fall>.fixed.txt`.
-- Variante „unkonvertiert“ (0-basiert): Schema 0–3, Zeile 5–7, Funktion 9–13, Par1–Par4 an 15/20/25/30, **Ausführungskennzeichen `*` in Spalte 35** (Annahme, nicht durch echte Datei bestätigt; der Parser akzeptiert es irgendwo in 34–38), Text ab 39.
+- Das Druckbild (Spalten, ESG-Blöcke, kurze Zeilen, `PCY`/`GCY`-Operand) steht in [`docs/rpdasc00-format.md`](../../docs/rpdasc00-format.md). Neue Fixtures folgen dieser Referenz.
+- Echte Exporte gehören nach `fixtures/private/` (gitignored, nie committen) und werden mit `npm run accept:real` geprüft.
 - `tab-variant-6-fields.txt` ist das Ablehnungs-Fixture für „Text mit Tabulatoren“ (Ablehnungsgrund `tab-variant`).
 - Die übrigen Dateien ohne Variante sind Negativfälle für die Ablehnung `not-recognized`.
 
