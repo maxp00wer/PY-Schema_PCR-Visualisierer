@@ -188,3 +188,50 @@ describe('buildDiagram: aufklappbare Schema-Aufrufe', () => {
     expect(buildDiagram(diagramStand(), ZD00, expanded)).toEqual(buildDiagram(diagramStand(), ZD00, new Set(expanded)))
   })
 })
+
+describe('buildDiagram: Klappzustand nach dem Hinzuladen eines Exports', () => {
+  const zd10 = key(['ZD00', '005', 'ZD10'])
+  const zd99 = key(['ZD00', '024', 'ZD99'])
+
+  it('keeps expanded occurrences expanded after addExport and makes a previously missing Unterschema expandable', () => {
+    const before = diagramStand()
+    const klappzustand = new Set([zd10, zd99])
+    const beforeDiagram = buildDiagram(before, ZD00, klappzustand)
+    expect(nodeAt(beforeDiagram, 'ZD00', '005').flags.expanded).toBe(true)
+    // ZD99 is missing: warning state, nothing to expand, its key is ignored.
+    const missingCall = nodeAt(beforeDiagram, 'ZD00', '024')
+    expect(missingCall.flags).toMatchObject({ missing: true, expandable: false })
+    expect(missingCall.expansionKey).toBeUndefined()
+
+    const after = accepted(addExport(before, fixture('diagram-reload.fixed.txt'))).stand
+
+    // Only ZD10 expanded: the delivered ZD99 is now expandable at the call, but collapsed.
+    const onlyZd10 = buildDiagram(after, ZD00, new Set([zd10]))
+    const nowExpandable = nodeAt(onlyZd10, 'ZD00', '024')
+    expect(nowExpandable.flags).toMatchObject({ missing: false, calling: true, expandable: true, expanded: false })
+    expect(nowExpandable.expansionKey).toBe(zd99)
+    expect(nodesAt(onlyZd10, 'ZD99', '001')).toHaveLength(0)
+    // The occurrence expanded before adding the export is still expanded.
+    expect(nodeAt(onlyZd10, 'ZD00', '005').flags.expanded).toBe(true)
+    expect(nodesAt(onlyZd10, 'ZD10', '002')).toHaveLength(1)
+
+    // The same Aufrufpfad addresses the delivered Unterschema: expanded, its lines follow the call.
+    const afterDiagram = buildDiagram(after, ZD00, klappzustand)
+    const call = nodeAt(afterDiagram, 'ZD00', '024')
+    expect(call.flags).toMatchObject({ missing: false, expanded: true })
+    const order = flowOrder(afterDiagram)
+    const at = order.indexOf('ZD00 024')
+    expect(order.slice(at, at + 4)).toEqual(['ZD00 024', 'ZD99 001', 'ZD99 002', 'ZD00 025'])
+    for (const lineNo of ['001', '002']) {
+      const child = nodeAt(afterDiagram, 'ZD99', lineNo)
+      expect(child.x).toBeGreaterThan(call.x)
+      expect(child.y).toBeGreaterThan(call.y)
+    }
+  })
+
+  it('ignores kept keys whose Aufrufpfad does not exist in the new Stand', () => {
+    const after = load('diagram.fixed.txt', 'diagram-reload.fixed.txt')
+    const stale = new Set([zd10, key(['ZD00', '024', 'ZD10']), key(['ZD99', '001', 'ZD10'])])
+    expect(buildDiagram(after, ZD00, stale)).toEqual(buildDiagram(after, ZD00, new Set([zd10])))
+  })
+})
