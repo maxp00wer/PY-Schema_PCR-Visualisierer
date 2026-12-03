@@ -21,7 +21,7 @@ Ein Befund beim Einlesen, der auf eine Stelle im Export zeigt: unbekannte Zeile,
 _Avoid_: Fehler (als Oberbegriff), Warnung, Log
 
 **Konflikt**:
-Ein Objekt kommt im Stand mehrfach mit abweichendem Inhalt vor. Das zuerst gelesene Vorkommen gilt.
+Ein Objekt kommt im Stand mehrfach mit abweichendem Inhalt vor. Das zuerst gelesene Vorkommen gilt. Bei einer PCR wird je ESG verglichen: Nur dieselbe ESG mit abweichenden Zeilen ist ein Konflikt, eine neue ESG ergänzt die PCR um einen Zweig.
 _Avoid_: Duplikat (identische Wiederholungen sind normal und kein Konflikt; ebenso wenig die ESG-Blöcke einer PCR)
 
 **Fehlendes Objekt**:
@@ -103,7 +103,7 @@ _Avoid_: Ausgangslohnart, Output, Ziellohnart
 ## Beziehungen
 
 **Aufruf**:
-Ein Verweis von einer Schemazeile oder einer PCR auf ein anderes Schema oder eine andere PCR. Das sind Schemazeile → Schema, Schemazeile → PCR sowie PCR → PCR per `PCY`/`GCY`.
+Ein Verweis von einer Schemazeile oder einer PCR auf ein anderes Schema oder eine andere PCR. Das sind Schemazeile → Schema, Schemazeile → PCR sowie PCR → PCR per `PCY`/`GCY`. Bei `PCY`/`GCY` ist die aufgerufene PCR nur Stelle 5–8 des Operationsfelds (ohne Leerzeichen am Ende); Kennzeichen (Stelle 4) und Zusatzzeichen (Stelle 9) bleiben nur im Rohtext.
 _Avoid_: Link, Referenz, Call
 
 **Deaktivierter Aufruf**:

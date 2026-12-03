@@ -48,6 +48,8 @@ export const de = {
       ].join(', '),
     rejected: (fileName: string) => `„${fileName}“ wurde nicht geladen`,
     reasons: {
+      'tab-variant':
+        'Dieser Export wurde als ‚Text mit Tabulatoren‘ gespeichert. Bitte in der SAP GUI erneut als ‚unkonvertiert‘ speichern (Liste → Exportieren/Sichern → ‚unkonvertiert‘).',
       'not-recognized': 'Kein Schema und keine PCR erkannt. Ist das ein RPDASC00-Export?',
       'too-large': 'Die Datei ist größer als 20 MB.',
       'already-loaded': 'Diese Datei ist bereits geladen.',
@@ -66,6 +68,8 @@ export const de = {
       missing: 'Fehlend',
       diagnoses: 'Diagnosen',
     },
+    /** Text of an export entry whose list header has no date. */
+    noDate: 'ohne Datum',
   },
   badges: {
     schema: { short: 'SCH', long: 'Schema' },
@@ -89,10 +93,6 @@ export const de = {
     group: (kind: string, n: number) => `${kind} (${n})`,
     none: 'Keine Diagnosen. Jede Zeile wurde erkannt.',
   },
-  variants: {
-    tab: 'Text mit Tabulatoren',
-    fixed: 'unkonvertiert',
-  },
   detail: {
     occurrences: (n: number) => plural(n, 'Fundstelle', 'Fundstellen'),
     lines: 'Zeilen',
@@ -104,7 +104,6 @@ export const de = {
       callerCount: (n: number) => plural(n, 'Aufrufer', 'Aufrufer'),
     },
     export: {
-      variant: 'Download-Variante',
       date: 'Datum',
       title: 'Titel',
       objects: 'Gefundene Objekte',

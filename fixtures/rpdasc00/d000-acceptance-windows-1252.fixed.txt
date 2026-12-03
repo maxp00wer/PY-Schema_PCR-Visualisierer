@@ -1,0 +1,99 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZD00 001 COM                           Abnahme: Gesamt-Export für Hauptschema ZD00 (Größe wie D000)
+ZD00 002 COPY  ZD10                    Vorbereitung (Unterschema)
+ZD10 001 COM                           Vorbereitung: Bezüge und Abzüge
+ZD10 002 IF                        *   Deaktivierter Anfang (wie DNN0)
+ZD10 003 WPBP
+ZD10 004 ENDIF                         Aktives Ende
+ZD10 005 ACTIO XW3  A                  Kurzer PCR-Name (aufgefüllt)
+XW3 *****         DOUTWPINWID
+XW3 ******
+XW3 ******       1 ADDWT *
+--------------------------------------------------------------------------------
+XW3 1****          ADDWT *
+ZD10 006 PIT   ZE10 GEN                ESG-Blöcke, erster Aufruf
+ZE10*****         DVWTCL 01
+ZE10*****0       1 ADDWT *
+--------------------------------------------------------------------------------
+ZE101****         DVWTCL 02
+ZE101****0       1 GCY ZE11*
+ZE101****1       1 PCY ZE12A ADDWT *
+--------------------------------------------------------------------------------
+ZE102****          ADDWT *   ELIMI Z   ZERO= N   ADDWT /001ADDWT /002ADDWT /003*
+--------------------------------------------------------------------------------
+ZE103****          ADDWT *   DST       DAV
+ZD10 007 IF    PDC                 *   Wenn BDE aktiv in der laufenden Periode
+ZD10 008 PIT   ZE11 GEN                Aufruf im deaktivierten Zweig
+ZE11*****          ADDWT *   *
+ZD10 009 ELSE                      *   BDE nicht aktiv
+ZD10 010 IF    BAU                     Bauwirtschaft ?
+ZD10 011 PIT   ZE12 GEN                Länderoperationen
+ZE12*****          DST       DAV       DSVZR     DSVZV     DBAU      DSVS
+ZD10 012 ENDIF                         Ende Baulohn
+ZD10 013 ENDIF                         Ende BDE aktiv
+ZD00 003 COPY  ZD20                    Bruttofindung (Unterschema)
+ZD20 001 PIT   ZV05 GEN                Kurze PCR-Zeilen ohne Operationen
+ZV054****         DVWTCL 83
+ZV054*****
+ZV054****3         AMT= BETRGADDWTI*
+ZD20 002 PIT   ZS10 GEN                Standard-Operationen
+ZS10*****          TABLE508A VARGBMOLGAVARSTRETROPAYTP?    TFLAG?    CMPER?
+ZS10*****         PVALEN2    VAOFF0    SETIN*    APPL RETR ADXIT     RE510PG-1
+ZS10*****          DSVZR     DBAU      " Kommentar mit Anführungszeichen
+ZS10*****          ADDWTE*     Kommentar mit Leerzeichen
+ZD20 003 PIT   ZQ10 GEN                PCY/GCY mit Kennzeichen und Zusatzzeichen
+ZQ10*****        1 GCY X312* PCY DV25A
+ZQ10*****        2 GCYGD005B GCYGDS35
+ZQ10*****        3 PCY XW13  GCY DPP1
+ZQ10*****        4 PCY XW3   *
+X312*****          ADDWT *
+DV25*****          ADDWT *
+DS35*****          ADDWT *
+ZD20 004 PIT   ZE10 GEN                ESG-Blöcke, zweiter Aufruf (identisch)
+ZE10*****         DVWTCL 01
+ZE10*****0       1 ADDWT *
+--------------------------------------------------------------------------------
+ZE101****         DVWTCL 02
+ZE101****0       1 GCY ZE11*
+ZE101****1       1 PCY ZE12A ADDWT *
+--------------------------------------------------------------------------------
+01.12.2026   Schemen und Rechenregeln drucken                                   2
+--------------------------------------------------------------------------------
+
+ZE102****          ADDWT *   ELIMI Z   ZERO= N   ADDWT /001ADDWT /002ADDWT /003*
+--------------------------------------------------------------------------------
+ZE103****          ADDWT *   DST       DAV
+ZD00 004 IF    PDC                 *   Deaktiviertes IF
+ZD00 005 PRINT NP
+ZD00 006 ELSE                      *   Deaktiviertes ELSE
+ZD00 007 PRINT IT
+ZD00 008 ENDIF                         Aktives ENDIF
+
+--------------------------------------------------------------------------------
+01.12.2026   Schemen und Rechenregeln drucken                                   3
+--------------------------------------------------------------------------------
+
+ZD00 009 ACTIO XW3  A                  Kurzer PCR-Name, erneut gedruckt
+XW3 *****         DOUTWPINWID
+XW3 ******
+XW3 ******       1 ADDWT *
+--------------------------------------------------------------------------------
+XW3 1****          ADDWT *
+ZD00 010 PIT   XW3  GEN                Kurzer PCR-Name ohne folgenden Block
+ZD00 011 PIT   ZE10 GEN                ESG-Blöcke, dritter Aufruf
+ZE10*****         DVWTCL 01
+ZE10*****0       1 ADDWT *
+--------------------------------------------------------------------------------
+ZE101****         DVWTCL 02
+ZE101****0       1 GCY ZE11*
+ZE101****1       1 PCY ZE12A ADDWT *
+--------------------------------------------------------------------------------
+ZE102****          ADDWT *   ELIMI Z   ZERO= N   ADDWT /001ADDWT /002ADDWT /003*
+--------------------------------------------------------------------------------
+ZE103****          ADDWT *   DST       DAV
+Übertrag aus einer anderen Liste: Seite 7 von 9
+ZD00 012 COM                           Ende des Hauptschemas
+
+--------------------------------------------------------------------------------

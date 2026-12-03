@@ -1,17 +1,11 @@
 01.12.2026   Schemen und Rechenregeln drucken                                   1
 --------------------------------------------------------------------------------
 
-ZT30	001	COM						Abrechnungsschema
-ZT30	002	COPY	ZT31					Unterschema
-ZT31	001	COM						Unterschema von ZT30
-ZT31	002	WPBP						
-ZT30	003	PRINT	NP	IT				
-
+ZTE1 001 PIT   ZE01 GEN                Weitere ESG
+ZE01*****         DVWTCL 01
+ZE01*****0       1 ADDWT*
 --------------------------------------------------------------------------------
-01.12.2026   Schemen und Rechenregeln drucken                                   2
+ZE014****          PCY ZE04
 --------------------------------------------------------------------------------
-
-ZT40	001	COM						Zeitschema
-ZT40	002	WPBP						
-
+ZE012****          SUBWT*
 --------------------------------------------------------------------------------

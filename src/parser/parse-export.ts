@@ -1,9 +1,9 @@
-import type { Call, Diagnosis, DownloadVariant, Pcr, PcrLine, Schema, SchemaLine, SourceRef } from '@/model'
+import type { Call, Diagnosis, Pcr, Schema, SchemaLine, SourceRef } from '@/model'
 import { groupSchemas } from './schema-blocks'
 import { splitLines } from './decode'
-import { groupPcrs } from './pcr-blocks'
+import { groupPcrs, type BlockBoundary, type PrintedPcrLine } from './pcr-blocks'
 import { parsePcrLine } from './pcr-line'
-import { parseFixedSchemaLine, parseTabSchemaLine, toSchemaLine } from './schema-line'
+import { isTabSchemaLine, parseFixedSchemaLine, toSchemaLine } from './schema-line'
 import { detectSchemaCalls } from './schema-calls'
 import { detectPcrCalls } from './pcr-calls'
 import { buildBrackets } from './brackets'
@@ -11,7 +11,8 @@ import { buildBrackets } from './brackets'
 /** Everything read from a single export, before it is merged into the Stand. */
 export interface ParsedExport {
   readonly fileName: string
-  readonly variant: DownloadVariant
+  /** Saved as „Text mit Tabulatoren“ (ADR 0002): the export must be rejected. */
+  readonly tabVariant: boolean
   readonly date: string
   readonly title: string
   readonly lineCount: number
@@ -36,9 +37,14 @@ export function parseExport(fileName: string, text: string): ParsedExport {
   const schemaLines: SchemaLine[] = []
   const diagnoses: Diagnosis[] = []
   let tabSchemaLineSeen = false
-  /** PCR blocks: runs of consecutive PCR lines with the same name. */
-  const pcrBlocks: PcrLine[][] = []
-  let pcrBlock: PcrLine[] | undefined
+  /**
+   * PCR blocks: runs of PCR lines with the same name. Blank, separator and header
+   * lines do not end a block (RPDASC00 separates the ESG blocks of a PCR by dashed lines).
+   */
+  const pcrBlocks: PrintedPcrLine[][] = []
+  let pcrBlock: PrintedPcrLine[] | undefined
+  /** What was printed between the previous line of the PCR block and the next one. */
+  let boundary: BlockBoundary = 'none'
   /** Last schema line, as long as only PCR blocks (or blank/header lines) followed it. */
   let blockCaller: SchemaLine | undefined
   /** Names of the PCR blocks printed directly after a schema line (structural call detection). */
@@ -46,9 +52,13 @@ export function parseExport(fileName: string, text: string): ParsedExport {
 
   lines.forEach((raw, index) => {
     const source: SourceRef = { fileName, line: index + 1 }
+    if (raw.trim() === '') return
+    if (SEPARATOR.test(raw)) {
+      if (boundary === 'none') boundary = 'separator'
+      return
+    }
     const previousBlock = pcrBlock
     pcrBlock = undefined
-    if (raw.trim() === '' || SEPARATOR.test(raw)) return
 
     const header = HEADER.exec(raw)
     if (header) {
@@ -57,12 +67,19 @@ export function parseExport(fileName: string, text: string): ParsedExport {
         title = header[2].trim()
         headerSeen = true
       }
+      // A page break does not end a PCR block.
+      pcrBlock = previousBlock
+      boundary = 'page-break'
       return
     }
 
-    const tabFields = parseTabSchemaLine(raw)
-    if (tabFields) tabSchemaLineSeen = true
-    const fields = tabFields ?? parseFixedSchemaLine(raw)
+    const after = boundary
+    boundary = 'none'
+    if (isTabSchemaLine(raw)) {
+      tabSchemaLineSeen = true
+      return
+    }
+    const fields = parseFixedSchemaLine(raw)
     if (fields) {
       blockCaller = toSchemaLine(fields, raw, source)
       schemaLines.push(blockCaller)
@@ -71,11 +88,11 @@ export function parseExport(fileName: string, text: string): ParsedExport {
 
     const pcrLine = parsePcrLine(raw, source)
     if (pcrLine) {
-      if (previousBlock && previousBlock[0].pcr === pcrLine.pcr) {
-        previousBlock.push(pcrLine)
+      if (previousBlock && previousBlock[0].line.pcr === pcrLine.pcr) {
+        previousBlock.push({ line: pcrLine, after })
         pcrBlock = previousBlock
       } else {
-        pcrBlock = [pcrLine]
+        pcrBlock = [{ line: pcrLine, after: 'none' }]
         pcrBlocks.push(pcrBlock)
         if (blockCaller) followingPcrBlocks.set(blockCaller, [...(followingPcrBlocks.get(blockCaller) ?? []), pcrLine.pcr])
       }
@@ -102,8 +119,7 @@ export function parseExport(fileName: string, text: string): ParsedExport {
 
   return {
     fileName,
-    // Download variant per file: schema lines with tabs → „Text mit Tabulatoren“, else „unkonvertiert“.
-    variant: tabSchemaLineSeen ? 'tab' : 'fixed',
+    tabVariant: tabSchemaLineSeen,
     date,
     title,
     lineCount: lines.length,

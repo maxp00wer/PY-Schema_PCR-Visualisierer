@@ -11,7 +11,7 @@ function accepted(result: AddExportResult) {
 const load = (...names: string[]) =>
   names.reduce((stand, name) => accepted(addExport(stand, fixture(name))).stand, emptyStand())
 
-const file = 'pcr-calls.tab.txt'
+const file = 'pcr-calls.fixed.txt'
 
 const fromSchemaLine = (lineNo: string, pcr: string, line: number, deactivated = false): Call => ({
   from: { kind: 'schema-line', schema: 'ZT60', lineNo },
@@ -101,14 +101,14 @@ describe('addExport: missing PCRs', () => {
         kind: 'missing-object',
         severity: 'info',
         sources: [at(10)],
-        text: 'ZT60\t004\tARPRV\tX\tY\tZP63\t\t\tZiel in Par3, ohne Block',
+        text: 'ZT60 004 ARPRV X    Y    ZP63          Ziel in Par3, ohne Block',
         subject: 'ZP63',
       },
       {
         kind: 'missing-object',
         severity: 'info',
         sources: [at(13), at(14)],
-        text: 'ZT60\t006\tPIT\tZP69\tGEN\t\t\t\tBekannte Funktion ohne Block',
+        text: 'ZT60 006 PIT   ZP69 GEN                Bekannte Funktion ohne Block',
         subject: 'ZP69',
       },
     ])
@@ -117,10 +117,41 @@ describe('addExport: missing PCRs', () => {
 })
 
 describe('addExport: PCR calls across exports', () => {
-  it.each(['tab', 'fixed'])('%s: fills a missing PCR when a later export contains it, and keeps calls of the first occurrence only', (variant) => {
-    const stand = load(`pcr-calls.${variant}.txt`, `pcr-calls-more.${variant}.txt`)
+  it('fills a missing PCR when a later export contains it, and keeps calls of the first occurrence only', () => {
+    const stand = load('pcr-calls.fixed.txt', 'pcr-calls-more.fixed.txt')
     expect(stand.missing.map((m) => m.name)).toEqual(['ZP63', 'ZP69'])
     // ZP62 is printed again in the second export (identically): its GCY call is not counted twice.
     expect(stand.calls.filter((c) => c.from.kind === 'pcr-line' && c.from.pcr === 'ZP62')).toHaveLength(1)
+  })
+})
+
+describe('addExport: called PCR of PCY/GCY comes from positions 5–8 of the operation field', () => {
+  const operandFile = 'pcr-call-operand.fixed.txt'
+
+  it('calls the PCR named in positions 5–8, without flag (position 4) or suffix (position 9)', () => {
+    const calls = load(operandFile).calls.filter((c) => c.from.kind === 'pcr-line')
+    expect(calls.map((c) => [c.to.name, c.source.line])).toEqual([
+      ['X312', 6],
+      ['DV25', 6],
+      ['D005', 7],
+      ['DS35', 7],
+      ['XW13', 8],
+      ['DPP1', 8],
+      ['XW3', 9],
+    ])
+  })
+
+  it('reports missing PCRs only by positions 5–8 and none for PCRs in the Stand', () => {
+    expect(load(operandFile).missing.map((m) => m.name)).toEqual(['D005', 'XW13', 'DPP1', 'XW3'])
+  })
+
+  it('keeps flag and suffix unchanged in the raw operation text', () => {
+    const lines = load(operandFile).pcrs.get('ZQ01')?.lines ?? []
+    expect(lines.map((l) => l.operations.map((op) => op.raw.trimEnd()))).toEqual([
+      ['GCY X312*', 'PCY DV25A'],
+      ['GCYGD005B', 'GCYGDS35'],
+      ['PCY XW13', 'GCY DPP1'],
+      ['PCY XW3'],
+    ])
   })
 })

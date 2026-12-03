@@ -1,0 +1,26 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZT96 001 COM                           Kurze PCR-Zeilen, kurze PCR-Namen, nachgestelltes *
+ZT96 002 ACTIO ZW3  A                  Kurzer PCR-Name (aufgefuellt)
+ZW3 *****         DOUTWPINWID
+ZW3 ******
+ZW3 ******       1 ADDWT *
+ZT96 003 PIT   ZV03 GEN                Kurze PCR-Zeilen ohne Operationen
+ZV034****         DVWTCL 83
+ZV034*****
+ZV034****3         AMT= BETRGADDWTI*
+ZT96 004 PIT   ZD01 GEN                Nachgestelltes * hinter der letzten Operation
+ZD011****1         ADDWT *   ELIMI Z   ZERO= N   ADDWT /001*
+ZD011****2         ADDWT *   ELIMI Z   ZERO= N   ADDWT /001ADDWT /002ADDWT /003*
+ZT96 005 PIT   ZW3  GEN                Kurzer PCR-Name ohne folgenden Block
+ZT96 006 COM                           Fremdzeilen
+Kurzer Fremdtext
+*** Listenende ***
+ZT96 007 PIT   ZB01 GEN                Kurze PCR-Zeile mit leerem ESG
+ZB01 ****         DOUTWPINWID
+ZB01 *****
+Summe: 1234
+Ende der Liste
+
+--------------------------------------------------------------------------------

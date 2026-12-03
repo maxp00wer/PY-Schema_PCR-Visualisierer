@@ -12,13 +12,9 @@ export interface SourceRef {
   readonly line: number
 }
 
-/** Download-Variante of a RPDASC00 list saved by the SAP GUI. */
-export type DownloadVariant = 'tab' | 'fixed'
-
-/** Export: one RPDASC00 text file that was added to the Stand. */
+/** Export: one RPDASC00 text file („unkonvertiert“, ADR 0002) that was added to the Stand. */
 export interface Export {
   readonly fileName: string
-  readonly variant: DownloadVariant
   /** Date from the list header line, as printed (e.g. `01.10.2026`); empty if no header. */
   readonly date: string
   /** List title from the header line (depends on logon language); empty if no header. */
@@ -83,8 +79,8 @@ export interface Schema {
   readonly occurrences: readonly SourceRef[]
 }
 
-/** Kind of a PCR line (column 18): `D` decision, `P`/`Z` call lines, else blank. */
-export type PcrLineType = '' | 'D' | 'P' | 'Z'
+/** Kind of a PCR line (column 18): `D` decision, `P`/`Z` call lines, `*` (meaning open, read like any line), else blank. */
+export type PcrLineType = '' | 'D' | 'P' | 'Z' | '*'
 
 /** Operation inside a PCR line, split into name and operand. */
 export interface Operation {

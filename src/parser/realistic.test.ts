@@ -3,8 +3,8 @@ import { emptyStand } from '@/model'
 import { fixture } from '@/test/fixture'
 import { addExport } from './index'
 
-describe.each(['tab', 'fixed'])('addExport: realistic synthetic export (%s)', (variant) => {
-  const fileName = `realistic.${variant}.txt`
+describe('addExport: realistic synthetic export', () => {
+  const fileName = 'realistic.fixed.txt'
   const result = addExport(emptyStand(), fixture(fileName))
   if (result.status !== 'accepted') throw new Error(`expected accepted, got ${result.reason}`)
   const { stand } = result

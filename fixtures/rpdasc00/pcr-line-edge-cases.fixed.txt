@@ -1,0 +1,32 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZZM0 001 PIT   ZFR4      NOAB          AVmG-Lohnarten loeschen
+ZFR4*/5R4
+--------------------------------------------------------------------------------
+ZZM0 002 PIT   ZMOD      NOAB          nur 9 Zeichen
+ZMOD*****
+ZZM0 003 PIT   Z02B      NOAB          VarArg in Spalte 10
+Z02B*****N
+Z02B*****R
+ZZM0 004 PIT   ZX01      NOAB          Zeilentyp *
+ZX011*******      *NUM=KGENAUTABLE 508ANUM*BTGSTDNUM*GASOLLNUM/GSDIVINUM/KGENAU*
+ZZM0 005 PIT   ZBLK      NOAB          Stern mit Kommentar
+ZBLK*****          ADDWT *   DBAU MI-12*           BEITRAEGE NACH IT0012 DES MA
+ZBLK*****          ADDWT *   DBAU MI-12*"Kommentar direkt am Stern
+ZPPF*/813          RTE=TSAP**RTE-TSAP01RTE-TSAP20*          SONSTIG BEZAHLTE ABW
+ZZM0 006 PIT   ZOPS      NOAB          weitere Operationen
+ZOPS*****          DATZ      RE510PG-1 CUMWT     DSVGL     DKUG      XMES
+ZOPS*****          SPLIT     DSVM      BTREC     STATU     MEANV     OUTZL
+ZOPS*****         PRE510T    DSVIT     DAPPL     DSVDF     WPBPC     DVB
+ZOPS*****          DSVWE     PSPCG     DSVF0     DSVF1     DSVF2     DSVF3
+ZOPS*****          DSVF4     DSVF5     DSVF6     DSVF7     DSVF8     DOUKA
+ZOPS*****          FILLW     DKUSW     CPAGE     VKBAV     MCOMP     TWPEQ
+ZOPS*****          ABEVL     DSVTG     DSVWU     OUTZL
+ZZM0 007 PIT   ZCAL      NOAB          ruft eine PCR nur aus kurzen Zeilen
+ZCAL*****          PCY ZAT7
+ZAT7*M010
+ZAT7*M020
+Seite 7 von 9: Uebertrag
+
+--------------------------------------------------------------------------------
