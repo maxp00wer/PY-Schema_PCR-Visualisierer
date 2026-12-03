@@ -65,6 +65,27 @@ export const de = {
     /** PCR node: number of lines of the calling PCR that call it (shown only if more than one). */
     calls: (n: number) => `${n} Aufrufe`,
   },
+  /** Legende of the diagram (top right, starts collapsed). */
+  legend: {
+    toggle: 'Legende',
+    /** Badges: what the short code stands for. */
+    mainSchema: 'Hauptschema',
+    subSchema: 'Unterschema',
+    pcr: 'Personalrechenregel',
+    function: 'Funktion',
+    /** Explanations next to the examples of the states. */
+    deactivated: 'Zeile in Spalte D mit * abgeschaltet',
+    underDeactivated: 'läuft nicht, weil der Aufruf deaktiviert ist',
+    missing: 'Objekt fehlt im Stand, nicht aufklappbar',
+    unclosed: 'Klammer ohne Ende, reicht bis zum Schemaende',
+    recursive: 'steht schon im Aufrufpfad, nicht aufklappbar',
+    /** Examples and explanations of the structures. */
+    frame: 'Rahmen',
+    frameHint: 'BLOCK BEG … END',
+    loopHint: 'LPBEG … LPEND, mit Rücksprungpfeil',
+    decision: 'Gabelung',
+    decisionHint: 'IF … ELSE … ENDIF, Pfade „ja“ und „nein“',
+  },
   import: {
     summary: (c: { exports: number; schemas: number; pcrs: number; diagnoses: number }) =>
       [
@@ -102,6 +123,7 @@ export const de = {
     schema: { short: 'SCH', long: 'Schema' },
     subSchema: { short: 'USC', long: 'Unterschema' },
     pcr: { short: 'PCR', long: 'PCR' },
+    function: { short: 'FKT', long: 'Funktion' },
   },
   diagnosisKinds: {
     'unknown-line': 'Unbekannte Zeile',
