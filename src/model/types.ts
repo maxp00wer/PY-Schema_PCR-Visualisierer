@@ -79,8 +79,8 @@ export interface Schema {
   readonly occurrences: readonly SourceRef[]
 }
 
-/** Kind of a PCR line (column 18): `D` decision, `P`/`Z` call lines, else blank. */
-export type PcrLineType = '' | 'D' | 'P' | 'Z'
+/** Kind of a PCR line (column 18): `D` decision, `P`/`Z` call lines, `*` (meaning open, read like any line), else blank. */
+export type PcrLineType = '' | 'D' | 'P' | 'Z' | '*'
 
 /** Operation inside a PCR line, split into name and operand. */
 export interface Operation {

@@ -20,7 +20,7 @@ Kurzer Fremdtext
 ZT96 007 PIT   ZB01 GEN                Kurze PCR-Zeile mit leerem ESG
 ZB01 ****         DOUTWPINWID
 ZB01 *****
-SUMMEN1234
-ABCDEFGHIJ
+Summe: 1234
+Ende der Liste
 
 --------------------------------------------------------------------------------

@@ -138,7 +138,7 @@ describe('addExport: overall D000-style acceptance export', () => {
 
     expect(ops('ZS10')).toEqual([
       ...['TABLE', 'VARGB', 'VARST', 'PAYTP', 'TFLAG', 'CMPER'],
-      ...['VALEN', 'VAOFF', 'SETIN', 'APPL', 'ADXIT', 'PRE510'],
+      ...['VALEN', 'VAOFF', 'SETIN', 'APPL', 'ADXIT', 'RE510'],
       ...['DSVZR', 'DBAU'],
       'ADDWTE',
     ])

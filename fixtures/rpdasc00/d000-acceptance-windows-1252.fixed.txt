@@ -40,7 +40,7 @@ ZV054*****
 ZV054****3         AMT= BETRGADDWTI*
 ZD20 002 PIT   ZS10 GEN                Standard-Operationen
 ZS10*****          TABLE508A VARGBMOLGAVARSTRETROPAYTP?    TFLAG?    CMPER?
-ZS10*****          VALEN2    VAOFF0    SETIN*    APPL RETR ADXIT     PRE510
+ZS10*****         PVALEN2    VAOFF0    SETIN*    APPL RETR ADXIT     RE510PG-1
 ZS10*****          DSVZR     DBAU      " Kommentar mit Anführungszeichen
 ZS10*****          ADDWTE*     Kommentar mit Leerzeichen
 ZD20 003 PIT   ZQ10 GEN                PCY/GCY mit Kennzeichen und Zusatzzeichen

@@ -86,7 +86,7 @@ export function parseExport(fileName: string, text: string): ParsedExport {
       return
     }
 
-    const pcrLine = parsePcrLine(raw, source, previousBlock?.[0].line.pcr)
+    const pcrLine = parsePcrLine(raw, source)
     if (pcrLine) {
       if (previousBlock && previousBlock[0].line.pcr === pcrLine.pcr) {
         previousBlock.push({ line: pcrLine, after })

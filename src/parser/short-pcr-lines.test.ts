@@ -37,16 +37,16 @@ describe('addExport: short PCR lines (unconverted export)', () => {
     expect(diagnoses.filter((d) => d.kind === 'unknown-line').map((d) => [d.sources[0].line, d.text])).toEqual([
       [18, 'Kurzer Fremdtext'],
       [19, '*** Listenende ***'],
-      [23, 'SUMMEN1234'],
-      [24, 'ABCDEFGHIJ'],
+      [23, 'Summe: 1234'],
+      [24, 'Ende der Liste'],
     ])
   })
 
-  it('reads a short line only in the context of a PCR line with the same name', () => {
+  it('does not read short text with lower-case letters or blanks as PCR', () => {
     const { stand } = load()
 
-    expect(stand.pcrs.has('SUMM')).toBe(false)
-    expect(stand.pcrs.has('ABCD')).toBe(false)
+    expect(stand.pcrs.has('Summ')).toBe(false)
+    expect(stand.pcrs.has('Ende')).toBe(false)
   })
 
   it('reads a short PCR line with a blank ESG', () => {

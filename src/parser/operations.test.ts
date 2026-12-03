@@ -31,7 +31,7 @@ describe('addExport: Operationstabelle with standard operations (unconverted exp
       ['SETIN', '*', true],
       ['APPL', 'RETR', true],
       ['ADXIT', '', true],
-      ['PRE510', '', true],
+      ['RE510', 'PG-1', true],
     ])
     expect(ops(result, 'ZS01', 2)).toEqual([
       ['DIVID', 'ARR', true],

@@ -6,15 +6,15 @@ import { OPERATIONS } from './operations'
  * name 0–3, ESG 4, wage type 5–8, variable key 9–16, sequence number 17,
  * line type 18, operations from 19 in fields of 10 characters.
  */
-const PCR_LINE = /^[^\s\t][^\t]{3}[A-Za-z0-9* ][^\t]{4}[^\t]{8}[ 0-9A-Z][ DPZ][^\t]*$/
+const PCR_LINE = /^[^\s\t][^\t]{3}[A-Za-z0-9* ][^\t]{4}[^\t]{8}[ 0-9A-Z][ DPZ*][^\t]*$/
 /**
- * Short PCR line: ends before the line type (column 18), i.e. without
- * operations, e.g. `DOV34*****` or `XW3 ******`. Stricter than the full raster
- * so that short foreign text stays an unknown line: name of up to 4 characters
- * (no `*`, padded with trailing blanks), ESG (may be blank, as in the full
- * raster) and wage type (upper case, digits, `*`, `/`), at most variable key and
- * sequence number, no lower-case letters. It is only read in PCR context, see
- * {@link parsePcrLine}.
+ * Short PCR line: at least 9 characters (name, ESG, wage type), ends before the
+ * line type (column 18), i.e. without operations, e.g. `DMOD*****`,
+ * `D02B*****N`, `DOV34*****` or `XW3 ******`. Variable key and sequence number
+ * may be missing. Stricter than the full raster so that short foreign text
+ * stays an unknown line: name of up to 4 characters (no `*`, padded with
+ * trailing blanks), ESG (may be blank, as in the full raster) and wage type
+ * (upper case, digits, `*`, `/`), no lower-case letters.
  */
 const SHORT_PCR_LINE = /^(?:[^\s*]{4}|[^\s*]{3} |[^\s*]{2} {2}|[^\s*] {3})[A-Z0-9* ][A-Z0-9*/]{4}[^\ta-z]{0,9}$/
 export const OPS_START = 19
@@ -24,18 +24,12 @@ const FIELD = 10
 const NAMES = OPERATIONS.map((o) => o.name).sort((a, b) => b.length - a.length)
 
 /**
- * Returns the PCR line, or undefined if the line does not fit the PCR raster.
- * A short line (ending before the line type) is only a PCR line in PCR context:
- * `currentPcr`, the name of the PCR whose lines directly precede it (ignoring
- * blank, separator and header lines), must be its name. So short foreign text
- * like `SUMMEN1234` stays an unknown line.
+ * Returns the PCR line, or undefined if the line does not fit the PCR raster
+ * (full raster, or a short line ending before the line type).
  */
-export function parsePcrLine(raw: string, source: SourceRef, currentPcr?: string): PcrLine | undefined {
+export function parsePcrLine(raw: string, source: SourceRef): PcrLine | undefined {
   const line = raw.trimEnd()
-  const fits =
-    line.length < OPS_START
-      ? SHORT_PCR_LINE.test(line) && line.slice(0, 4).trimEnd() === currentPcr
-      : PCR_LINE.test(line)
+  const fits = line.length < OPS_START ? SHORT_PCR_LINE.test(line) : PCR_LINE.test(line)
   if (!fits) return undefined
 
   const operations: Operation[] = []
@@ -47,8 +41,12 @@ export function parsePcrLine(raw: string, source: SourceRef, currentPcr?: string
       comment = line.slice(pos).replace(/^\s*"/, '').trim()
       break
     }
-    // A single `*` directly after the last operation (also in column 80) is no operation; it stays in `raw`.
-    if (field === '*' && operations.length > 0) break
+    // A single `*` directly after the last operation (also in column 80) is no operation; it stays
+    // in `raw`. Text after it is the comment.
+    if (operations.length > 0 && /^\*(\s|$)/.test(field)) {
+      comment = line.slice(pos + 1).replace(/^\s*"/, '').trim()
+      break
+    }
     operations.push(parseOperation(field.padEnd(FIELD)))
   }
 
