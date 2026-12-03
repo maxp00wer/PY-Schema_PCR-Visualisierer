@@ -23,8 +23,8 @@ describe('addExport: PCR line edge cases from the real export', () => {
 
   it('A: reads a PCR of short lines only that follows the block of its caller', () => {
     expect(fields('ZAT7')).toEqual([
-      [27, '*', 'M010', '', ''],
-      [28, '*', 'M020', '', ''],
+      [28, '*', 'M010', '', ''],
+      [29, '*', 'M020', '', ''],
     ])
   })
 
@@ -56,6 +56,8 @@ describe('addExport: PCR line edge cases from the real export', () => {
 
     expect(zblk.operations.map((o) => o.name)).toEqual(['ADDWT', 'DBAU'])
     expect(zblk.comment).toBe('BEITRAEGE NACH IT0012 DES MA')
+    expect(stand.pcrs.get('ZBLK')!.lines[1]).toMatchObject({ comment: 'Kommentar direkt am Stern' })
+    expect(stand.pcrs.get('ZBLK')!.lines[1].operations.map((o) => o.name)).toEqual(['ADDWT', 'DBAU'])
     expect(zppf.operations.map((o) => [o.name, o.operand])).toEqual([
       ['RTE', '=TSAP**'],
       ['RTE', '-TSAP01'],
@@ -80,6 +82,6 @@ describe('addExport: PCR line edge cases from the real export', () => {
 
     expect(stand.missing).toEqual([])
     expect(ofKind('missing-object')).toEqual([])
-    expect(ofKind('unknown-line').map((d) => [d.sources[0].line, d.text])).toEqual([[29, 'Seite 7 von 9: Uebertrag']])
+    expect(ofKind('unknown-line').map((d) => [d.sources[0].line, d.text])).toEqual([[30, 'Seite 7 von 9: Uebertrag']])
   })
 })

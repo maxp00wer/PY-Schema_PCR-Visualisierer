@@ -13,6 +13,7 @@ ZZM0 004 PIT   ZX01      NOAB          Zeilentyp *
 ZX011*******      *NUM=KGENAUTABLE 508ANUM*BTGSTDNUM*GASOLLNUM/GSDIVINUM/KGENAU*
 ZZM0 005 PIT   ZBLK      NOAB          Stern mit Kommentar
 ZBLK*****          ADDWT *   DBAU MI-12*           BEITRAEGE NACH IT0012 DES MA
+ZBLK*****          ADDWT *   DBAU MI-12*"Kommentar direkt am Stern
 ZPPF*/813          RTE=TSAP**RTE-TSAP01RTE-TSAP20*          SONSTIG BEZAHLTE ABW
 ZZM0 006 PIT   ZOPS      NOAB          weitere Operationen
 ZOPS*****          DATZ      RE510PG-1 CUMWT     DSVGL     DKUG      XMES

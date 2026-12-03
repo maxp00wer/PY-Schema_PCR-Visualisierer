@@ -38,13 +38,13 @@ export function parsePcrLine(raw: string, source: SourceRef): PcrLine | undefine
     const field = line.slice(pos, pos + FIELD)
     // A field starting with a blank or `"` introduces the comment: the rest of the line.
     if (field.startsWith(' ') || field.startsWith('"')) {
-      comment = line.slice(pos).replace(/^\s*"/, '').trim()
+      comment = commentFrom(line, pos)
       break
     }
     // A single `*` directly after the last operation (also in column 80) is no operation; it stays
     // in `raw`. Text after it is the comment.
-    if (operations.length > 0 && /^\*(\s|$)/.test(field)) {
-      comment = line.slice(pos + 1).replace(/^\s*"/, '').trim()
+    if (operations.length > 0 && /^\*(\s|"|$)/.test(field)) {
+      comment = commentFrom(line, pos + 1)
       break
     }
     operations.push(parseOperation(field.padEnd(FIELD)))
@@ -63,6 +63,11 @@ export function parsePcrLine(raw: string, source: SourceRef): PcrLine | undefine
     raw,
     source,
   }
+}
+
+/** The comment from `pos` to the end of the line, without a leading `"`. */
+function commentFrom(line: string, pos: number): string {
+  return line.slice(pos).replace(/^\s*"/, '').trim()
 }
 
 /** Splits a 10-character field into operation name and operand (longest match). */
