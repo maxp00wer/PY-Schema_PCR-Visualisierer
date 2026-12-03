@@ -11,7 +11,7 @@ import { ResetButton } from '@/features/import/reset-button'
 import type { Selection } from '@/features/import/selection'
 import { useImport } from '@/features/import/use-import'
 import { useWindowDrop } from '@/features/import/use-window-drop'
-import { type DiagramRoot, toggleExpansion } from '@/features/schema-graph'
+import type { DiagramRoot, ExpansionState } from '@/features/schema-graph'
 import { DiagramView } from '@/features/schema-graph/diagram-view'
 import { useExpansionStates } from '@/features/schema-graph/use-expansion'
 import { de } from '@/i18n/de'
@@ -27,8 +27,8 @@ export default function App() {
   const [reveal, setReveal] = useState<Selection>()
   /** Klappzustand per Diagrammwurzel for the session. */
   const { expansionOf, updateExpansion, clear: clearExpansion } = useExpansionStates()
-  const toggle = useCallback(
-    (key: string) => root && updateExpansion(root, (state) => toggleExpansion(state, key)),
+  const changeExpansion = useCallback(
+    (update: (state: ExpansionState) => ExpansionState) => root && updateExpansion(root, update),
     [root, updateExpansion],
   )
   const empty = isEmptyStand(stand)
@@ -108,7 +108,7 @@ export default function App() {
               stand={stand}
               root={root}
               expanded={expansionOf(root)}
-              onToggle={toggle}
+              onExpansionChange={changeExpansion}
               onSelect={setSelection}
             />
           ) : (
