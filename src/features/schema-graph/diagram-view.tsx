@@ -2,6 +2,7 @@ import '@xyflow/react/dist/base.css'
 import { MarkerType, Panel, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react'
 import { useMemo } from 'react'
+import type { Selection } from '@/features/import/selection'
 import { Button } from '@/components/ui/button'
 import { de } from '@/i18n/de'
 import type { Stand } from '@/model'
@@ -18,6 +19,7 @@ import {
   SchemaNode,
 } from './diagram-nodes'
 import { toFlowEdges, toFlowNodes } from './flow-nodes'
+import { selectionOf } from './node-selection'
 import type { DiagramRoot, ExpansionState } from './types'
 
 const nodeTypes = {
@@ -45,6 +47,8 @@ interface DiagramViewProps {
   readonly expanded: ExpansionState
   /** Expands or collapses the occurrence with this key. */
   readonly onToggle: (key: string) => void
+  /** Sets the Detailauswahl for a clicked node; the diagram itself does not change. */
+  readonly onSelect: (selection: Selection) => void
 }
 
 /**
@@ -53,21 +57,27 @@ interface DiagramViewProps {
  * Expanding only moves what lies below the expanded node and the viewport stays
  * put, so the node keeps its place on screen.
  */
-export function DiagramView({ stand, root, expanded, onToggle }: DiagramViewProps) {
+export function DiagramView({ stand, root, expanded, onToggle, onSelect }: DiagramViewProps) {
   const actions = useMemo(() => ({ toggle: onToggle }), [onToggle])
   return (
     <section aria-label={de.diagramView.label} className="relative h-full min-h-[60vh] w-full md:min-h-0">
       <ReactFlowProvider>
         <DiagramActionsContext value={actions}>
           {/* A new root starts a new view: top left, 100 % zoom. */}
-          <DiagramCanvas key={`${root.kind}:${root.name}`} stand={stand} root={root} expanded={expanded} />
+          <DiagramCanvas
+            key={`${root.kind}:${root.name}`}
+            stand={stand}
+            root={root}
+            expanded={expanded}
+            onSelect={onSelect}
+          />
         </DiagramActionsContext>
       </ReactFlowProvider>
     </section>
   )
 }
 
-function DiagramCanvas({ stand, root, expanded }: Omit<DiagramViewProps, 'onToggle'>) {
+function DiagramCanvas({ stand, root, expanded, onSelect }: Omit<DiagramViewProps, 'onToggle'>) {
   const diagram = useMemo(() => buildDiagram(stand, root, expanded), [stand, root, expanded])
   const nodes = useMemo(() => toFlowNodes(stand, diagram), [stand, diagram])
   const edges = useMemo(() => toFlowEdges(diagram), [diagram])
@@ -80,6 +90,10 @@ function DiagramCanvas({ stand, root, expanded }: Omit<DiagramViewProps, 'onTogg
       edgeTypes={edgeTypes}
       defaultEdgeOptions={defaultEdgeOptions}
       defaultViewport={START}
+      onNodeClick={(_, flowNode) => {
+        // A click only sets the Detailauswahl; Rahmen select nothing.
+        if ('node' in flowNode.data) onSelect(selectionOf(stand, flowNode.data.node))
+      }}
       minZoom={0.05}
       maxZoom={2}
       onlyRenderVisibleElements
@@ -94,7 +108,7 @@ function DiagramCanvas({ stand, root, expanded }: Omit<DiagramViewProps, 'onTogg
       zoomOnPinch
       zoomOnDoubleClick={false}
       zoomActivationKeyCode="Control"
-      className="[--xy-background-color:var(--background)] [--xy-edge-stroke:var(--muted-foreground)] [--xy-attribution-background-color:transparent] [&_.diagram-edge-deactivated_.react-flow\_\_edge-path]:[stroke-dasharray:4_4] [&_.react-flow\_\_edge-text]:fill-muted-foreground [&_.react-flow\_\_edge-text]:text-xs [&_.react-flow\_\_edge-textbg]:fill-background"
+      className="[&_.react-flow\_\_node:not(.react-flow\_\_node-frame)]:cursor-pointer [--xy-background-color:var(--background)] [--xy-edge-stroke:var(--muted-foreground)] [--xy-attribution-background-color:transparent] [&_.diagram-edge-deactivated_.react-flow\_\_edge-path]:[stroke-dasharray:4_4] [&_.react-flow\_\_edge-text]:fill-muted-foreground [&_.react-flow\_\_edge-text]:text-xs [&_.react-flow\_\_edge-textbg]:fill-background"
     >
       <ZoomControls />
     </ReactFlow>

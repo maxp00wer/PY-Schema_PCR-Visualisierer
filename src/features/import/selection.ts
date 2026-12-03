@@ -1,8 +1,13 @@
-/** What is selected in the overview tree (drives the detail column and the centre). */
+import type { PcrLine } from '@/model'
+
+/** Detailauswahl: what the overview or the diagram selected (drives the detail column; the overview also the centre). */
 export type Selection =
   | { readonly kind: 'export'; readonly index: number }
   | { readonly kind: 'schema'; readonly name: string }
-  | { readonly kind: 'pcr'; readonly name: string }
+  /** `callers`: a PCR-Knoten called by a PCR also shows the lines of the calling PCR that call it. */
+  | { readonly kind: 'pcr'; readonly name: string; readonly callers?: readonly PcrLine[] }
+  /** Schemazeile: the schema with this line highlighted and scrolled into view. */
+  | { readonly kind: 'schema-line'; readonly schema: string; readonly lineNo: string }
   | { readonly kind: 'missing'; readonly objectKind: 'schema' | 'pcr'; readonly name: string }
   /** The diagnoses list in the centre; `index` (into `Stand.diagnoses`) marks one entry. */
   | { readonly kind: 'diagnoses'; readonly index?: number }
@@ -15,6 +20,8 @@ export function sameSelection(a: Selection | undefined, b: Selection): boolean {
     case 'schema':
     case 'pcr':
       return (a.kind === 'schema' || a.kind === 'pcr') && a.name === b.name
+    case 'schema-line':
+      return a.kind === 'schema-line' && a.schema === b.schema && a.lineNo === b.lineNo
     case 'missing':
       return a.kind === 'missing' && a.objectKind === b.objectKind && a.name === b.name
     case 'diagnoses':
