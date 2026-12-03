@@ -1,5 +1,5 @@
 import { BaseEdge, Handle, Position, type EdgeProps, type NodeProps } from '@xyflow/react'
-import { ChevronDown, ChevronRight, Diamond, Repeat, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Ban, ChevronDown, ChevronRight, CircleOff, Diamond, Repeat, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
@@ -77,8 +77,7 @@ export function PcrNode({ data }: NodeProps<DiagramFlowNode>) {
             {text}
           </span>
         ))}
-        {node.flags.missing && <Marker icon={TriangleAlert} text={de.diagramView.missing} className="text-warning" />}
-        {node.flags.recursive && <Marker icon={RotateCcw} text={de.diagramView.recursive} />}
+        <StatusMarkers flags={node.flags} />
       </span>
       <Handles />
     </div>
@@ -139,8 +138,7 @@ function LineContent({ node, icon }: { node: DiagramNode; icon?: ReactNode }) {
           </>
         )}
       </code>
-      {node.flags.missing && <Marker icon={TriangleAlert} text={de.diagramView.missing} className="text-warning" />}
-      {node.flags.recursive && <Marker icon={RotateCcw} text={de.diagramView.recursive} />}
+      <StatusMarkers flags={node.flags} />
     </>
   )
 }
@@ -171,6 +169,31 @@ function ExpandToggle({ node, target }: { node: DiagramNode; target: string }) {
   )
 }
 
+/**
+ * Status of a node beyond colour and line style: deaktiviert, fehlend and Rekursion as
+ * symbol plus text, „unter deaktiviertem Aufruf“ as a symbol (name in its tooltip).
+ */
+export function StatusMarkers({ flags }: { flags: Partial<DiagramNode['flags']> }) {
+  return (
+    <>
+      {flags.deactivated && <Marker icon={CircleOff} text={de.diagramView.deactivated} />}
+      {!flags.deactivated && flags.underDeactivated && <UnderDeactivatedMarker />}
+      {flags.missing && <Marker icon={TriangleAlert} text={de.diagramView.missing} className="text-warning" />}
+      {flags.recursive && <Marker icon={RotateCcw} text={de.diagramView.recursive} />}
+    </>
+  )
+}
+
+/** Symbol of everything below a deactivated call (the muted colour alone would not tell). */
+function UnderDeactivatedMarker() {
+  const text = de.diagramView.underDeactivated
+  return (
+    <span role="img" aria-label={text} title={text} className="flex shrink-0 items-center">
+      <Ban aria-hidden className="size-3.5" />
+    </span>
+  )
+}
+
 /** Symbol plus text, so a status is not marked by colour alone. */
 function Marker({ icon: Icon, text, className }: { icon: LucideIcon; text: string; className?: string }) {
   return (
@@ -190,13 +213,16 @@ export function CommentNode({ data }: NodeProps<DiagramFlowNode>) {
       role="group"
       aria-label={label}
       title={label}
-      className={cn('flex h-full w-full flex-col justify-center px-2 text-muted-foreground', dimmed(node))}
+      className={cn('flex h-full w-full items-center gap-1.5 px-2 text-muted-foreground', dimmed(node))}
     >
-      {node.lines.map((line) => (
-        <code key={line.lineNo} className="truncate font-mono text-[13px] leading-[18px] whitespace-pre">
-          {lineLabel(line)}
-        </code>
-      ))}
+      <span className="flex min-w-0 flex-1 flex-col">
+        {node.lines.map((line) => (
+          <code key={line.lineNo} className="truncate font-mono text-[13px] leading-[18px] whitespace-pre">
+            {lineLabel(line)}
+          </code>
+        ))}
+      </span>
+      <StatusMarkers flags={node.flags} />
       <Handles />
     </div>
   )
@@ -221,7 +247,7 @@ export function DecisionNode({ data }: NodeProps<DiagramFlowNode>) {
       )}
     >
       <LineContent node={node} icon={<Diamond aria-hidden className="size-3.5 shrink-0 text-el-function" />} />
-      {unclosed && <UnclosedMarker />}
+      {unclosed && <UnclosedMarker className="ml-auto" />}
       <Handle type="target" position={Position.Top} isConnectable={false} className="invisible" />
       <Handle type="source" position={Position.Bottom} isConnectable={false} className="invisible" />
       <Handle id={HANDLE.no} type="source" position={Position.Right} isConnectable={false} className="invisible" />
@@ -236,7 +262,12 @@ export function MergeNode({ data }: NodeProps<DiagramFlowNode>) {
   const text = node.lines[0]?.text ?? ''
   return (
     <div role="group" aria-label={label} title={label} className={cn('relative h-full w-full', dimmed(node))}>
-      <span className="absolute top-1/2 left-1/2 size-3 -translate-1/2 rounded-full border-2 border-muted-foreground bg-background" />
+      <span
+        className={cn(
+          'absolute top-1/2 left-1/2 size-3 -translate-1/2 rounded-full border-2 border-muted-foreground bg-background',
+          node.flags.underDeactivated && 'border-dashed',
+        )}
+      />
       {text && (
         <span className="absolute top-1/2 right-[calc(50%+16px)] max-w-[calc(50%-16px)] -translate-y-1/2 truncate text-xs text-muted-foreground">
           {text}
@@ -277,15 +308,18 @@ export function FrameNode({ data }: NodeProps<FrameFlowNode>) {
       <div className="flex h-7 items-center gap-1.5 px-2 text-xs">
         {frame.kind === 'loop' && <Repeat aria-hidden className="size-3.5 shrink-0 text-el-function" />}
         <span className="truncate font-medium text-muted-foreground">{frameTitle(frame)}</span>
-        {unclosed && <UnclosedMarker />}
+        {unclosed && <UnclosedMarker className="ml-auto" />}
+        <span className={cn('flex shrink-0', !unclosed && 'ml-auto')}>
+          <StatusMarkers flags={frame.flags} />
+        </span>
       </div>
     </div>
   )
 }
 
 /** Warning symbol plus text: a Klammer without end is not marked by colour alone. */
-function UnclosedMarker() {
-  return <Marker icon={TriangleAlert} text={de.diagramView.unclosed} className="ml-auto text-warning" />
+export function UnclosedMarker({ className }: { className?: string }) {
+  return <Marker icon={TriangleAlert} text={de.diagramView.unclosed} className={cn('text-warning', className)} />
 }
 
 /** Rücksprungkante of a Schleife: from the end of the content around the left back into the first node. */
