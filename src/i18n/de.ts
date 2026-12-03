@@ -17,7 +17,7 @@ export const de = {
     diagram: 'Diagramm',
     details: 'Details',
     emptyNavigation: 'Noch keine Datei geladen.',
-    emptyDetails: 'Element in der Übersicht auswählen, um Details zu sehen.',
+    emptyDetails: 'Element in der Übersicht oder im Diagramm auswählen, um Details zu sehen.',
   },
   emptyState: {
     title: 'RPDASC00-Export hierher ziehen',
@@ -147,6 +147,10 @@ export const de = {
     lines: 'Zeilen',
     sourceRef: (fileName: string, line: number) => `${fileName}:${line}`,
     deactivated: 'deaktiviert',
+    /** Makes the shown schema or PCR the new Diagrammwurzel. */
+    openAsDiagram: 'Als Diagramm öffnen',
+    /** PCR-Knoten called by a PCR: the lines of the calling PCR that call it. */
+    calledFrom: (pcr: string) => `Aufgerufen aus ${pcr}`,
     missing: {
       status: 'Fehlt im Stand',
       callers: 'Aufrufer',

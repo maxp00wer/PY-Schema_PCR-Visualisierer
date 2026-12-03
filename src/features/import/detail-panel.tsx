@@ -1,19 +1,54 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
+import { Network } from 'lucide-react'
 import { TypeBadge } from '@/components/type-badge'
+import { Button } from '@/components/ui/button'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
-import { sameSource, type Call, type Export, type MissingObject, type Pcr, type Schema, type SourceRef, type Stand } from '@/model'
+import {
+  sameSource,
+  type Call,
+  type Export,
+  type MissingObject,
+  type Pcr,
+  type PcrLine,
+  type Schema,
+  type SourceRef,
+  type Stand,
+} from '@/model'
 import type { Selection } from './selection'
 
-/** Right column: details of the selected element. */
-export function DetailPanel({ stand, selection }: { stand: Stand; selection: Selection | undefined }) {
-  if (selection?.kind === 'schema') {
-    const schema = stand.schemas.get(selection.name)
-    if (schema) return <SchemaDetail schema={schema} main={stand.mainSchemas.includes(schema.name)} />
+/** What „Als Diagramm öffnen“ makes the new Diagrammwurzel. */
+export type OpenAsDiagram = (root: { readonly kind: 'schema' | 'pcr'; readonly name: string }) => void
+
+/** Right column: details of the Detailauswahl. */
+export function DetailPanel({
+  stand,
+  selection,
+  onOpenAsDiagram,
+}: {
+  stand: Stand
+  selection: Selection | undefined
+  onOpenAsDiagram: OpenAsDiagram
+}) {
+  if (selection?.kind === 'schema' || selection?.kind === 'schema-line') {
+    const name = selection.kind === 'schema' ? selection.name : selection.schema
+    const schema = stand.schemas.get(name)
+    if (schema)
+      return (
+        <SchemaDetail
+          schema={schema}
+          main={stand.mainSchemas.includes(schema.name)}
+          lineNo={selection.kind === 'schema-line' ? selection.lineNo : undefined}
+          onOpen={() => onOpenAsDiagram({ kind: 'schema', name: schema.name })}
+        />
+      )
   }
   if (selection?.kind === 'pcr') {
     const pcr = stand.pcrs.get(selection.name)
-    if (pcr) return <PcrDetail pcr={pcr} />
+    if (pcr)
+      return (
+        <PcrDetail pcr={pcr} callers={selection.callers} onOpen={() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name })} />
+      )
   }
   if (selection?.kind === 'missing') {
     const missing = stand.missing.find((m) => m.kind === selection.objectKind && m.name === selection.name)
@@ -41,15 +76,31 @@ function SourceRow({
   deactivated = false,
   tag,
   title,
+  current = false,
 }: {
   text: string
   source: SourceRef
   deactivated?: boolean
   tag?: string
   title?: string
+  /** The highlighted Schemazeile: marked and scrolled into view. */
+  current?: boolean
 }) {
+  const ref = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (current) ref.current?.scrollIntoView({ block: 'center' })
+  }, [current])
   return (
-    <li className={cn('flex items-baseline gap-3 py-0.5', deactivated && 'text-muted-foreground')} title={title}>
+    <li
+      ref={ref}
+      aria-current={current || undefined}
+      className={cn(
+        'flex items-baseline gap-3 py-0.5',
+        deactivated && 'text-muted-foreground',
+        current && '-mx-1 rounded-sm bg-accent px-1 text-accent-foreground',
+      )}
+      title={title}
+    >
       <code className="min-w-0 flex-1 font-mono text-[13px] whitespace-pre [tab-size:8]">{text.trimEnd()}</code>
       {tag && <span className="shrink-0 text-xs">{tag}</span>}
       <Source source={source} />
@@ -59,7 +110,20 @@ function SourceRow({
 
 const rowKey = (source: SourceRef) => `${source.fileName}:${source.line}`
 
-function DetailHeader({ badge, name, text, meta }: { badge: ReactNode; name: string; text: string; meta: string }) {
+function DetailHeader({
+  badge,
+  name,
+  text,
+  meta,
+  onOpen,
+}: {
+  badge: ReactNode
+  name: string
+  text: string
+  meta: string
+  /** „Als Diagramm öffnen“ (schema and PCR only, never for a Fehlendes Objekt). */
+  onOpen?: () => void
+}) {
   return (
     <div className="flex flex-col gap-1 border-b pb-3">
       <div className="flex items-center gap-2">
@@ -68,11 +132,28 @@ function DetailHeader({ badge, name, text, meta }: { badge: ReactNode; name: str
       </div>
       {text && <p className="text-sm">{text}</p>}
       <p className="text-xs text-muted-foreground">{meta}</p>
+      {onOpen && (
+        <Button variant="outline" size="sm" className="mt-1 self-start" onClick={onOpen}>
+          <Network aria-hidden />
+          {de.detail.openAsDiagram}
+        </Button>
+      )}
     </div>
   )
 }
 
-function SchemaDetail({ schema, main }: { schema: Schema; main: boolean }) {
+function SchemaDetail({
+  schema,
+  main,
+  lineNo,
+  onOpen,
+}: {
+  schema: Schema
+  main: boolean
+  /** Schemazeile to highlight. */
+  lineNo?: string
+  onOpen: () => void
+}) {
   return (
     <section className="flex min-h-0 flex-col gap-3">
       <DetailHeader
@@ -80,6 +161,7 @@ function SchemaDetail({ schema, main }: { schema: Schema; main: boolean }) {
         name={schema.name}
         text={schema.text}
         meta={de.detail.occurrences(schema.occurrences.length)}
+        onOpen={onOpen}
       />
       <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
         {schema.lines.map((line) => (
@@ -89,6 +171,7 @@ function SchemaDetail({ schema, main }: { schema: Schema; main: boolean }) {
             source={line.source}
             deactivated={line.deactivated}
             title={line.deactivated ? de.detail.deactivated : undefined}
+            current={line.lineNo === lineNo}
           />
         ))}
       </ul>
@@ -96,7 +179,9 @@ function SchemaDetail({ schema, main }: { schema: Schema; main: boolean }) {
   )
 }
 
-function PcrDetail({ pcr }: { pcr: Pcr }) {
+/** `callers`: for a PCR-Knoten called by a PCR, the lines of the calling PCR that call it. */
+function PcrDetail({ pcr, callers, onOpen }: { pcr: Pcr; callers?: readonly PcrLine[]; onOpen: () => void }) {
+  const caller = callers?.[0]?.pcr
   return (
     <section className="flex min-h-0 flex-col gap-3">
       <DetailHeader
@@ -104,7 +189,18 @@ function PcrDetail({ pcr }: { pcr: Pcr }) {
         name={pcr.name}
         text={pcr.text}
         meta={de.detail.occurrences(pcr.occurrences.length)}
+        onOpen={onOpen}
       />
+      {caller && callers && (
+        <div className="flex flex-col gap-1 border-b pb-3">
+          <h3 className="text-xs font-medium text-muted-foreground">{de.detail.calledFrom(caller)}</h3>
+          <ul aria-label={de.detail.calledFrom(caller)} className="flex flex-col overflow-auto">
+            {callers.map((line) => (
+              <SourceRow key={rowKey(line.source)} text={line.raw} source={line.source} />
+            ))}
+          </ul>
+        </div>
+      )}
       <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
         {pcr.lines.map((line) => (
           <SourceRow key={rowKey(line.source)} text={line.raw} source={line.source} />

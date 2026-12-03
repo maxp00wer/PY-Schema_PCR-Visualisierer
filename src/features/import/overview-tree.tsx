@@ -11,6 +11,8 @@ interface Props {
   stand: Stand
   selection: Selection | undefined
   onSelect: (selection: Selection) => void
+  /** Opens the group(s) showing this entry (after „Als Diagramm öffnen“); a new object reveals again. */
+  reveal?: Selection
 }
 
 const ROW = 'flex h-7 cursor-pointer items-center gap-1.5 rounded-sm px-1.5 text-sm hover:bg-accent'
@@ -34,12 +36,20 @@ const itemKey = (id: GroupId, item: OverviewItem) => `item:${id}:${item.key}`
  * ARIA tree with one tab stop (roving tabindex): ↑/↓ move, → opens a group or
  * enters it, ← closes it or returns to the group, Home/End, Enter/Space select.
  */
-export function OverviewTree({ stand, selection, onSelect }: Props) {
+export function OverviewTree({ stand, selection, onSelect, reveal }: Props) {
   const [expanded, setExpanded] = useState<ReadonlySet<GroupId>>(new Set())
   const [focused, setFocused] = useState<string>(groupKey('exports'))
+  const [revealed, setRevealed] = useState(reveal)
   const elements = useRef(new Map<string, HTMLElement>())
 
   const groups = overviewGroups(stand)
+  if (reveal !== revealed) {
+    setRevealed(reveal)
+    const containing = reveal
+      ? groups.filter((g) => g.items.some((i) => i.selection !== undefined && sameSelection(reveal, i.selection)))
+      : []
+    if (containing.length > 0) setExpanded((current) => new Set([...current, ...containing.map((g) => g.id)]))
+  }
   const isOpen = (group: OverviewGroup) => group.items.length > 0 && expanded.has(group.id)
   const rows: Row[] = groups.flatMap((group) => [
     { key: groupKey(group.id), group },
