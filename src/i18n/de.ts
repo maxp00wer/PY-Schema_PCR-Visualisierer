@@ -43,6 +43,13 @@ export const de = {
     zoomIn: 'Zoom +',
     zoomOut: 'Zoom −',
     fit: 'Einpassen',
+    /** Labels of the paths of a Gabelung. */
+    yes: 'ja',
+    no: 'nein',
+    /** Title of a Rahmen around `LPBEG`/`LPEND`. */
+    loop: 'Schleife',
+    /** Tooltip and marker of a Klammer without end. */
+    unclosed: 'Klammer nicht geschlossen',
   },
   import: {
     summary: (c: { exports: number; schemas: number; pcrs: number; diagnoses: number }) =>

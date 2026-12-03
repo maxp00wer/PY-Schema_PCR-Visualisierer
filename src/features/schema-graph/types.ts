@@ -62,7 +62,10 @@ export interface NodeFlags {
   readonly callCount: number
   /** Number of ESG branches of a PCR node. */
   readonly branchCount: number
-  /** The node belongs to a Klammer that is not closed. */
+  /**
+   * The Klammer of this element is not closed (set on its Rahmen or Entscheidungsknoten):
+   * it reaches to the end of the schema.
+   */
   readonly unclosed: boolean
 }
 
@@ -75,7 +78,10 @@ export interface DiagramNode {
   readonly path: CallPath
   /** Schema the node belongs to (root schema node and schema line nodes). */
   readonly schema?: string
-  /** Referenced schema line(s): one for a process node, several for a comment node, none for the root. */
+  /**
+   * Referenced schema line(s): one for a process or decision node (the `IF`) and for a merge node
+   * (the `ENDIF`, whose text is its label), several for a comment node, none for the root.
+   */
   readonly lines: readonly SchemaLine[]
   /** PCR of a PCR node. */
   readonly pcr?: string
@@ -88,8 +94,13 @@ export interface DiagramNode {
   readonly height: number
 }
 
-/** Kind of an edge: the flow from one node to the next. */
-export type DiagramEdgeKind = 'flow'
+/**
+ * Kind of an edge:
+ * - `flow`: from one node to the next
+ * - `yes` / `no`: from an Entscheidungsknoten into its Ja- or Nein-Pfad (an empty path runs straight on)
+ * - `loop`: Rücksprungkante of a Schleife, from the end of its content back to the first node
+ */
+export type DiagramEdgeKind = 'flow' | 'yes' | 'no' | 'loop'
 
 export interface DiagramEdge {
   readonly id: string
@@ -98,6 +109,8 @@ export interface DiagramEdge {
   readonly target: string
   /** Drawn dashed (into a deactivated line). */
   readonly deactivated: boolean
+  /** The `ELSE` line whose text labels a `no` edge (absent for an `IF` without `ELSE`). */
+  readonly line?: SchemaLine
 }
 
 /** Kind of a Rahmen: `BLOCK BEG`/`END` or `LPBEG`/`LPEND` (Schleife). */
@@ -108,7 +121,10 @@ export interface DiagramFrame {
   readonly id: string
   readonly kind: DiagramFrameKind
   readonly path: CallPath
-  /** The opening line (title) and, if closed, the closing line. */
+  /**
+   * The opening line (title: text of `BLOCK BEG`, Par1–Par4 and text of `LPBEG`) and, if
+   * closed, the closing line.
+   */
   readonly lines: readonly SchemaLine[]
   readonly flags: NodeFlags
   readonly x: number

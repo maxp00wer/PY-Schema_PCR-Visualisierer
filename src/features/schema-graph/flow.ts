@@ -1,5 +1,5 @@
-import type { Call, Schema, SchemaLine, Stand } from '@/model'
-import type { CallPath, DiagramNode, DiagramRoot, ExpansionState, NodeFlags } from './types'
+import type { Bracket, Call, Schema, SchemaLine, Stand } from '@/model'
+import type { CallPath, DiagramFrame, DiagramNode, DiagramRoot, ExpansionState, NodeFlags } from './types'
 
 /**
  * Flow: the unpositioned structure of a diagram (internal to the module).
@@ -9,7 +9,27 @@ import type { CallPath, DiagramNode, DiagramRoot, ExpansionState, NodeFlags } fr
  */
 export type FlowNode = Omit<DiagramNode, 'x' | 'y' | 'width' | 'height'>
 
-export type FlowItem = { readonly type: 'node'; readonly node: FlowNode }
+export type FlowFrame = Omit<DiagramFrame, 'x' | 'y' | 'width' | 'height'>
+
+/**
+ * One element of a flow, in execution order:
+ * - `node`: a single node
+ * - `frame`: a Rahmen (`BLOCK`, Schleife) around its items
+ * - `fork`: a Gabelung: Entscheidungsknoten, Ja- and Nein-Pfad, and the Zusammenführung
+ *   (absent if the `IF` has no `ENDIF`; then both paths run on separately)
+ */
+export type FlowItem =
+  | { readonly type: 'node'; readonly node: FlowNode }
+  | { readonly type: 'frame'; readonly frame: FlowFrame; readonly items: readonly FlowItem[] }
+  | {
+      readonly type: 'fork'
+      readonly decision: FlowNode
+      readonly yes: readonly FlowItem[]
+      readonly no: readonly FlowItem[]
+      /** The `ELSE` line, if any (its text labels the Nein-Pfad). */
+      readonly elseLine?: SchemaLine
+      readonly merge?: FlowNode
+    }
 
 export interface Flow {
   readonly items: readonly FlowItem[]
@@ -103,19 +123,101 @@ export function buildFlow(stand: Stand, root: DiagramRoot, _expanded: ExpansionS
   }
 }
 
-/** Items for the lines of a schema: empty lines dropped, consecutive comment lines merged. */
+/**
+ * Items for the lines of a schema, following the Klammern of the model (not the
+ * functions): empty lines dropped, consecutive comment lines merged.
+ */
 function schemaItems(index: StandIndex, schema: Schema, path: CallPath): FlowItem[] {
-  const prefix = nodeIdPrefix(path)
+  const ctx: SchemaContext = { index, schema, path, prefix: nodeIdPrefix(path) }
+  return rangeItems(ctx, 0, schema.lines.length, schema.brackets)
+}
+
+interface SchemaContext {
+  readonly index: StandIndex
+  readonly schema: Schema
+  readonly path: CallPath
+  readonly prefix: string
+}
+
+/**
+ * Items for the lines `from` (inclusive) to `to` (exclusive) with the Klammern
+ * starting in that range. A Klammer without end reaches to `to`: the end of the
+ * schema, or of the enclosing Klammer that closed it.
+ */
+function rangeItems(ctx: SchemaContext, from: number, to: number, brackets: readonly Bracket[]): FlowItem[] {
   const items: FlowItem[] = []
-  const lines = schema.lines.filter((line) => !isEmpty(line))
+  let pending: SchemaLine[] = []
+  const flush = () => {
+    items.push(...lineItems(ctx, pending))
+    pending = []
+  }
+  const inRange = brackets.filter((b) => b.start >= from && b.start < to).sort((a, b) => a.start - b.start)
+  let i = from
+  for (const bracket of inRange) {
+    if (bracket.start < i) continue
+    pending.push(...ctx.schema.lines.slice(i, bracket.start))
+    flush()
+    items.push(bracketItem(ctx, bracket, to))
+    i = bracket.end === undefined ? to : Math.min(bracket.end + 1, to)
+  }
+  pending.push(...ctx.schema.lines.slice(i, to))
+  flush()
+  return items
+}
+
+function bracketItem(ctx: SchemaContext, bracket: Bracket, to: number): FlowItem {
+  const { schema, path, prefix } = ctx
+  const lines = schema.lines
+  const end = bracket.end ?? to
+  const unclosed = bracket.end === undefined
+  const start = lines[bracket.start]
+  if (bracket.kind === 'if') {
+    const elseAt = bracket.else
+    const yesEnd = elseAt ?? end
+    const merge = bracket.end === undefined ? undefined : lines[bracket.end]
+    const decision = lineNode(ctx.index, prefix, path, 'decision', [start])
+    return {
+      type: 'fork',
+      decision: { ...decision, flags: { ...decision.flags, unclosed } },
+      yes: rangeItems(ctx, bracket.start + 1, yesEnd, bracket.children),
+      no: elseAt === undefined ? [] : rangeItems(ctx, elseAt + 1, end, bracket.children),
+      elseLine: elseAt === undefined ? undefined : lines[elseAt],
+      merge: merge && {
+        id: `${prefix}${merge.schema}:${merge.lineNo}`,
+        kind: 'merge',
+        path,
+        schema: merge.schema,
+        lines: [merge],
+        calls: [],
+        flags: NO_FLAGS,
+      },
+    }
+  }
+  return {
+    type: 'frame',
+    frame: {
+      id: `${prefix}${start.schema}:${start.lineNo}`,
+      kind: bracket.kind,
+      path,
+      lines: bracket.end === undefined ? [start] : [start, lines[bracket.end]],
+      flags: { ...NO_FLAGS, unclosed },
+    },
+    items: rangeItems(ctx, bracket.start + 1, end, bracket.children),
+  }
+}
+
+/** Items for consecutive lines outside any Klammer: empty lines dropped, comment lines merged. */
+function lineItems(ctx: SchemaContext, all: readonly SchemaLine[]): FlowItem[] {
+  const items: FlowItem[] = []
+  const lines = all.filter((line) => !isEmpty(line))
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     if (isComment(line)) {
       const group = [line]
       while (i + 1 < lines.length && isComment(lines[i + 1])) group.push(lines[++i])
-      items.push({ type: 'node', node: lineNode(index, prefix, path, 'comment', group) })
+      items.push({ type: 'node', node: lineNode(ctx.index, ctx.prefix, ctx.path, 'comment', group) })
     } else {
-      items.push({ type: 'node', node: lineNode(index, prefix, path, 'process', [line]) })
+      items.push({ type: 'node', node: lineNode(ctx.index, ctx.prefix, ctx.path, 'process', [line]) })
     }
   }
   return items
@@ -125,24 +227,28 @@ function lineNode(
   index: StandIndex,
   prefix: string,
   path: CallPath,
-  kind: 'process' | 'comment',
+  kind: 'process' | 'comment' | 'decision',
   lines: readonly SchemaLine[],
 ): FlowNode {
   const first = lines[0]
-  const calls = lines.flatMap((line) => index.callsOf(line))
   return {
     id: `${prefix}${first.schema}:${first.lineNo}`,
     kind,
     path,
     schema: first.schema,
     lines,
-    calls,
-    flags: {
-      ...NO_FLAGS,
-      calling: calls.length > 0,
-      deactivated: lines.every((line) => line.deactivated),
-      missing: calls.some((call) => index.isMissing(call)),
-    },
+    calls: lines.flatMap((line) => index.callsOf(line)),
+    flags: lineFlags(index, lines),
+  }
+}
+
+function lineFlags(index: StandIndex, lines: readonly SchemaLine[]): NodeFlags {
+  const calls = lines.flatMap((line) => index.callsOf(line))
+  return {
+    ...NO_FLAGS,
+    calling: calls.length > 0,
+    deactivated: lines.every((line) => line.deactivated),
+    missing: calls.some((call) => index.isMissing(call)),
   }
 }
 

@@ -89,7 +89,7 @@ test('the diagram starts at the top with 100 % zoom; zoom buttons, wheel and Ctr
 
   // Mouse wheel pans, Ctrl+wheel zooms (measured at a node in the middle that stays in view).
   await loadDiagram(page)
-  const middle = node(page, /^009 BLOCK/)
+  const middle = node(page, /^012 PIT/)
   const middleBox = async () => (await middle.boundingBox())!
   await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2)
   const before = await middleBox()
@@ -106,12 +106,18 @@ test('only elements in view are rendered', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 })
   await loadDiagram(page)
 
-  await expect(node(page, /^004 BLOCK/)).toBeVisible()
+  await expect(node(page, /^005 COPY/)).toBeVisible()
   await expect(node(page, /^028 COPY/)).toHaveCount(0)
 
   const view = (await diagram(page).boundingBox())!
   await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2)
-  await page.mouse.wheel(0, 2000)
+  // Scroll down step by step until the last line comes into view.
+  await expect
+    .poll(async () => {
+      await page.mouse.wheel(0, 300)
+      return node(page, /^028 COPY/).count()
+    })
+    .toBeGreaterThan(0)
   await expect(node(page, /^028 COPY/)).toBeVisible()
-  await expect(node(page, /^004 BLOCK/)).toHaveCount(0)
+  await expect(node(page, /^005 COPY/)).toHaveCount(0)
 })
