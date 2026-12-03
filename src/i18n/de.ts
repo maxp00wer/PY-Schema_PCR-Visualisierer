@@ -53,6 +53,9 @@ export const de = {
     /** Aufklapp-Pfeil of a calling line (target: name of the called schema or PCR). */
     expand: (target: string) => `${target} aufklappen`,
     collapse: (target: string) => `${target} zuklappen`,
+    /** Actions of an expanded node: open the direct calls below it, collapse everything below it. */
+    expandLevel: 'Eine Ebene tiefer aufklappen',
+    collapseBelow: 'Alles darunter zuklappen',
     /** Marker of a call of a Fehlendes Objekt. */
     missing: 'Fehlend',
     /** Marker of a Rekursiver Aufruf. */

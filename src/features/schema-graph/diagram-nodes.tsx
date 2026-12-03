@@ -1,11 +1,11 @@
 import { BaseEdge, Handle, Position, type EdgeProps, type NodeProps } from '@xyflow/react'
-import { Ban, ChevronDown, ChevronRight, CircleOff, Diamond, Repeat, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Ban, ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, CircleOff, Diamond, Repeat, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
-import { useDiagramActions } from './diagram-actions'
+import { NODE_FOCUS_RING, useDiagramActions, useNodeFocus } from './diagram-actions'
 import {
   callTarget,
   type DiagramFlowNode,
@@ -34,13 +34,15 @@ function Handles() {
 /** Root of an Ablaufdiagramm: badge SCH (Hauptschema) or USC, name and text. */
 export function SchemaNode({ data }: NodeProps<DiagramFlowNode>) {
   const { node, text } = data
+  const focus = useNodeFocus(node)
   const label = nodeLabel(node, text)
   return (
     <div
       role="group"
       aria-label={label}
       title={label}
-      className="flex h-full w-full items-center gap-2 rounded-md border border-el-schema bg-card px-3"
+      {...focus}
+      className={cn('flex h-full w-full items-center gap-2 rounded-md border border-el-schema bg-card px-3', NODE_FOCUS_RING)}
     >
       <TypeBadge type={node.flags.main ? 'schema' : 'subSchema'} />
       <span className="font-mono text-[13px] font-semibold">{node.schema}</span>
@@ -56,13 +58,16 @@ export function SchemaNode({ data }: NodeProps<DiagramFlowNode>) {
  */
 export function PcrNode({ data }: NodeProps<DiagramFlowNode>) {
   const { node } = data
+  const focus = useNodeFocus(node)
   const label = nodeLabel(node, '')
   return (
     <div
       role="group"
       aria-label={label}
       title={label}
+      {...focus}
       className={cn(
+        NODE_FOCUS_RING,
         'flex h-full w-full items-center gap-1.5 rounded-md border border-el-pcr bg-card pr-2 pl-0.5',
         node.flags.missing && 'border-warning',
         dimmed(node),
@@ -78,6 +83,7 @@ export function PcrNode({ data }: NodeProps<DiagramFlowNode>) {
           </span>
         ))}
         <StatusMarkers flags={node.flags} />
+        <NodeActions node={node} />
       </span>
       <Handles />
     </div>
@@ -87,13 +93,16 @@ export function PcrNode({ data }: NodeProps<DiagramFlowNode>) {
 /** Prozessknoten: one schema line in a mono row of fixed width; long content is cut (full text in the tooltip). */
 export function ProcessNode({ data }: NodeProps<DiagramFlowNode>) {
   const { node } = data
+  const focus = useNodeFocus(node)
   const label = nodeLabel(node, '')
   return (
     <div
       role="group"
       aria-label={label}
       title={label}
+      {...focus}
       className={cn(
+        NODE_FOCUS_RING,
         'flex h-full w-full items-center gap-1.5 rounded-md border bg-background pr-2 pl-0.5',
         node.flags.deactivated && 'border-dashed text-muted-foreground',
         node.flags.missing && 'border-warning',
@@ -139,7 +148,42 @@ function LineContent({ node, icon }: { node: DiagramNode; icon?: ReactNode }) {
         )}
       </code>
       <StatusMarkers flags={node.flags} />
+      <NodeActions node={node} />
     </>
+  )
+}
+
+/**
+ * Actions of a node with an Aufgeklappte Gruppe (an expanded call, the root of a PCR-Aufrufbaum):
+ * „eine Ebene tiefer aufklappen“ and „alles darunter zuklappen“.
+ */
+function NodeActions({ node }: { node: DiagramNode }) {
+  const { expandLevel, collapseBelow } = useDiagramActions()
+  const open = node.flags.expanded || (node.kind === 'pcr' && node.path.length === 0 && node.flags.calling)
+  if (!open) return null
+  const actions = [
+    { label: de.diagramView.expandLevel, icon: ChevronsDown, run: expandLevel },
+    { label: de.diagramView.collapseBelow, icon: ChevronsUp, run: collapseBelow },
+  ]
+  return (
+    <span className="flex shrink-0">
+      {actions.map(({ label, icon: Icon, run }) => (
+        <Button
+          key={label}
+          variant="ghost"
+          size="icon-xs"
+          aria-label={label}
+          title={label}
+          className="nodrag nopan pointer-events-auto"
+          onClick={(event) => {
+            event.stopPropagation()
+            run(node)
+          }}
+        >
+          <Icon aria-hidden />
+        </Button>
+      ))}
+    </span>
   )
 }
 
@@ -207,13 +251,15 @@ function Marker({ icon: Icon, text, className }: { icon: LucideIcon; text: strin
 /** Kommentarknoten: consecutive COM/** lines, muted and without border. */
 export function CommentNode({ data }: NodeProps<DiagramFlowNode>) {
   const { node } = data
+  const focus = useNodeFocus(node)
   const label = nodeLabel(node, '')
   return (
     <div
       role="group"
       aria-label={label}
       title={label}
-      className={cn('flex h-full w-full items-center gap-1.5 px-2 text-muted-foreground', dimmed(node))}
+      {...focus}
+      className={cn('flex h-full w-full items-center gap-1.5 rounded-md px-2 text-muted-foreground', NODE_FOCUS_RING, dimmed(node))}
     >
       <span className="flex min-w-0 flex-1 flex-col">
         {node.lines.map((line) => (
@@ -231,6 +277,7 @@ export function CommentNode({ data }: NodeProps<DiagramFlowNode>) {
 /** Entscheidungsknoten: the `IF` line with its condition; the Nein-Pfad leaves on the right. */
 export function DecisionNode({ data }: NodeProps<DiagramFlowNode>) {
   const { node } = data
+  const focus = useNodeFocus(node)
   const label = nodeLabel(node, '')
   const unclosed = node.flags.unclosed
   return (
@@ -238,7 +285,9 @@ export function DecisionNode({ data }: NodeProps<DiagramFlowNode>) {
       role="group"
       aria-label={label}
       title={label}
+      {...focus}
       className={cn(
+        NODE_FOCUS_RING,
         'flex h-full w-full items-center gap-1.5 rounded-md border border-el-function bg-background pr-2 pl-0.5',
         node.flags.deactivated && 'border-dashed text-muted-foreground',
         (unclosed || node.flags.missing) && 'border-warning',
@@ -258,10 +307,17 @@ export function DecisionNode({ data }: NodeProps<DiagramFlowNode>) {
 /** Zusammenführung at `ENDIF`: a small marker, the `ENDIF` text in small print left of it (the Nein-Pfad comes in from the right). */
 export function MergeNode({ data }: NodeProps<DiagramFlowNode>) {
   const { node } = data
+  const focus = useNodeFocus(node)
   const label = nodeLabel(node, '')
   const text = node.lines[0]?.text ?? ''
   return (
-    <div role="group" aria-label={label} title={label} className={cn('relative h-full w-full', dimmed(node))}>
+    <div
+      role="group"
+      aria-label={label}
+      title={label}
+      {...focus}
+      className={cn('relative h-full w-full rounded-md', NODE_FOCUS_RING, dimmed(node))}
+    >
       <span
         className={cn(
           'absolute top-1/2 left-1/2 size-3 -translate-1/2 rounded-full border-2 border-muted-foreground bg-background',
