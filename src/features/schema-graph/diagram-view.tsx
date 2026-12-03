@@ -76,18 +76,28 @@ export function DiagramView({ root, ...props }: DiagramViewProps) {
 
 function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect }: DiagramViewProps) {
   const diagram = useMemo(() => buildDiagram(stand, root, expanded), [stand, root, expanded])
-  const nodes = useMemo(() => toFlowNodes(stand, diagram), [stand, diagram])
-  const edges = useMemo(() => toFlowEdges(diagram), [diagram])
+  const { nodes, edges } = useFlowElements(stand, diagram)
   const keyboard = useKeyboardFocus(diagram)
+
+  // The handlers read the latest diagram and callbacks from a ref, so the actions (and with them
+  // every rendered node) only change with the tab stop, not with each Klappzustand.
+  const latest = useRef({ diagram, stand, keyboard, onExpansionChange, onSelect })
+  useEffect(() => {
+    latest.current = { diagram, stand, keyboard, onExpansionChange, onSelect }
+  })
 
   const actions = useMemo<DiagramActions>(
     () => ({
-      toggle: (key) => onExpansionChange((state) => toggleExpansion(state, key)),
-      expandLevel: (node) => onExpansionChange((state) => expandOneLevel(diagram, state, node.id)),
-      collapseBelow: (node) => onExpansionChange((state) => collapseAllBelow(state, node)),
+      toggle: (key) => latest.current.onExpansionChange((state) => toggleExpansion(state, key)),
+      expandLevel: (node) => {
+        const { diagram, onExpansionChange } = latest.current
+        onExpansionChange((state) => expandOneLevel(diagram, state, node.id))
+      },
+      collapseBelow: (node) => latest.current.onExpansionChange((state) => collapseAllBelow(state, node)),
       tabStop: keyboard.tabStop,
-      onNodeFocus: keyboard.onNodeFocus,
+      onNodeFocus: (node) => latest.current.keyboard.onNodeFocus(node),
       onNodeKeyDown: (node: DiagramNode, event: KeyboardEvent<HTMLElement>) => {
+        const { diagram, stand, keyboard, onExpansionChange, onSelect } = latest.current
         // Tree view: ↑/↓ previous/next visible node, → expand or first child, ← collapse or calling node.
         const expandable = node.expansionKey !== undefined
         const key = node.expansionKey ?? ''
@@ -110,7 +120,7 @@ function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect }: D
         handler()
       },
     }),
-    [diagram, stand, keyboard, onExpansionChange, onSelect],
+    [keyboard.tabStop],
   )
 
   return (
@@ -148,6 +158,33 @@ function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect }: D
       </ReactFlow>
     </DiagramActionsContext>
   )
+}
+
+/**
+ * The diagram handed over to React Flow. Elements that did not change since the last
+ * hand-over keep their objects, so React Flow only re-processes what moved or changed
+ * (Leistungsgrenze: expanding near the top of a large diagram stays fast).
+ */
+function useFlowElements(stand: Stand, diagram: Diagram) {
+  const handOver = (previous?: FlowElements): FlowElements => ({
+    stand,
+    diagram,
+    nodes: toFlowNodes(stand, diagram, previous?.nodes),
+    edges: toFlowEdges(diagram, previous?.edges),
+  })
+  const [elements, setElements] = useState(handOver)
+  if (elements.stand === stand && elements.diagram === diagram) return elements
+  // A new diagram: hand it over now, reusing the previous elements (state from the previous render).
+  const next = handOver(elements)
+  setElements(next)
+  return next
+}
+
+interface FlowElements {
+  readonly stand: Stand
+  readonly diagram: Diagram
+  readonly nodes: ReturnType<typeof toFlowNodes>
+  readonly edges: ReturnType<typeof toFlowEdges>
 }
 
 /**
