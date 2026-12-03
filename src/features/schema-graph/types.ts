@@ -1,0 +1,129 @@
+import type { Call, SchemaLine } from '@/model'
+
+/** Diagrammwurzel: the schema (Ablaufdiagramm) or PCR (PCR-Aufrufbaum) a diagram starts from. */
+export interface DiagramRoot {
+  readonly kind: 'schema' | 'pcr'
+  readonly name: string
+}
+
+/**
+ * One step of an Aufrufpfad: from a schema line (schema + line number) or from a
+ * PCR to the called schema or PCR.
+ */
+export type CallStep =
+  | {
+      readonly from: { readonly kind: 'schema-line'; readonly schema: string; readonly lineNo: string }
+      readonly to: { readonly kind: 'schema' | 'pcr'; readonly name: string }
+    }
+  | {
+      readonly from: { readonly kind: 'pcr'; readonly pcr: string }
+      readonly to: { readonly kind: 'pcr'; readonly name: string }
+    }
+
+/** Aufrufpfad: the chain of calls from the Diagrammwurzel to a place in the diagram (empty = the root itself). */
+export type CallPath = readonly CallStep[]
+
+/**
+ * Klappzustand: the set of expanded occurrences, each addressed by the key of
+ * its Aufrufpfad (see `callPathKey`). Keys whose path does not exist are ignored.
+ */
+export type ExpansionState = ReadonlySet<string>
+
+/**
+ * Kind of a diagram node:
+ * - `schema`: the root of an Ablaufdiagramm (badge SCH/USC)
+ * - `process`: a schema line (Prozessknoten)
+ * - `decision`: an `IF` line (Entscheidungsknoten)
+ * - `comment`: consecutive `COM`/`**` lines
+ * - `pcr`: a PCR (PCR-Aufrufbaum, expanded PCR calls)
+ * - `merge`: the Zusammenführung at `ENDIF`
+ */
+export type DiagramNodeKind = 'schema' | 'process' | 'decision' | 'comment' | 'pcr' | 'merge'
+
+/** Status flags of a node. All false/0 unless the node has that property. */
+export interface NodeFlags {
+  /** The root schema is a Hauptschema (badge SCH instead of USC). */
+  readonly main: boolean
+  /** The node calls at least one schema or PCR (from the calls in the Stand). */
+  readonly calling: boolean
+  /** The node can be expanded (has content, not missing, not recursive). */
+  readonly expandable: boolean
+  /** The node is expanded in the Klappzustand. */
+  readonly expanded: boolean
+  /** Deaktivierte Schemazeile (or deactivated call). */
+  readonly deactivated: boolean
+  /** The node lies below a deactivated call. */
+  readonly underDeactivated: boolean
+  /** The node calls a Fehlendes Objekt (or is one). */
+  readonly missing: boolean
+  /** Rekursiver Aufruf: the target already is in the Aufrufpfad. */
+  readonly recursive: boolean
+  /** Number of calls a PCR node stands for („n Aufrufe“). */
+  readonly callCount: number
+  /** Number of ESG branches of a PCR node. */
+  readonly branchCount: number
+  /** The node belongs to a Klammer that is not closed. */
+  readonly unclosed: boolean
+}
+
+/** Positioned node of the diagram. Coordinates are diagram units (px at 100 % zoom), top-left corner. */
+export interface DiagramNode {
+  /** Stable id: unique in the diagram, equal for equal input. */
+  readonly id: string
+  readonly kind: DiagramNodeKind
+  /** Aufrufpfad of the schema or PCR the node belongs to. */
+  readonly path: CallPath
+  /** Schema the node belongs to (root schema node and schema line nodes). */
+  readonly schema?: string
+  /** Referenced schema line(s): one for a process node, several for a comment node, none for the root. */
+  readonly lines: readonly SchemaLine[]
+  /** PCR of a PCR node. */
+  readonly pcr?: string
+  /** Calls from this node's line(s), as in the Stand. */
+  readonly calls: readonly Call[]
+  readonly flags: NodeFlags
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
+/** Kind of an edge: the flow from one node to the next. */
+export type DiagramEdgeKind = 'flow'
+
+export interface DiagramEdge {
+  readonly id: string
+  readonly kind: DiagramEdgeKind
+  readonly source: string
+  readonly target: string
+  /** Drawn dashed (into a deactivated line). */
+  readonly deactivated: boolean
+}
+
+/** Kind of a Rahmen: `BLOCK BEG`/`END` or `LPBEG`/`LPEND` (Schleife). */
+export type DiagramFrameKind = 'block' | 'loop'
+
+/** Positioned Rahmen around the nodes of a Klammer. */
+export interface DiagramFrame {
+  readonly id: string
+  readonly kind: DiagramFrameKind
+  readonly path: CallPath
+  /** The opening line (title) and, if closed, the closing line. */
+  readonly lines: readonly SchemaLine[]
+  readonly flags: NodeFlags
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+
+/** Angeordnetes Diagramm: positioned nodes, frames and edges, nodes in flow order (top to bottom). */
+export interface Diagram {
+  readonly root: DiagramRoot
+  readonly nodes: readonly DiagramNode[]
+  /** Rahmen, outer before inner. */
+  readonly frames: readonly DiagramFrame[]
+  readonly edges: readonly DiagramEdge[]
+  readonly width: number
+  readonly height: number
+}

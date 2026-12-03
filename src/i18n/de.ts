@@ -37,7 +37,13 @@ export const de = {
     confirm: 'Neu beginnen',
   },
   dropOverlay: 'Dateien loslassen, um sie zum Stand hinzuzufügen',
-  diagramPlaceholder: 'Hier erscheint später das Ablaufdiagramm. Wähle links ein Schema oder eine PCR aus.',
+  diagramPlaceholder: 'Wähle links ein Schema oder eine PCR aus, um das Ablaufdiagramm zu sehen.',
+  diagramView: {
+    label: 'Ablaufdiagramm',
+    zoomIn: 'Zoom +',
+    zoomOut: 'Zoom −',
+    fit: 'Einpassen',
+  },
   import: {
     summary: (c: { exports: number; schemas: number; pcrs: number; diagnoses: number }) =>
       [

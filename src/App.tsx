@@ -11,16 +11,34 @@ import { ResetButton } from '@/features/import/reset-button'
 import type { Selection } from '@/features/import/selection'
 import { useImport } from '@/features/import/use-import'
 import { useWindowDrop } from '@/features/import/use-window-drop'
+import type { DiagramRoot } from '@/features/schema-graph'
+import { DiagramView } from '@/features/schema-graph/diagram-view'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import { isEmptyStand } from '@/model'
 
 export default function App() {
   const { stand, addFiles, reset } = useImport()
+  /** Diagrammwurzel (centre) and Detailauswahl (right column) are separate. */
+  const [root, setRoot] = useState<DiagramRoot>()
   const [selection, setSelection] = useState<Selection>()
   const empty = isEmptyStand(stand)
   const dragging = useWindowDrop(addFiles)
   const showDiagnoses = !empty && selection?.kind === 'diagnoses'
+  const showDiagram = !empty && !showDiagnoses && root !== undefined
+
+  // After an import without a chosen root, the first main schema becomes root and Detailauswahl.
+  const firstMain = stand.mainSchemas.at(0)
+  if (root === undefined && firstMain !== undefined) {
+    setRoot({ kind: 'schema', name: firstMain })
+    setSelection({ kind: 'schema', name: firstMain })
+  }
+
+  // The overview sets both for a schema or PCR; export and diagnoses only change the Detailauswahl.
+  const select = (next: Selection) => {
+    if (next.kind === 'schema' || next.kind === 'pcr') setRoot({ kind: next.kind, name: next.name })
+    setSelection(next)
+  }
 
   return (
     <div className="flex h-screen flex-col">
@@ -35,6 +53,7 @@ export default function App() {
           {!empty && (
             <ResetButton
               onConfirm={() => {
+                setRoot(undefined)
                 setSelection(undefined)
                 reset()
               }}
@@ -49,14 +68,15 @@ export default function App() {
           {empty ? (
             <p className="text-xs text-muted-foreground">{de.shell.emptyNavigation}</p>
           ) : (
-            <OverviewTree stand={stand} selection={selection} onSelect={setSelection} />
+            <OverviewTree stand={stand} selection={selection} onSelect={select} />
           )}
         </aside>
 
         <main
           aria-label={de.shell.diagram}
           className={cn(
-            'flex min-w-0 flex-1 p-4 md:overflow-auto md:p-6',
+            'flex min-w-0 flex-1',
+            showDiagram ? 'md:min-h-0' : 'p-4 md:overflow-auto md:p-6',
             showDiagnoses ? 'items-start justify-center' : 'items-center justify-center',
           )}
         >
@@ -64,6 +84,8 @@ export default function App() {
             <EmptyState onFiles={addFiles} />
           ) : showDiagnoses ? (
             <DiagnosesList stand={stand} current={selection.index} />
+          ) : showDiagram ? (
+            <DiagramView stand={stand} root={root} />
           ) : (
             <p className="max-w-md text-center text-sm text-muted-foreground">{de.diagramPlaceholder}</p>
           )}
