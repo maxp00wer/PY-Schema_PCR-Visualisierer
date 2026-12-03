@@ -60,6 +60,10 @@ export const de = {
     /** Tooltip addition of a deactivated line and of everything below a deactivated call. */
     deactivated: 'deaktiviert',
     underDeactivated: 'unter deaktiviertem Aufruf',
+    /** PCR node: number of ESG branches (shown only if more than one). */
+    branches: (n: number) => `${n} Zweige`,
+    /** PCR node: number of lines of the calling PCR that call it (shown only if more than one). */
+    calls: (n: number) => `${n} Aufrufe`,
   },
   import: {
     summary: (c: { exports: number; schemas: number; pcrs: number; diagnoses: number }) =>

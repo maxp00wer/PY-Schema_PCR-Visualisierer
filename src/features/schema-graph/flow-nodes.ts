@@ -19,7 +19,7 @@ export function nodeLabel(node: DiagramNode, text: string): string {
     case 'schema':
       return [node.schema, text].filter(Boolean).join(' ')
     case 'pcr':
-      return node.pcr ?? ''
+      return [node.pcr ?? '', ...pcrSummary(node), ...statusTexts(node)].join('\n')
     default:
       return [...node.lines.map(lineLabel), ...statusTexts(node)].join('\n')
   }
@@ -36,6 +36,22 @@ function statusTexts(node: DiagramNode): string[] {
     [flags.underDeactivated, de.diagramView.underDeactivated],
   ] as const
   return texts.filter(([on]) => on).map(([, text]) => text)
+}
+
+/** Summary of a PCR node: „n Zweige“ only for more than one ESG, „n Aufrufe“ only for more than one calling line. */
+export function pcrSummary(node: DiagramNode): string[] {
+  const { branchCount, callCount } = node.flags
+  return [
+    ...(branchCount > 1 ? [de.diagramView.branches(branchCount)] : []),
+    ...(callCount > 1 ? [de.diagramView.calls(callCount)] : []),
+  ]
+}
+
+/** Name(s) of what a calling node expands to (all PCRs of a line with several PCR calls). */
+export function expandTargetName(node: DiagramNode): string {
+  if (node.kind === 'pcr') return node.pcr ?? ''
+  if (node.calls.some((c) => c.to.kind === 'schema')) return callTarget(node)?.name ?? ''
+  return node.calls.map((c) => c.to.name).join(', ')
 }
 
 /** The schema or PCR a calling node expands to, or the first one it calls (for the badge and the Aufklapp-Pfeil). */

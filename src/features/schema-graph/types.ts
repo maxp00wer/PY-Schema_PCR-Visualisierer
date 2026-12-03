@@ -1,4 +1,4 @@
-import type { Call, SchemaLine } from '@/model'
+import type { Call, PcrLine, SchemaLine } from '@/model'
 
 /** Diagrammwurzel: the schema (Ablaufdiagramm) or PCR (PCR-Aufrufbaum) a diagram starts from. */
 export interface DiagramRoot {
@@ -58,7 +58,7 @@ export interface NodeFlags {
   readonly missing: boolean
   /** Rekursiver Aufruf: the target already is in the Aufrufpfad. */
   readonly recursive: boolean
-  /** Number of calls a PCR node stands for („n Aufrufe“). */
+  /** Number of calls a PCR node stands for („n Aufrufe“): the lines of the calling PCR that call it. */
   readonly callCount: number
   /** Number of ESG branches of a PCR node. */
   readonly branchCount: number
@@ -85,8 +85,16 @@ export interface DiagramNode {
   readonly lines: readonly SchemaLine[]
   /** PCR of a PCR node. */
   readonly pcr?: string
-  /** Calls from this node's line(s), as in the Stand. */
+  /**
+   * Calls from this node's line(s), as in the Stand. For a PCR node: the `PCY`/`GCY` calls of its
+   * PCR (empty if the PCR is missing).
+   */
   readonly calls: readonly Call[]
+  /**
+   * PCR node called by a PCR: the lines of the calling PCR that call this PCR (one per Aufruf,
+   * in order). Absent for the root and for PCR nodes called from a schema line.
+   */
+  readonly callers?: readonly PcrLine[]
   /**
    * Key (see `callPathKey`) of the occurrence this node expands: present exactly when the
    * node is expandable. Adding it to the Klappzustand expands the node, removing it collapses it.

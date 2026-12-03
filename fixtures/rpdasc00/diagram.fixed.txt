@@ -16,7 +16,7 @@ ZD00 008 BLOCK END
 ZD00 009 BLOCK END
 ZD00 010
 ZD00 011 IF    ZDP1                    Bedingung ueber PCR
-ZDP1*****          ADDWT*
+ZDP1*****          ADDWT*    PCY ZDP5
 ZD00 012 PIT   ZDP2 GEN                PCY-Kette ueber drei Stufen
 ZDP2*****          PCY ZDP3
 ZDP21****          ADDWT*    PCY ZDP3

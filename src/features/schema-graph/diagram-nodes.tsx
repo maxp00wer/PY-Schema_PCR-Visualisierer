@@ -9,11 +9,13 @@ import { useDiagramActions } from './diagram-actions'
 import {
   callTarget,
   type DiagramFlowNode,
+  expandTargetName,
   type FrameFlowNode,
   frameLabel,
   frameTitle,
   HANDLE,
   nodeLabel,
+  pcrSummary,
 } from './flow-nodes'
 import { LAYOUT } from './layout'
 import { lineLabel } from './line-label'
@@ -48,7 +50,10 @@ export function SchemaNode({ data }: NodeProps<DiagramFlowNode>) {
   )
 }
 
-/** Root of a PCR-Aufrufbaum. */
+/**
+ * PCR-Knoten (root of a PCR-Aufrufbaum or a called PCR): Aufklapp-Pfeil, badge, name,
+ * „n Zweige“ and „n Aufrufe“, markers for missing and recursive PCRs.
+ */
 export function PcrNode({ data }: NodeProps<DiagramFlowNode>) {
   const { node } = data
   const label = nodeLabel(node, '')
@@ -57,10 +62,24 @@ export function PcrNode({ data }: NodeProps<DiagramFlowNode>) {
       role="group"
       aria-label={label}
       title={label}
-      className="flex h-full w-full items-center gap-2 rounded-md border border-el-pcr bg-card px-3"
+      className={cn(
+        'flex h-full w-full items-center gap-1.5 rounded-md border border-el-pcr bg-card pr-2 pl-0.5',
+        node.flags.missing && 'border-warning',
+        dimmed(node),
+      )}
     >
+      <ExpandToggle node={node} target={node.pcr ?? ''} />
       <TypeBadge type="pcr" />
-      <span className="font-mono text-[13px] font-semibold">{node.pcr}</span>
+      <span className={cn('font-mono text-[13px] font-semibold', node.flags.missing && 'text-warning')}>{node.pcr}</span>
+      <span className="ml-auto flex shrink-0 items-center gap-2">
+        {pcrSummary(node).map((text) => (
+          <span key={text} className="text-xs text-muted-foreground">
+            {text}
+          </span>
+        ))}
+        {node.flags.missing && <Marker icon={TriangleAlert} text={de.diagramView.missing} className="text-warning" />}
+        {node.flags.recursive && <Marker icon={RotateCcw} text={de.diagramView.recursive} />}
+      </span>
       <Handles />
     </div>
   )
@@ -104,7 +123,7 @@ function LineContent({ node, icon }: { node: DiagramNode; icon?: ReactNode }) {
   const at = target ? text.indexOf(target.name, 10) : -1
   return (
     <>
-      <ExpandToggle node={node} target={target?.name ?? ''} />
+      <ExpandToggle node={node} target={expandTargetName(node)} />
       {icon}
       {target && <TypeBadge type={target.kind === 'schema' ? 'subSchema' : 'pcr'} />}
       <code className="min-w-0 flex-1 truncate font-mono text-[13px] whitespace-pre">

@@ -1,4 +1,4 @@
-import type { Bracket, Call, Schema, SchemaLine, Stand } from '@/model'
+import { type Bracket, type Call, type PcrLine, type Schema, type SchemaLine, type Stand, sameSource } from '@/model'
 import type { CallPath, CallStep, DiagramFrame, DiagramNode, DiagramRoot, ExpansionState, NodeFlags } from './types'
 
 /**
@@ -63,11 +63,19 @@ const isEmpty = (line: SchemaLine) =>
 /** Read-only lookups into the Stand, built once per diagram. */
 class StandIndex {
   private readonly callsByLine = new Map<string, Call[]>()
+  private readonly callsByPcr = new Map<string, Call[]>()
   private readonly missing: ReadonlySet<string>
+  private readonly stand: Stand
 
   constructor(stand: Stand) {
+    this.stand = stand
     for (const call of stand.calls) {
-      if (call.from.kind !== 'schema-line') continue
+      if (call.from.kind === 'pcr-line') {
+        const list = this.callsByPcr.get(call.from.pcr) ?? []
+        if (call.to.kind === 'pcr') list.push(call)
+        this.callsByPcr.set(call.from.pcr, list)
+        continue
+      }
       const key = `${call.from.schema}:${call.from.lineNo}`
       const list = this.callsByLine.get(key) ?? []
       // A schema printed several times yields the same call several times: keep the first per target.
@@ -79,6 +87,17 @@ class StandIndex {
 
   callsOf(line: SchemaLine): readonly Call[] {
     return this.callsByLine.get(`${line.schema}:${line.lineNo}`) ?? []
+  }
+
+  /** `PCY`/`GCY` calls of a PCR, in order of its lines. */
+  pcrCallsOf(pcr: string): readonly Call[] {
+    return this.callsByPcr.get(pcr) ?? []
+  }
+
+  /** The PCR line a PCR → PCR call comes from. */
+  callingLine(call: Call): PcrLine | undefined {
+    if (call.from.kind !== 'pcr-line') return undefined
+    return this.stand.pcrs.get(call.from.pcr)?.lines.find((line) => sameSource(line.source, call.source))
   }
 
   isMissing(call: Call): boolean {
@@ -120,6 +139,16 @@ export function buildFlow(stand: Stand, root: DiagramRoot, expanded: ExpansionSt
   }
   const pcr = stand.pcrs.get(root.name)
   if (!pcr) return { items: [] }
+  // PCR-Aufrufbaum: the root is always open, its called PCRs stand below it.
+  const ctx: Context = {
+    stand,
+    index,
+    expanded,
+    path: [],
+    onPath: new Set([objectKey('pcr', pcr.name)]),
+    underDeactivated: false,
+  }
+  const calls = index.pcrCallsOf(pcr.name)
   return {
     items: [
       {
@@ -130,9 +159,10 @@ export function buildFlow(stand: Stand, root: DiagramRoot, expanded: ExpansionSt
           path: [],
           pcr: pcr.name,
           lines: [],
-          calls: [],
-          flags: { ...NO_FLAGS, branchCount: pcr.branches.length },
+          calls,
+          flags: { ...NO_FLAGS, calling: calls.length > 0, branchCount: pcr.branches.length },
         },
+        expansion: calledPcrItems(ctx, pcr.name),
       },
     ],
   }
@@ -262,32 +292,107 @@ function callingLineItem(
   line: SchemaLine,
 ): { readonly type: 'node'; readonly node: FlowNode; readonly expansion?: readonly FlowItem[] } {
   const node = lineNode(ctx, kind, [line])
-  const call = node.calls.find((c) => c.to.kind === 'schema')
-  if (!call) return { type: 'node', node }
+  const schemaCall = node.calls.find((c) => c.to.kind === 'schema')
+  const pcrCalls = node.calls.filter((c) => c.to.kind === 'pcr')
+  if (!schemaCall && pcrCalls.length === 0) return { type: 'node', node }
+  const underDeactivated =
+    ctx.underDeactivated || line.deactivated || (schemaCall ?? pcrCalls[0]).deactivated
+  const from = { kind: 'schema-line', schema: line.schema, lineNo: line.lineNo } as const
 
-  const step: CallStep = {
-    from: { kind: 'schema-line', schema: line.schema, lineNo: line.lineNo },
-    to: { kind: 'schema', name: call.to.name },
+  // A line with several PCR calls expands into these PCRs first (addressed by an empty target name).
+  if (!schemaCall && pcrCalls.length > 1) {
+    const path = [...ctx.path, { from, to: { kind: 'pcr', name: '' } } as const]
+    const expansionKey = callPathKey(path)
+    const expanded = ctx.expanded.has(expansionKey)
+    const flags = { ...node.flags, expandable: true, expanded }
+    if (!expanded) return { type: 'node', node: { ...node, flags, expansionKey } }
+    const groupCtx = { ...ctx, underDeactivated }
+    const expansion = pcrCalls.map((call) =>
+      pcrItem(groupCtx, { from, to: { kind: 'pcr', name: call.to.name } }, []),
+    )
+    return { type: 'node', node: { ...node, flags, expansionKey }, expansion }
   }
-  const target = ctx.stand.schemas.get(call.to.name)
-  const recursive = ctx.onPath.has(objectKey('schema', call.to.name))
-  if (!target || recursive) return { type: 'node', node: { ...node, flags: { ...node.flags, recursive } } }
+
+  const call = schemaCall ?? pcrCalls[0]
+  const targetKind = call.to.kind
+  const step: CallStep = { from, to: { kind: targetKind, name: call.to.name } }
+  const exists = targetKind === 'schema' ? ctx.stand.schemas.has(call.to.name) : ctx.stand.pcrs.has(call.to.name)
+  const recursive = ctx.onPath.has(objectKey(targetKind, call.to.name))
+  // A PCR has content to show only if it calls further PCRs.
+  const hasContent = targetKind === 'schema' || ctx.index.pcrCallsOf(call.to.name).length > 0
+  if (!exists || recursive || !hasContent) return { type: 'node', node: { ...node, flags: { ...node.flags, recursive } } }
 
   const path = [...ctx.path, step]
   const expansionKey = callPathKey(path)
   const expanded = ctx.expanded.has(expansionKey)
   const flags = { ...node.flags, expandable: true, expanded }
   if (!expanded) return { type: 'node', node: { ...node, flags, expansionKey } }
-  const expansion = schemaItems(
-    {
-      ...ctx,
-      path,
-      onPath: new Set([...ctx.onPath, objectKey('schema', target.name)]),
-      underDeactivated: ctx.underDeactivated || line.deactivated || call.deactivated,
-    },
-    target,
-  )
+  const inner: Context = {
+    ...ctx,
+    path,
+    onPath: new Set([...ctx.onPath, objectKey(targetKind, call.to.name)]),
+    underDeactivated,
+  }
+  const expansion =
+    targetKind === 'schema' ? schemaItems(inner, ctx.stand.schemas.get(call.to.name)!) : calledPcrItems(inner, call.to.name)
   return { type: 'node', node: { ...node, flags, expansionKey }, expansion }
+}
+
+/**
+ * PCR nodes for the PCRs that `pcr` calls per `PCY`/`GCY`: each target once, in order
+ * of its first call. `ctx.path` leads to `pcr`, `ctx.onPath` contains it.
+ */
+function calledPcrItems(ctx: Context, pcr: string): FlowItem[] {
+  const byTarget = new Map<string, Call[]>()
+  for (const call of ctx.index.pcrCallsOf(pcr)) {
+    byTarget.set(call.to.name, [...(byTarget.get(call.to.name) ?? []), call])
+  }
+  return [...byTarget].map(([target, calls]) =>
+    pcrItem(
+      ctx,
+      { from: { kind: 'pcr', pcr }, to: { kind: 'pcr', name: target } },
+      calls.flatMap((call) => ctx.index.callingLine(call) ?? []),
+    ),
+  )
+}
+
+/**
+ * A PCR node reached via `step` from the place `ctx` describes, with the PCRs it calls
+ * below it if expanded. Missing and recursive PCRs and PCRs without PCR calls are not expandable.
+ */
+function pcrItem(ctx: Context, step: CallStep, callers: readonly PcrLine[]): FlowItem {
+  const name = step.to.name
+  const path = [...ctx.path, step]
+  const id = callPathKey(path)
+  const pcr = ctx.stand.pcrs.get(name)
+  const calls = pcr ? ctx.index.pcrCallsOf(name) : []
+  const recursive = ctx.onPath.has(objectKey('pcr', name))
+  const expandable = pcr !== undefined && !recursive && calls.length > 0
+  const expanded = expandable && ctx.expanded.has(id)
+  const node: FlowNode = {
+    id,
+    kind: 'pcr',
+    path,
+    pcr: name,
+    lines: [],
+    calls,
+    ...(step.from.kind === 'pcr' && { callers }),
+    ...(expandable && { expansionKey: id }),
+    flags: {
+      ...NO_FLAGS,
+      calling: calls.length > 0,
+      expandable,
+      expanded,
+      underDeactivated: ctx.underDeactivated,
+      missing: pcr === undefined,
+      recursive,
+      callCount: callers.length,
+      branchCount: pcr?.branches.length ?? 0,
+    },
+  }
+  if (!expanded) return { type: 'node', node }
+  const inner: Context = { ...ctx, path, onPath: new Set([...ctx.onPath, objectKey('pcr', name)]) }
+  return { type: 'node', node, expansion: calledPcrItems(inner, name) }
 }
 
 function lineNode(ctx: SchemaContext, kind: 'process' | 'comment' | 'decision', lines: readonly SchemaLine[]): FlowNode {
