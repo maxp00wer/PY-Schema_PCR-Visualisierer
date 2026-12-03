@@ -57,10 +57,12 @@ describe('toFlowNodes / toFlowEdges: unchanged elements are reused', () => {
     const before = toFlowEdges(collapsed)
     const after = toFlowEdges(expanded, before)
     const byId = new Map(before.map((e) => [e.id, e]))
-    const kept = after.filter((e) => e.source === 'ZD00' || e.target.startsWith('ZD00:00'))
-    expect(kept.length).toBeGreaterThan(0)
-    const same = after.filter((e) => byId.get(e.id) === e)
-    expect(same.length).toBeGreaterThan(0)
+    // Edges into the expanded line and above it are unchanged.
+    const copy = expanded.nodes.find((n) => n.schema === 'ZD00' && n.lines[0]?.lineNo === '005')!
+    const y = new Map(expanded.nodes.map((n) => [n.id, n.y]))
+    const above = after.filter((e) => byId.has(e.id) && y.get(e.target)! <= copy.y)
+    expect(above.length).toBeGreaterThan(1)
+    for (const edge of above) expect(edge).toBe(byId.get(edge.id))
     expect(toFlowEdges(expanded, before)).toEqual(toFlowEdges(expanded))
   })
 })

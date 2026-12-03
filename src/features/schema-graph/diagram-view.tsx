@@ -1,7 +1,7 @@
 import '@xyflow/react/dist/base.css'
 import { MarkerType, Panel, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react'
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Selection } from '@/features/import/selection'
 import { Button } from '@/components/ui/button'
 import { de } from '@/i18n/de'
@@ -82,7 +82,7 @@ function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect }: D
   // The handlers read the latest diagram and callbacks from a ref, so the actions (and with them
   // every rendered node) only change with the tab stop, not with each Klappzustand.
   const latest = useRef({ diagram, stand, keyboard, onExpansionChange, onSelect })
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = { diagram, stand, keyboard, onExpansionChange, onSelect }
   })
 

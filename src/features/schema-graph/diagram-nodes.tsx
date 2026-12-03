@@ -330,7 +330,7 @@ export function MergeNode({ data }: NodeProps<DiagramFlowNode>) {
         </span>
       )}
       <Handle type="target" position={Position.Top} isConnectable={false} className="invisible" />
-      {/* The Nein-Pfad comes in from the right, right next to the marker. */}
+      {/* The Nein-Pfad comes in from the right, right next to the marker (6px = MERGE_NO_OFFSET in flow-nodes.ts). */}
       <Handle
         id={HANDLE.no}
         type="target"

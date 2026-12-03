@@ -73,13 +73,14 @@ export function frameLabel(frame: DiagramFrame): string {
 }
 
 /**
- * React Flow's handle size (its minimum size in `base.css`). Handles sit centred on the
- * border of a node; edges attach at the outer side of the handle.
+ * React Flow's handle size (`min-width`/`min-height` of `.react-flow__handle` in
+ * `@xyflow/react/dist/base.css`). Handles sit centred on the border of a node; edges attach
+ * at the outer side of the handle. Keep in sync with the `Handle`s in `diagram-nodes.tsx`.
  */
 const HANDLE_SIZE = 5
 const HALF = HANDLE_SIZE / 2
 
-/** Offset of the Nein-Pfad target of a Zusammenführung right of its centre (see `MergeNode`). */
+/** Offset of the Nein-Pfad target of a Zusammenführung right of its centre (= `!left-[calc(50%+6px)]` in `MergeNode`). */
 const MERGE_NO_OFFSET = 6
 
 /**
