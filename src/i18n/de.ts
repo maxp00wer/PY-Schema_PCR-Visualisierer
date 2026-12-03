@@ -50,6 +50,16 @@ export const de = {
     loop: 'Schleife',
     /** Tooltip and marker of a Klammer without end. */
     unclosed: 'Klammer nicht geschlossen',
+    /** Aufklapp-Pfeil of a calling line (target: name of the called schema or PCR). */
+    expand: (target: string) => `${target} aufklappen`,
+    collapse: (target: string) => `${target} zuklappen`,
+    /** Marker of a call of a Fehlendes Objekt. */
+    missing: 'Fehlend',
+    /** Marker of a Rekursiver Aufruf. */
+    recursive: 'Rekursion',
+    /** Tooltip addition of a deactivated line and of everything below a deactivated call. */
+    deactivated: 'deaktiviert',
+    underDeactivated: 'unter deaktiviertem Aufruf',
   },
   import: {
     summary: (c: { exports: number; schemas: number; pcrs: number; diagnoses: number }) =>

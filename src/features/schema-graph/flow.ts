@@ -1,5 +1,5 @@
 import type { Bracket, Call, Schema, SchemaLine, Stand } from '@/model'
-import type { CallPath, DiagramFrame, DiagramNode, DiagramRoot, ExpansionState, NodeFlags } from './types'
+import type { CallPath, CallStep, DiagramFrame, DiagramNode, DiagramRoot, ExpansionState, NodeFlags } from './types'
 
 /**
  * Flow: the unpositioned structure of a diagram (internal to the module).
@@ -19,11 +19,18 @@ export type FlowFrame = Omit<DiagramFrame, 'x' | 'y' | 'width' | 'height'>
  *   (absent if the `IF` has no `ENDIF`; then both paths run on separately)
  */
 export type FlowItem =
-  | { readonly type: 'node'; readonly node: FlowNode }
+  | {
+      readonly type: 'node'
+      readonly node: FlowNode
+      /** Aufgeklappte Gruppe: the content of the called object, shown indented directly below the node. */
+      readonly expansion?: readonly FlowItem[]
+    }
   | { readonly type: 'frame'; readonly frame: FlowFrame; readonly items: readonly FlowItem[] }
   | {
       readonly type: 'fork'
       readonly decision: FlowNode
+      /** Aufgeklappte Gruppe of the Entscheidungsknoten (e.g. `IF` with a call), between it and its paths. */
+      readonly expansion?: readonly FlowItem[]
       readonly yes: readonly FlowItem[]
       readonly no: readonly FlowItem[]
       /** The `ELSE` line, if any (its text labels the Nein-Pfad). */
@@ -80,11 +87,19 @@ class StandIndex {
 }
 
 /** Builds the flow of a diagram. Unknown roots give an empty flow. */
-export function buildFlow(stand: Stand, root: DiagramRoot, _expanded: ExpansionState): Flow {
+export function buildFlow(stand: Stand, root: DiagramRoot, expanded: ExpansionState): Flow {
   const index = new StandIndex(stand)
   if (root.kind === 'schema') {
     const schema = stand.schemas.get(root.name)
     if (!schema) return { items: [] }
+    const ctx: Context = {
+      stand,
+      index,
+      expanded,
+      path: [],
+      onPath: new Set([objectKey('schema', schema.name)]),
+      underDeactivated: false,
+    }
     return {
       items: [
         {
@@ -99,7 +114,7 @@ export function buildFlow(stand: Stand, root: DiagramRoot, _expanded: ExpansionS
             flags: { ...NO_FLAGS, main: stand.mainSchemas.includes(schema.name) },
           },
         },
-        ...schemaItems(index, schema, []),
+        ...schemaItems(ctx, schema),
       ],
     }
   }
@@ -123,19 +138,32 @@ export function buildFlow(stand: Stand, root: DiagramRoot, _expanded: ExpansionS
   }
 }
 
+/** Where in the diagram items are built: the Aufrufpfad and what follows from it. */
+interface Context {
+  readonly stand: Stand
+  readonly index: StandIndex
+  readonly expanded: ExpansionState
+  /** Aufrufpfad of the schema or PCR whose items are built. */
+  readonly path: CallPath
+  /** Objects on the Aufrufpfad, the root included (`kind:name`): calling one of them is recursive. */
+  readonly onPath: ReadonlySet<string>
+  /** The items lie below a deactivated call. */
+  readonly underDeactivated: boolean
+}
+
+const objectKey = (kind: 'schema' | 'pcr', name: string) => `${kind}:${name}`
+
 /**
  * Items for the lines of a schema, following the Klammern of the model (not the
  * functions): empty lines dropped, consecutive comment lines merged.
  */
-function schemaItems(index: StandIndex, schema: Schema, path: CallPath): FlowItem[] {
-  const ctx: SchemaContext = { index, schema, path, prefix: nodeIdPrefix(path) }
+function schemaItems(context: Context, schema: Schema): FlowItem[] {
+  const ctx: SchemaContext = { ...context, schema, prefix: nodeIdPrefix(context.path) }
   return rangeItems(ctx, 0, schema.lines.length, schema.brackets)
 }
 
-interface SchemaContext {
-  readonly index: StandIndex
+interface SchemaContext extends Context {
   readonly schema: Schema
-  readonly path: CallPath
   readonly prefix: string
 }
 
@@ -175,10 +203,11 @@ function bracketItem(ctx: SchemaContext, bracket: Bracket, to: number): FlowItem
     const elseAt = bracket.else
     const yesEnd = elseAt ?? end
     const merge = bracket.end === undefined ? undefined : lines[bracket.end]
-    const decision = lineNode(ctx.index, prefix, path, 'decision', [start])
+    const decision = callingLineItem(ctx, 'decision', start)
     return {
       type: 'fork',
-      decision: { ...decision, flags: { ...decision.flags, unclosed } },
+      decision: { ...decision.node, flags: { ...decision.node.flags, unclosed } },
+      ...(decision.expansion && { expansion: decision.expansion }),
       yes: rangeItems(ctx, bracket.start + 1, yesEnd, bracket.children),
       no: elseAt === undefined ? [] : rangeItems(ctx, elseAt + 1, end, bracket.children),
       elseLine: elseAt === undefined ? undefined : lines[elseAt],
@@ -189,7 +218,7 @@ function bracketItem(ctx: SchemaContext, bracket: Bracket, to: number): FlowItem
         schema: merge.schema,
         lines: [merge],
         calls: [],
-        flags: NO_FLAGS,
+        flags: { ...NO_FLAGS, underDeactivated: ctx.underDeactivated },
       },
     }
   }
@@ -200,7 +229,7 @@ function bracketItem(ctx: SchemaContext, bracket: Bracket, to: number): FlowItem
       kind: bracket.kind,
       path,
       lines: bracket.end === undefined ? [start] : [start, lines[bracket.end]],
-      flags: { ...NO_FLAGS, unclosed },
+      flags: { ...NO_FLAGS, unclosed, underDeactivated: ctx.underDeactivated },
     },
     items: rangeItems(ctx, bracket.start + 1, end, bracket.children),
   }
@@ -215,40 +244,69 @@ function lineItems(ctx: SchemaContext, all: readonly SchemaLine[]): FlowItem[] {
     if (isComment(line)) {
       const group = [line]
       while (i + 1 < lines.length && isComment(lines[i + 1])) group.push(lines[++i])
-      items.push({ type: 'node', node: lineNode(ctx.index, ctx.prefix, ctx.path, 'comment', group) })
+      items.push({ type: 'node', node: lineNode(ctx, 'comment', group) })
     } else {
-      items.push({ type: 'node', node: lineNode(ctx.index, ctx.prefix, ctx.path, 'process', [line]) })
+      items.push(callingLineItem(ctx, 'process', line))
     }
   }
   return items
 }
 
-function lineNode(
-  index: StandIndex,
-  prefix: string,
-  path: CallPath,
-  kind: 'process' | 'comment' | 'decision',
-  lines: readonly SchemaLine[],
-): FlowNode {
-  const first = lines[0]
-  return {
-    id: `${prefix}${first.schema}:${first.lineNo}`,
-    kind,
-    path,
-    schema: first.schema,
-    lines,
-    calls: lines.flatMap((line) => index.callsOf(line)),
-    flags: lineFlags(index, lines),
+/**
+ * A process or decision node for one line, with its Aufgeklappte Gruppe if the
+ * line calls an expandable object that is expanded in the Klappzustand.
+ */
+function callingLineItem(
+  ctx: SchemaContext,
+  kind: 'process' | 'decision',
+  line: SchemaLine,
+): { readonly type: 'node'; readonly node: FlowNode; readonly expansion?: readonly FlowItem[] } {
+  const node = lineNode(ctx, kind, [line])
+  const call = node.calls.find((c) => c.to.kind === 'schema')
+  if (!call) return { type: 'node', node }
+
+  const step: CallStep = {
+    from: { kind: 'schema-line', schema: line.schema, lineNo: line.lineNo },
+    to: { kind: 'schema', name: call.to.name },
   }
+  const target = ctx.stand.schemas.get(call.to.name)
+  const recursive = ctx.onPath.has(objectKey('schema', call.to.name))
+  if (!target || recursive) return { type: 'node', node: { ...node, flags: { ...node.flags, recursive } } }
+
+  const path = [...ctx.path, step]
+  const expansionKey = callPathKey(path)
+  const expanded = ctx.expanded.has(expansionKey)
+  const flags = { ...node.flags, expandable: true, expanded }
+  if (!expanded) return { type: 'node', node: { ...node, flags, expansionKey } }
+  const expansion = schemaItems(
+    {
+      ...ctx,
+      path,
+      onPath: new Set([...ctx.onPath, objectKey('schema', target.name)]),
+      underDeactivated: ctx.underDeactivated || line.deactivated || call.deactivated,
+    },
+    target,
+  )
+  return { type: 'node', node: { ...node, flags, expansionKey }, expansion }
 }
 
-function lineFlags(index: StandIndex, lines: readonly SchemaLine[]): NodeFlags {
-  const calls = lines.flatMap((line) => index.callsOf(line))
+function lineNode(ctx: SchemaContext, kind: 'process' | 'comment' | 'decision', lines: readonly SchemaLine[]): FlowNode {
+  const first = lines[0]
+  const calls = lines.flatMap((line) => ctx.index.callsOf(line))
   return {
-    ...NO_FLAGS,
-    calling: calls.length > 0,
-    deactivated: lines.every((line) => line.deactivated),
-    missing: calls.some((call) => index.isMissing(call)),
+    id: `${ctx.prefix}${first.schema}:${first.lineNo}`,
+    kind,
+    path: ctx.path,
+    schema: first.schema,
+    lines,
+    calls,
+    flags: {
+      ...NO_FLAGS,
+      calling: calls.length > 0,
+      deactivated: lines.every((line) => line.deactivated),
+      underDeactivated: ctx.underDeactivated,
+      missing: calls.some((call) => ctx.index.isMissing(call)),
+    },
   }
 }
 

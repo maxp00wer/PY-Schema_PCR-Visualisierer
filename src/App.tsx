@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Toaster } from '@/components/ui/sonner'
@@ -11,8 +11,9 @@ import { ResetButton } from '@/features/import/reset-button'
 import type { Selection } from '@/features/import/selection'
 import { useImport } from '@/features/import/use-import'
 import { useWindowDrop } from '@/features/import/use-window-drop'
-import type { DiagramRoot } from '@/features/schema-graph'
+import { type DiagramRoot, toggleExpansion } from '@/features/schema-graph'
 import { DiagramView } from '@/features/schema-graph/diagram-view'
+import { useExpansionStates } from '@/features/schema-graph/use-expansion'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import { isEmptyStand } from '@/model'
@@ -22,6 +23,12 @@ export default function App() {
   /** Diagrammwurzel (centre) and Detailauswahl (right column) are separate. */
   const [root, setRoot] = useState<DiagramRoot>()
   const [selection, setSelection] = useState<Selection>()
+  /** Klappzustand per Diagrammwurzel for the session. */
+  const { expansionOf, updateExpansion, clear: clearExpansion } = useExpansionStates()
+  const toggle = useCallback(
+    (key: string) => root && updateExpansion(root, (state) => toggleExpansion(state, key)),
+    [root, updateExpansion],
+  )
   const empty = isEmptyStand(stand)
   const dragging = useWindowDrop(addFiles)
   const showDiagnoses = !empty && selection?.kind === 'diagnoses'
@@ -55,6 +62,7 @@ export default function App() {
               onConfirm={() => {
                 setRoot(undefined)
                 setSelection(undefined)
+                clearExpansion()
                 reset()
               }}
             />
@@ -85,7 +93,12 @@ export default function App() {
           ) : showDiagnoses ? (
             <DiagnosesList stand={stand} current={selection.index} />
           ) : showDiagram ? (
-            <DiagramView stand={stand} root={root} />
+            <DiagramView
+              stand={stand}
+              root={root}
+              expanded={expansionOf(root)}
+              onToggle={toggle}
+            />
           ) : (
             <p className="max-w-md text-center text-sm text-muted-foreground">{de.diagramPlaceholder}</p>
           )}

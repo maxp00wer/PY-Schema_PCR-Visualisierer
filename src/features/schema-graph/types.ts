@@ -87,6 +87,11 @@ export interface DiagramNode {
   readonly pcr?: string
   /** Calls from this node's line(s), as in the Stand. */
   readonly calls: readonly Call[]
+  /**
+   * Key (see `callPathKey`) of the occurrence this node expands: present exactly when the
+   * node is expandable. Adding it to the Klappzustand expands the node, removing it collapses it.
+   */
+  readonly expansionKey?: string
   readonly flags: NodeFlags
   readonly x: number
   readonly y: number

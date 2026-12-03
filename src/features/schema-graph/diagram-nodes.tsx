@@ -1,11 +1,23 @@
 import { BaseEdge, Handle, Position, type EdgeProps, type NodeProps } from '@xyflow/react'
-import { Diamond, Repeat, TriangleAlert } from 'lucide-react'
+import { ChevronDown, ChevronRight, Diamond, Repeat, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { TypeBadge } from '@/components/type-badge'
+import { Button } from '@/components/ui/button'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
-import { type DiagramFlowNode, type FrameFlowNode, frameLabel, frameTitle, HANDLE, nodeLabel } from './flow-nodes'
+import { useDiagramActions } from './diagram-actions'
+import {
+  callTarget,
+  type DiagramFlowNode,
+  type FrameFlowNode,
+  frameLabel,
+  frameTitle,
+  HANDLE,
+  nodeLabel,
+} from './flow-nodes'
 import { LAYOUT } from './layout'
 import { lineLabel } from './line-label'
+import type { DiagramNode } from './types'
 
 /** Invisible handles: edges attach at the top and bottom centre, nothing can be connected by hand. */
 function Handles() {
@@ -64,13 +76,89 @@ export function ProcessNode({ data }: NodeProps<DiagramFlowNode>) {
       aria-label={label}
       title={label}
       className={cn(
-        'flex h-full w-full items-center rounded-md border bg-background px-2',
+        'flex h-full w-full items-center gap-1.5 rounded-md border bg-background pr-2 pl-0.5',
         node.flags.deactivated && 'border-dashed text-muted-foreground',
+        node.flags.missing && 'border-warning',
+        dimmed(node),
       )}
     >
-      <code className="min-w-0 flex-1 truncate font-mono text-[13px] whitespace-pre">{label}</code>
+      <LineContent node={node} />
       <Handles />
     </div>
+  )
+}
+
+/** Gedämpft below a deactivated call. */
+const dimmed = (node: { readonly flags: DiagramNode['flags'] }) =>
+  node.flags.underDeactivated && 'text-muted-foreground opacity-70'
+
+/**
+ * Content of a process or decision node: Aufklapp-Pfeil (only if expandable; the slot is
+ * kept so the lines stay aligned), badge of the call target, the line with the target
+ * highlighted in its type colour, markers for missing and recursive calls.
+ */
+function LineContent({ node, icon }: { node: DiagramNode; icon?: ReactNode }) {
+  const target = callTarget(node)
+  const text = lineLabel(node.lines[0])
+  // The target is printed in the parameters, after line number and function.
+  const at = target ? text.indexOf(target.name, 10) : -1
+  return (
+    <>
+      <ExpandToggle node={node} target={target?.name ?? ''} />
+      {icon}
+      {target && <TypeBadge type={target.kind === 'schema' ? 'subSchema' : 'pcr'} />}
+      <code className="min-w-0 flex-1 truncate font-mono text-[13px] whitespace-pre">
+        {at < 0 ? (
+          text
+        ) : (
+          <>
+            {text.slice(0, at)}
+            <span className={cn('font-semibold', target?.kind === 'schema' ? 'text-el-schema' : 'text-el-pcr')}>
+              {target?.name}
+            </span>
+            {text.slice(at + (target?.name.length ?? 0))}
+          </>
+        )}
+      </code>
+      {node.flags.missing && <Marker icon={TriangleAlert} text={de.diagramView.missing} className="text-warning" />}
+      {node.flags.recursive && <Marker icon={RotateCcw} text={de.diagramView.recursive} />}
+    </>
+  )
+}
+
+/** Aufklapp-Pfeil: expands only via this button, never via a click on the node. */
+function ExpandToggle({ node, target }: { node: DiagramNode; target: string }) {
+  const { toggle } = useDiagramActions()
+  const key = node.expansionKey
+  if (key === undefined) return <span aria-hidden className="size-6 shrink-0" />
+  const expanded = node.flags.expanded
+  const label = expanded ? de.diagramView.collapse(target) : de.diagramView.expand(target)
+  const Icon = expanded ? ChevronDown : ChevronRight
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={label}
+      aria-expanded={expanded}
+      title={label}
+      className="nodrag nopan pointer-events-auto shrink-0"
+      onClick={(event) => {
+        event.stopPropagation()
+        toggle(key)
+      }}
+    >
+      <Icon aria-hidden />
+    </Button>
+  )
+}
+
+/** Symbol plus text, so a status is not marked by colour alone. */
+function Marker({ icon: Icon, text, className }: { icon: LucideIcon; text: string; className?: string }) {
+  return (
+    <span className={cn('flex shrink-0 items-center gap-1 text-xs', className)}>
+      <Icon aria-hidden className="size-3.5" />
+      {text}
+    </span>
   )
 }
 
@@ -83,7 +171,7 @@ export function CommentNode({ data }: NodeProps<DiagramFlowNode>) {
       role="group"
       aria-label={label}
       title={label}
-      className="flex h-full w-full flex-col justify-center px-2 text-muted-foreground"
+      className={cn('flex h-full w-full flex-col justify-center px-2 text-muted-foreground', dimmed(node))}
     >
       {node.lines.map((line) => (
         <code key={line.lineNo} className="truncate font-mono text-[13px] leading-[18px] whitespace-pre">
@@ -106,13 +194,14 @@ export function DecisionNode({ data }: NodeProps<DiagramFlowNode>) {
       aria-label={label}
       title={label}
       className={cn(
-        'flex h-full w-full items-center gap-2 rounded-md border border-el-function bg-background px-2',
+        'flex h-full w-full items-center gap-1.5 rounded-md border border-el-function bg-background pr-2 pl-0.5',
         node.flags.deactivated && 'border-dashed text-muted-foreground',
-        unclosed && 'border-dashed border-warning',
+        (unclosed || node.flags.missing) && 'border-warning',
+        unclosed && 'border-dashed',
+        dimmed(node),
       )}
     >
-      <Diamond aria-hidden className="size-3.5 shrink-0 text-el-function" />
-      <code className="min-w-0 flex-1 truncate font-mono text-[13px] whitespace-pre">{lineLabel(node.lines[0])}</code>
+      <LineContent node={node} icon={<Diamond aria-hidden className="size-3.5 shrink-0 text-el-function" />} />
       {unclosed && <UnclosedMarker />}
       <Handle type="target" position={Position.Top} isConnectable={false} className="invisible" />
       <Handle type="source" position={Position.Bottom} isConnectable={false} className="invisible" />
@@ -127,7 +216,7 @@ export function MergeNode({ data }: NodeProps<DiagramFlowNode>) {
   const label = nodeLabel(node, '')
   const text = node.lines[0]?.text ?? ''
   return (
-    <div role="group" aria-label={label} title={label} className="relative h-full w-full">
+    <div role="group" aria-label={label} title={label} className={cn('relative h-full w-full', dimmed(node))}>
       <span className="absolute top-1/2 left-1/2 size-3 -translate-1/2 rounded-full border-2 border-muted-foreground bg-background" />
       {text && (
         <span className="absolute top-1/2 right-[calc(50%+16px)] max-w-[calc(50%-16px)] -translate-y-1/2 truncate text-xs text-muted-foreground">
@@ -162,6 +251,7 @@ export function FrameNode({ data }: NodeProps<FrameFlowNode>) {
         'h-full w-full rounded-md border',
         frame.kind === 'loop' ? 'border-el-function' : 'border-border',
         unclosed && 'border-dashed border-warning',
+        dimmed(frame),
       )}
     >
       {/* h-7 = LAYOUT.frameHeader */}
@@ -176,12 +266,7 @@ export function FrameNode({ data }: NodeProps<FrameFlowNode>) {
 
 /** Warning symbol plus text: a Klammer without end is not marked by colour alone. */
 function UnclosedMarker() {
-  return (
-    <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-warning">
-      <TriangleAlert aria-hidden className="size-3.5" />
-      {de.diagramView.unclosed}
-    </span>
-  )
+  return <Marker icon={TriangleAlert} text={de.diagramView.unclosed} className="ml-auto text-warning" />
 }
 
 /** Rücksprungkante of a Schleife: from the end of the content around the left back into the first node. */

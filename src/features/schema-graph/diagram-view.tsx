@@ -5,6 +5,7 @@ import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { de } from '@/i18n/de'
 import type { Stand } from '@/model'
+import { DiagramActionsContext } from './diagram-actions'
 import { buildDiagram } from './diagram-model'
 import {
   CommentNode,
@@ -17,7 +18,7 @@ import {
   SchemaNode,
 } from './diagram-nodes'
 import { toFlowEdges, toFlowNodes } from './flow-nodes'
-import type { DiagramRoot } from './types'
+import type { DiagramRoot, ExpansionState } from './types'
 
 const nodeTypes = {
   schema: SchemaNode,
@@ -37,23 +38,37 @@ const defaultEdgeOptions = { markerEnd: { type: MarkerType.ArrowClosed, width: 1
 /** Margin between the top-left corner of the view and the diagram at the start. */
 const START = { x: 24, y: 24, zoom: 1 }
 
+interface DiagramViewProps {
+  readonly stand: Stand
+  readonly root: DiagramRoot
+  /** Klappzustand of this root. */
+  readonly expanded: ExpansionState
+  /** Expands or collapses the occurrence with this key. */
+  readonly onToggle: (key: string) => void
+}
+
 /**
  * Centre column: the Ablaufdiagramm (or PCR-Aufrufbaum) of the Diagrammwurzel.
  * React Flow renders, pans and zooms; positions come from the Diagramm-Modell.
+ * Expanding only moves what lies below the expanded node and the viewport stays
+ * put, so the node keeps its place on screen.
  */
-export function DiagramView({ stand, root }: { stand: Stand; root: DiagramRoot }) {
+export function DiagramView({ stand, root, expanded, onToggle }: DiagramViewProps) {
+  const actions = useMemo(() => ({ toggle: onToggle }), [onToggle])
   return (
     <section aria-label={de.diagramView.label} className="relative h-full min-h-[60vh] w-full md:min-h-0">
       <ReactFlowProvider>
-        {/* A new root starts a new view: top left, 100 % zoom. */}
-        <DiagramCanvas key={`${root.kind}:${root.name}`} stand={stand} root={root} />
+        <DiagramActionsContext value={actions}>
+          {/* A new root starts a new view: top left, 100 % zoom. */}
+          <DiagramCanvas key={`${root.kind}:${root.name}`} stand={stand} root={root} expanded={expanded} />
+        </DiagramActionsContext>
       </ReactFlowProvider>
     </section>
   )
 }
 
-function DiagramCanvas({ stand, root }: { stand: Stand; root: DiagramRoot }) {
-  const diagram = useMemo(() => buildDiagram(stand, root), [stand, root])
+function DiagramCanvas({ stand, root, expanded }: Omit<DiagramViewProps, 'onToggle'>) {
+  const diagram = useMemo(() => buildDiagram(stand, root, expanded), [stand, root, expanded])
   const nodes = useMemo(() => toFlowNodes(stand, diagram), [stand, diagram])
   const edges = useMemo(() => toFlowEdges(diagram), [diagram])
 

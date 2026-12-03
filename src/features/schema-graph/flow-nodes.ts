@@ -21,8 +21,26 @@ export function nodeLabel(node: DiagramNode, text: string): string {
     case 'pcr':
       return node.pcr ?? ''
     default:
-      return [...node.lines.map(lineLabel), ...(node.flags.unclosed ? [de.diagramView.unclosed] : [])].join('\n')
+      return [...node.lines.map(lineLabel), ...statusTexts(node)].join('\n')
   }
+}
+
+/** Status of a node as text (tooltip, accessible name): colour and line style never carry meaning alone. */
+function statusTexts(node: DiagramNode): string[] {
+  const { flags } = node
+  const texts = [
+    [flags.unclosed, de.diagramView.unclosed],
+    [flags.missing, de.diagramView.missing],
+    [flags.recursive, de.diagramView.recursive],
+    [flags.deactivated, de.diagramView.deactivated],
+    [flags.underDeactivated, de.diagramView.underDeactivated],
+  ] as const
+  return texts.filter(([on]) => on).map(([, text]) => text)
+}
+
+/** The schema or PCR a calling node expands to, or the first one it calls (for the badge and the Aufklapp-Pfeil). */
+export function callTarget(node: DiagramNode): DiagramNode['calls'][number]['to'] | undefined {
+  return (node.calls.find((c) => c.to.kind === 'schema') ?? node.calls[0])?.to
 }
 
 /** Title of a Rahmen: the `BLOCK BEG` text, or „Schleife“ with Par1–Par4 and text of the `LPBEG` line. */

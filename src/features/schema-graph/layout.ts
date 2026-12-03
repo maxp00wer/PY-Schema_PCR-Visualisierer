@@ -25,6 +25,8 @@ export const LAYOUT = {
   framePadding: 12,
   /** Horizontal gap between the Ja- and the Nein-Pfad (room for the edge into the Nein-Pfad). */
   branchGap: 40,
+  /** Indentation of an Aufgeklappte Gruppe below its calling node. */
+  groupIndent: 32,
 } as const
 
 function nodeHeight(node: FlowNode): number {
@@ -112,12 +114,36 @@ export function layoutFlow(flow: Flow): Layout {
     return { exits, first, width, height: bottom - y }
   }
 
+  /**
+   * A node and, if expanded, its Aufgeklappte Gruppe indented directly below it.
+   * The exits are those of the group (the flow returns from the called object), or
+   * the node's own exit if the group is empty or absent.
+   */
+  const placeCalling = (
+    flowNode: FlowNode,
+    expansion: readonly FlowItem[] | undefined,
+    x: number,
+    y: number,
+    incoming: readonly Exit[],
+    exit: Exit['kind'] = 'flow',
+  ): Placed & { readonly node: DiagramNode } => {
+    const node = placeNode(flowNode, x, y, incoming)
+    const own: Exit[] = [{ id: node.id, kind: exit }]
+    if (!expansion?.length) return { node, exits: own, first: node, width: node.width, height: node.height }
+    const group = placeSequence(expansion, x + LAYOUT.groupIndent, y + node.height + LAYOUT.gap, own)
+    return {
+      node,
+      exits: group.exits,
+      first: node,
+      width: Math.max(node.width, LAYOUT.groupIndent + group.width),
+      height: node.height + LAYOUT.gap + group.height,
+    }
+  }
+
   const placeItem = (item: FlowItem, x: number, y: number, incoming: readonly Exit[]): Placed => {
     switch (item.type) {
-      case 'node': {
-        const node = placeNode(item.node, x, y, incoming)
-        return { exits: [{ id: node.id, kind: 'flow' }], first: node, width: node.width, height: node.height }
-      }
+      case 'node':
+        return placeCalling(item.node, item.expansion, x, y, incoming)
       case 'frame': {
         // Reserve the place so outer Rahmen come before inner ones.
         const at = frames.length
@@ -135,15 +161,16 @@ export function layoutFlow(flow: Flow): Layout {
         return { exits: content.exits, first: content.first, width, height }
       }
       case 'fork': {
-        const decision = placeNode(item.decision, x, y, incoming)
-        const pathsTop = y + decision.height + LAYOUT.gap
+        // An Aufgeklappte Gruppe of the decision stands between it and its paths; the paths leave the decision itself.
+        const { node: decision, height: decisionHeight, width: decisionWidth } = placeCalling(item.decision, item.expansion, x, y, incoming)
+        const pathsTop = y + decisionHeight + LAYOUT.gap
         const yes = placeSequence(item.yes, x, pathsTop, [{ id: decision.id, kind: 'yes' }])
         const noX = x + Math.max(LAYOUT.nodeWidth, yes.width) + LAYOUT.branchGap
         const no = placeSequence(item.no, noX, pathsTop, [
           { id: decision.id, kind: 'no', ...(item.elseLine && { line: item.elseLine }) },
         ])
         // An empty Nein-Pfad still keeps its lane right of the Ja-Pfad.
-        const width = noX - x + no.width
+        const width = Math.max(decisionWidth, noX - x + no.width)
         const pathsBottom = pathsTop + Math.max(yes.height, no.height)
         const ends = [...yes.exits, ...no.exits]
         if (!item.merge) return { exits: ends, first: decision, width, height: pathsBottom - y }

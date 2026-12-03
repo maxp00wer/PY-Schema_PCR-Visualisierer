@@ -1,9 +1,8 @@
 import type { Stand } from '@/model'
 import { buildFlow } from './flow'
 import { layoutFlow } from './layout'
+import { NOTHING_EXPANDED } from './expansion'
 import type { Diagram, DiagramRoot, ExpansionState } from './types'
-
-const NOTHING_EXPANDED: ExpansionState = new Set()
 
 /**
  * Diagramm-Modell (pure TypeScript, no React/DOM): Stand + Diagrammwurzel +
