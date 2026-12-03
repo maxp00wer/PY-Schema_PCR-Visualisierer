@@ -1,0 +1,7 @@
+02.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZD99 001 COM                           Nachgeliefertes Unterschema
+ZD99 002 WPBP                          Nachgeliefert zweite Zeile
+
+--------------------------------------------------------------------------------
