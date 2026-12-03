@@ -113,3 +113,25 @@ _Avoid_: toter Aufruf, inaktiver Link
 **Querverweis**:
 Die Rückrichtung einer Beziehung: wo ein Schema, eine PCR, eine Lohnart oder eine Operation im Stand vorkommt.
 _Avoid_: Where-used, Verwendungsnachweis (nur als Langform)
+
+## Darstellung
+
+**Ablaufdiagramm**:
+Die Darstellung eines Schemas als Folge seiner Schemazeilen in Ausführungsreihenfolge. Klammern erscheinen als Gabelungen bzw. Rahmen.
+_Avoid_: Graph, Flowchart, Schemabaum
+
+**PCR-Aufrufbaum**:
+Die Darstellung einer PCR mit den PCRs, die sie per `PCY`/`GCY` aufruft, und deren Aufrufen.
+_Avoid_: PCR-Graph, Zyklusbaum
+
+**Aufklappen**:
+Im Diagramm den Inhalt eines aufgerufenen Objekts an der Stelle des Aufrufs einblenden: die Schemazeilen eines Unterschemas bzw. die von einer PCR aufgerufenen PCRs.
+_Avoid_: Expandieren, Öffnen, Drill-down
+
+**Aufrufpfad**:
+Die Kette der Aufrufe von der Wurzel eines Diagramms bis zu einer Stelle darin. Dasselbe Objekt kann über mehrere Aufrufpfade erscheinen, und jedes Vorkommen wird für sich auf- und zugeklappt.
+_Avoid_: Stack, Pfad (allein)
+
+**Rekursiver Aufruf**:
+Ein Aufruf eines Objekts, das schon im eigenen Aufrufpfad steht, z. B. eine PCR, die sich per `GCY` selbst aufruft. An dieser Stelle lässt es sich nicht aufklappen.
+_Avoid_: Zyklus, Schleife (das ist `LPBEG`/`LPEND`)

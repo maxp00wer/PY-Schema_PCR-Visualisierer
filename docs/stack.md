@@ -4,7 +4,7 @@
 
 - **Sprache / Laufzeit:** TypeScript (strict) / Node 22 LTS (nur Build und Tests, die App läuft im Browser)
 - **Framework:** Vite + React (Single-Page-App, kein Server-Rendering)
-- **Oberfläche:** Tailwind CSS v4 + shadcn/ui; Diagramme mit React Flow (`@xyflow/react`), Auto-Layout mit `@dagrejs/dagre`
+- **Oberfläche:** Tailwind CSS v4 + shadcn/ui; Diagramme mit React Flow (`@xyflow/react`), Layout des Ablaufdiagramms selbst berechnet (kein dagre, ADR 0003)
 - **Datenhaltung:** keine Server-Datenhaltung. Eingelesene Dateien liegen nur im Arbeitsspeicher des Browsers. Später (P2) optional IndexedDB.
 - **Login:** keins
 - **Tests:** Vitest (Unit, v. a. Parser) + Playwright 1.65.0 (E2E, Chromium; Version muss zum Factory-Image passen)
