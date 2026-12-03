@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { de } from '@/i18n/de'
 import type { Stand } from '@/model'
 import { DiagramActionsContext } from './diagram-actions'
+import { DiagramLegend } from './diagram-legend'
 import { buildDiagram } from './diagram-model'
 import {
   CommentNode,
@@ -97,6 +98,7 @@ function DiagramCanvas({ stand, root, expanded }: Omit<DiagramViewProps, 'onTogg
       className="[--xy-background-color:var(--background)] [--xy-edge-stroke:var(--muted-foreground)] [--xy-attribution-background-color:transparent] [&_.diagram-edge-deactivated_.react-flow\_\_edge-path]:[stroke-dasharray:4_4] [&_.react-flow\_\_edge-text]:fill-muted-foreground [&_.react-flow\_\_edge-text]:text-xs [&_.react-flow\_\_edge-textbg]:fill-background"
     >
       <ZoomControls />
+      <DiagramLegend />
     </ReactFlow>
   )
 }

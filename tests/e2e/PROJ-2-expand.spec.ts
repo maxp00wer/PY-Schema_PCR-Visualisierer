@@ -82,14 +82,20 @@ test('deactivated, missing and recursive calls are shown with text, symbol or ba
   // Deactivated call: still expandable, everything below it marked as under a deactivated call.
   const deactivated = node(page, /^023 COPY/)
   await expect(deactivated).toHaveAttribute('title', /deaktiviert/)
+  await expect(deactivated.getByText('deaktiviert', { exact: true })).toBeVisible()
   await deactivated.getByRole('button', { name: 'ZD20 aufklappen' }).click()
   const below = node(page, /^002 PIT\s+ZDP4/)
   await expect(below).toBeVisible()
   await expect(below).toHaveAttribute('title', /unter deaktiviertem Aufruf/)
+  // A symbol, not only the muted colour; the comment below the call carries it too.
+  const underDeactivated = 'unter deaktiviertem Aufruf'
+  await expect(below.getByTitle(underDeactivated, { exact: true })).toBeVisible()
+  await expect(node(page, /^001 COM.*Nur deaktiviert/).getByTitle(underDeactivated, { exact: true })).toBeVisible()
 
   // Missing Unterschema: warning symbol and text, no arrow.
   const missing = node(page, /^024 COPY/)
-  await expect(missing).toContainText('Fehlend')
+  // Exact: the line's own text „Fehlendes Unterschema“ must not count as the marker.
+  await expect(missing.getByText('Fehlend', { exact: true })).toBeVisible()
   await expect(missing.getByRole('button')).toHaveCount(0)
 
   // Recursion over several levels: ZDR0 → ZDR1 → ZDR2 → ZDR1.
@@ -97,7 +103,7 @@ test('deactivated, missing and recursive calls are shown with text, symbol or ba
   await node(page, /^002 COPY\s+ZDR1/).getByRole('button', { name: 'ZDR1 aufklappen' }).click()
   await node(page, /^001 COPY\s+ZDR2/).getByRole('button', { name: 'ZDR2 aufklappen' }).click()
   const recursive = node(page, /^002 COPY\s+ZDR1.*Zurueck/)
-  await expect(recursive).toContainText('Rekursion')
+  await expect(recursive.getByText('Rekursion', { exact: true })).toBeVisible()
   await expect(recursive.getByRole('button')).toHaveCount(0)
 })
 
