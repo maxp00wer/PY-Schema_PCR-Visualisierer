@@ -187,6 +187,9 @@ export const de = {
     /** Ergebnis `*`. */
     otherwise: 'sonst',
     noOperation: 'keine Operation',
+    /** Tooltip of the arrow (▾/▸) of an entry with children. */
+    collapse: 'Zuklappen',
+    expand: 'Aufklappen',
     /** Tooltip of a Fall: the Fundstellen of all its lines, one per line. */
     sources: (refs: readonly string[]) => ['Fundstellen:', ...refs].join('\n'),
   },
