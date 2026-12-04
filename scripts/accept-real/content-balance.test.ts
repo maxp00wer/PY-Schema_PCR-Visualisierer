@@ -48,7 +48,7 @@ describe('formatContentBalance', () => {
     expect(formatContentBalance(balance)).toEqual([
       '  Strukturbilanz – Aufrufe und PCRs:',
       '    Aufrufe: Schema → Schema 209, Schema → PCR 581, PCR → PCR 1.737, deaktiviert 12',
-      '    PCR → PCR-Kettentiefe max: 8, PCRs mit Selbstaufruf: 28',
+      '    PCR → PCR-Kettentiefe max (Aufrufe): 8, PCRs mit Selbstaufruf: 28',
       '    ESG-Zweige je PCR: 1 Zweig 1.500 PCRs, 3 Zweige 4 PCRs',
       '    Häufigste Funktionen (Top 15): PIT 120, COPY 99',
       '    Häufigste Operationen (Top 15): ADDWT 2.000',
@@ -63,7 +63,7 @@ describe('formatContentBalance', () => {
     expect(formatContentBalance(contentBalance(emptyStand()))).toEqual([
       '  Strukturbilanz – Aufrufe und PCRs:',
       '    Aufrufe: Schema → Schema 0, Schema → PCR 0, PCR → PCR 0, deaktiviert 0',
-      '    PCR → PCR-Kettentiefe max: 0, PCRs mit Selbstaufruf: 0',
+      '    PCR → PCR-Kettentiefe max (Aufrufe): 0, PCRs mit Selbstaufruf: 0',
       '    ESG-Zweige je PCR: keine PCRs',
       '    Häufigste Funktionen (Top 15): keine',
       '    Häufigste Operationen (Top 15): keine',
