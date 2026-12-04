@@ -5,7 +5,9 @@
  * App und macht Screenshots fester Ansichten, je hell und dunkel in 1440 und 375 px Breite.
  * Welche Schema/PCR eine Ansicht zeigt, kommt aus dem Stand des Imports (plan.ts); angesteuert
  * wird über die Oberfläche. Die Bilder landen in `accept-screenshots/` (gitignored), die Pfade
- * stehen am Ende des Laufs. Prüft nichts automatisch, die Bilder bewertet der Mensch.
+ * stehen am Ende des Laufs. Nach jedem Bild sucht die Überlauf- und Überlagerungserkennung (layout.ts)
+ * nach Text, der über seinen Platz läuft; Treffer werden aufgelistet, lassen den Lauf aber nicht
+ * scheitern. Die Bilder bewertet der Mensch.
  * Ohne Dateien wird der Lauf übersprungen.
  */
 import { readFileSync } from 'node:fs'

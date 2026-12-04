@@ -1,0 +1,9 @@
+04.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZTL0 001 COM                           Lange Schemazeile mit Text bis Spalte 80
+ZTL0 002 PIT   ZL01 GEN                PCR mit sechs Operationen in jeder Zeile
+ZL01*****         DVWTCL 01
+ZL01*****0       1 ADDWT *   ELIMI *   RESET RA  ZERO= N   ADDWT /001ADDWT /002
+ZL01*****1       1 NUM=      RTE=      MULTINRA  ADDWT *   ELIMI *   RESET RA
+ZTL0 003 COM                           Zweite lange Zeile mit Text bis Spalte 80
