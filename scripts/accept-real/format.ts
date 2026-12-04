@@ -1,0 +1,56 @@
+import type { ContentBalance, Longest } from './content-balance'
+import type { Frequency } from './count'
+import type { StructureBalance } from './structure-balance'
+
+/** German number format for the console (`19.470`, `22,5`). */
+const formatNumber = (n: number) => n.toLocaleString('de-DE')
+
+/** The Schemastruktur part of the Strukturbilanz as indented console lines (one export). */
+export function formatStructureBalance(balance: StructureBalance): string[] {
+  const { mainSchemas, linesPerSchema: spread, maxBracketDepth, multiCalledSchemas } = balance
+  return [
+    '  Strukturbilanz – Schemastruktur:',
+    ...(mainSchemas.length === 0
+      ? ['    Hauptschemen: keine']
+      : mainSchemas.map(
+          (m) =>
+            `    Hauptschema ${m.name}: COPY-Tiefe ${formatNumber(m.copyDepth)}, vollständig aufgeklappt ${formatNumber(m.expandedLines)} Zeilen`,
+        )),
+    spread
+      ? `    Zeilen je Schema: min ${formatNumber(spread.min)}, Median ${formatNumber(spread.median)}, max ${formatNumber(spread.max)}`
+      : '    Zeilen je Schema: keine Schemen',
+    `    Klammertiefe max: ${formatNumber(maxBracketDepth)}`,
+    `    Mehrfach aufgerufene Unterschemen (Top 10): ${
+      multiCalledSchemas.map((s) => `${s.name} ${formatNumber(s.callingLines)}`).join(', ') || 'keine'
+    }`,
+  ]
+}
+
+const frequencies = (list: readonly Frequency[]) => list.map((f) => `${f.name} ${formatNumber(f.count)}`).join(', ') || 'keine'
+
+const longest = (l: Longest | undefined, none: string) =>
+  l ? `${formatNumber(l.length)} Zeichen (${l.object}, ${l.source.fileName} Z. ${l.source.line})` : none
+
+/** The Aufrufe-und-PCRs part of the Strukturbilanz as indented console lines (one export). */
+export function formatContentBalance(balance: ContentBalance): string[] {
+  const { calls, pcrs, frequent, longest: lengths } = balance
+  return [
+    '  Strukturbilanz – Aufrufe und PCRs:',
+    `    Aufrufe: Schema → Schema ${formatNumber(calls.schemaToSchema)}, Schema → PCR ${formatNumber(calls.schemaToPcr)}, PCR → PCR ${formatNumber(calls.pcrToPcr)}, deaktiviert ${formatNumber(calls.deactivated)}`,
+    `    PCR → PCR-Kettentiefe max: ${formatNumber(pcrs.maxChainDepth)}, PCRs mit Selbstaufruf: ${formatNumber(pcrs.selfCalling)}`,
+    `    ESG-Zweige je PCR: ${
+      pcrs.branchesPerPcr
+        .map(
+          (b) =>
+            `${formatNumber(b.branches)} ${b.branches === 1 ? 'Zweig' : 'Zweige'} ${formatNumber(b.pcrs)} ${b.pcrs === 1 ? 'PCR' : 'PCRs'}`,
+        )
+        .join(', ') || 'keine PCRs'
+    }`,
+    `    Häufigste Funktionen (Top 15): ${frequencies(frequent.functions)}`,
+    `    Häufigste Operationen (Top 15): ${frequencies(frequent.operations)}`,
+    `    Häufigste Lohnarten (Top 15): ${frequencies(frequent.wageTypes)}`,
+    `    Längste Schemazeile: ${longest(lengths.schemaLine, 'keine')}`,
+    `    Längste PCR-Zeile: ${longest(lengths.pcrLine, 'keine')}`,
+    `    Längster Text: ${longest(lengths.text, 'keiner')}`,
+  ]
+}

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { devServer } from './playwright.shared.ts'
 
 const PORT = Number(process.env.E2E_PORT ?? 4173)
 
@@ -13,9 +14,5 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    command: `npx vite --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: devServer(PORT),
 })

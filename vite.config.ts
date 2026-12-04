@@ -14,7 +14,8 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['src/**/*.test.{ts,tsx}'],
+    // scripts/accept-real.test.ts is not here: it runs only via `npm run accept:real`.
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/accept-real/**/*.test.ts', 'scripts/accept-real-ui/**/*.test.ts'],
     environment: 'node',
   },
 })
