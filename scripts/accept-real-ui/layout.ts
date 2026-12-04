@@ -13,7 +13,11 @@
  * mit „…“ und `sr-only`) laufen nicht über, ihr verdeckter Text überlagert nichts. Unsichtbares
  * (visibility hidden, keine Fläche) zählt nicht. Überlagerungen werden nur innerhalb derselben
  * Ebene gesucht: Was in einem `position: fixed`-Element liegt (Toasts, Dialoge), liegt absichtlich
- * über der Seite.
+ * über der Seite. Ebenso die Bedienelemente des Ablaufdiagramms (#41): Alles, was React Flow als Panel
+ * (`.react-flow__panel`: Hinweis „React Flow“, Zoom-Knöpfe, Legende) über die Leinwand legt, ist eine
+ * eigene Ebene; der Leinwand-Inhalt läuft beim Verschieben absichtlich darunter durch. Texte innerhalb
+ * der Leinwand (z. B. zwei Zeilen eines Knotens) liegen dagegen in derselben Ebene wie die übrige Seite
+ * und werden weiter verglichen.
  *
  * Genutzt von `accept:real:ui` (accept-real-ui.spec.ts) und vom E2E-Test tests/e2e/PROJ-34-layout-check.spec.ts.
  */
@@ -114,8 +118,10 @@ function detect(root: Element): LayoutProblem[] {
     }
     return empty(box) ? null : box
   }
+  /** The layer an element lies in: its nearest `position: fixed` ancestor or React Flow panel, else the page. */
   const layer = (el: Element) => {
-    for (let a: Element | null = el; a; a = a.parentElement) if (getComputedStyle(a).position === 'fixed') return a
+    for (let a: Element | null = el; a; a = a.parentElement)
+      if (getComputedStyle(a).position === 'fixed' || a.classList.contains('react-flow__panel')) return a
     return null
   }
 
