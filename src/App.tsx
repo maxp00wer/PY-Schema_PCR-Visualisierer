@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Toaster } from '@/components/ui/sonner'
@@ -11,16 +11,51 @@ import { ResetButton } from '@/features/import/reset-button'
 import type { Selection } from '@/features/import/selection'
 import { useImport } from '@/features/import/use-import'
 import { useWindowDrop } from '@/features/import/use-window-drop'
+import type { DiagramRoot, ExpansionState } from '@/features/schema-graph'
+import { DiagramView } from '@/features/schema-graph/diagram-view'
+import { useExpansionStates } from '@/features/schema-graph/use-expansion'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import { isEmptyStand } from '@/model'
 
 export default function App() {
   const { stand, addFiles, reset } = useImport()
+  /** Diagrammwurzel (centre) and Detailauswahl (right column) are separate. */
+  const [root, setRoot] = useState<DiagramRoot>()
   const [selection, setSelection] = useState<Selection>()
+  /** Entry the overview opens its group for (set by „Als Diagramm öffnen“). */
+  const [reveal, setReveal] = useState<Selection>()
+  /** Klappzustand per Diagrammwurzel for the session. */
+  const { expansionOf, updateExpansion, clear: clearExpansion } = useExpansionStates()
+  const changeExpansion = useCallback(
+    (update: (state: ExpansionState) => ExpansionState) => root && updateExpansion(root, update),
+    [root, updateExpansion],
+  )
   const empty = isEmptyStand(stand)
   const dragging = useWindowDrop(addFiles)
   const showDiagnoses = !empty && selection?.kind === 'diagnoses'
+  const showDiagram = !empty && !showDiagnoses && root !== undefined
+
+  // After an import without a chosen root, the first main schema becomes root and Detailauswahl.
+  const firstMain = stand.mainSchemas.at(0)
+  if (root === undefined && firstMain !== undefined) {
+    setRoot({ kind: 'schema', name: firstMain })
+    setSelection({ kind: 'schema', name: firstMain })
+  }
+
+  // The overview sets both for a schema or PCR; export and diagnoses only change the Detailauswahl.
+  const select = (next: Selection) => {
+    if (next.kind === 'schema' || next.kind === 'pcr') setRoot({ kind: next.kind, name: next.name })
+    setSelection(next)
+  }
+
+  // „Als Diagramm öffnen“: the object becomes the root and stays the Detailauswahl, so the overview marks it.
+  const openAsDiagram = (next: DiagramRoot) => {
+    const opened: Selection = { kind: next.kind, name: next.name }
+    setRoot(next)
+    setSelection(opened)
+    setReveal(opened)
+  }
 
   return (
     <div className="flex h-screen flex-col">
@@ -35,7 +70,10 @@ export default function App() {
           {!empty && (
             <ResetButton
               onConfirm={() => {
+                setRoot(undefined)
                 setSelection(undefined)
+                setReveal(undefined)
+                clearExpansion()
                 reset()
               }}
             />
@@ -49,14 +87,15 @@ export default function App() {
           {empty ? (
             <p className="text-xs text-muted-foreground">{de.shell.emptyNavigation}</p>
           ) : (
-            <OverviewTree stand={stand} selection={selection} onSelect={setSelection} />
+            <OverviewTree stand={stand} selection={selection} onSelect={select} reveal={reveal} />
           )}
         </aside>
 
         <main
           aria-label={de.shell.diagram}
           className={cn(
-            'flex min-w-0 flex-1 p-4 md:overflow-auto md:p-6',
+            'flex min-w-0 flex-1',
+            showDiagram ? 'md:min-h-0' : 'p-4 md:overflow-auto md:p-6',
             showDiagnoses ? 'items-start justify-center' : 'items-center justify-center',
           )}
         >
@@ -64,13 +103,21 @@ export default function App() {
             <EmptyState onFiles={addFiles} />
           ) : showDiagnoses ? (
             <DiagnosesList stand={stand} current={selection.index} />
+          ) : showDiagram ? (
+            <DiagramView
+              stand={stand}
+              root={root}
+              expanded={expansionOf(root)}
+              onExpansionChange={changeExpansion}
+              onSelect={setSelection}
+            />
           ) : (
             <p className="max-w-md text-center text-sm text-muted-foreground">{de.diagramPlaceholder}</p>
           )}
         </main>
 
         <aside aria-label={de.shell.details} className="shrink-0 border-t bg-card p-3 md:w-[400px] md:overflow-auto md:border-t-0 md:border-l">
-          <DetailPanel stand={stand} selection={selection} />
+          <DetailPanel stand={stand} selection={selection} onOpenAsDiagram={openAsDiagram} />
         </aside>
       </div>
       {dragging && (

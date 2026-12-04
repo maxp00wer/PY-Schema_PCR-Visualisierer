@@ -1,0 +1,62 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZD00 001 COM                           Ablaufdiagramm, synthetisches Hauptschema
+ZD00 002 COM                           Kommentarkopf zweite Zeile
+ZD00 003 **                            Kommentarkopf dritte Zeile
+ZD00 004 BLOCK BEG                     Vorbereitung
+ZD00 005 COPY  ZD10                    Erster Aufruf des Unterschemas
+ZD10 001 COM                           Mehrfach aufgerufenes Unterschema
+ZD10 002 WPBP                          Arbeitsplatz und Basisbezuege
+ZD10 003 PIT   ZDP5 GEN                PCR ohne weitere Aufrufe
+ZDP5*****          ADDWT*
+ZD00 006 BLOCK BEG                     Innerer Block
+ZD00 007 PRINT NP   IT                 Druck im inneren Block mit langem Text
+ZD00 008 BLOCK END
+ZD00 009 BLOCK END
+ZD00 010
+ZD00 011 IF    ZDP1                    Bedingung ueber PCR
+ZDP1*****          ADDWT*    PCY ZDP5
+ZD00 012 PIT   ZDP2 GEN                PCY-Kette ueber drei Stufen
+ZDP2*****          PCY ZDP3
+ZDP21****          ADDWT*    PCY ZDP3
+--------------------------------------------------------------------------------
+ZDP3*****          PCY ZDP4
+ZDP4*****          ADDWT*
+ZD00 013 ELSE                          Sonst-Zweig
+ZD00 014 COPY  ZD10                    Zweiter Aufruf des Unterschemas
+ZD10 001 COM                           Mehrfach aufgerufenes Unterschema
+ZD10 002 WPBP                          Arbeitsplatz und Basisbezuege
+ZD10 003 PIT   ZDP5 GEN                PCR ohne weitere Aufrufe
+ZDP5*****          ADDWT*
+ZD00 015 ENDIF                         Ende Bedingung
+ZD00 016 IF    ZDP5                    Bedingung ohne Sonst-Zweig
+ZDP5*****          ADDWT*
+ZD00 017 ACTIO ZDP6 GEN                PCR ruft sich selbst per GCY
+ZDP6*****          ADDWT*    GCY ZDP6
+ZD00 018 ENDIF
+ZD00 019 LPBEG IT                      Schleife ueber Zeitraeume
+ZD00 020 ZKUN  ZDPA ZDPB               Kundenfunktion mit zwei PCRs
+ZDPA*****          ADDWT*
+ZDPB*****          PCY ZDP7
+ZDP7*****          PCY ZDP8
+ZDP8*****          GCY ZDP7
+ZD00 021 LPEND
+ZD00 022
+ZD00 023 COPY  ZD20                *   Deaktiviertes Unterschema
+ZD20 001 COM                           Nur deaktiviert gerufen
+ZD20 002 PIT   ZDP4 GEN                Aufruf unter deaktiviertem Aufruf
+ZDP4*****          ADDWT*
+ZD00 024 COPY  ZD99                    Fehlendes Unterschema
+ZD00 025 PIT   ZDP9 GEN                Fehlende PCR
+ZD00 026 **                            Abschluss
+ZD00 027 PRINT NP   RT             *   Deaktivierte Zeile ohne Aufruf
+ZD00 028 COPY  ZD50                    Unterschema mit defekten Klammern
+ZD50 001 BLOCK BEG                     Nie geschlossen
+ZD50 002 IF    ZDP5                    Bedingung ohne ENDIF
+ZDP5*****          ADDWT*
+ZD50 003 WPBP
+ZD50 004 ELSE
+ZD50 005 PRINT NP   IT
+
+--------------------------------------------------------------------------------

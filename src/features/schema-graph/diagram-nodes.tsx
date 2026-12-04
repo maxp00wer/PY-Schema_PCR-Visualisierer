@@ -1,0 +1,394 @@
+import { BaseEdge, Handle, Position, type EdgeProps, type NodeProps } from '@xyflow/react'
+import { Ban, ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, CircleOff, Diamond, Repeat, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { TypeBadge } from '@/components/type-badge'
+import { Button } from '@/components/ui/button'
+import { de } from '@/i18n/de'
+import { cn } from '@/lib/utils'
+import { NODE_FOCUS_RING, useDiagramActions, useNodeFocus } from './diagram-actions'
+import {
+  callTarget,
+  type DiagramFlowNode,
+  expandTargetName,
+  type FrameFlowNode,
+  frameLabel,
+  frameTitle,
+  HANDLE,
+  nodeLabel,
+  pcrSummary,
+} from './flow-nodes'
+import { LAYOUT } from './layout'
+import { lineLabel } from './line-label'
+import type { DiagramNode } from './types'
+
+/** Invisible handles: edges attach at the top and bottom centre, nothing can be connected by hand. */
+function Handles() {
+  return (
+    <>
+      <Handle type="target" position={Position.Top} isConnectable={false} className="invisible" />
+      <Handle type="source" position={Position.Bottom} isConnectable={false} className="invisible" />
+    </>
+  )
+}
+
+/** Root of an Ablaufdiagramm: badge SCH (Hauptschema) or USC, name and text. */
+export function SchemaNode({ data }: NodeProps<DiagramFlowNode>) {
+  const { node, text } = data
+  const focus = useNodeFocus(node)
+  const label = nodeLabel(node, text)
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      title={label}
+      {...focus}
+      className={cn('flex h-full w-full items-center gap-2 rounded-md border border-el-schema bg-card px-3', NODE_FOCUS_RING)}
+    >
+      <TypeBadge type={node.flags.main ? 'schema' : 'subSchema'} />
+      <span className="font-mono text-[13px] font-semibold">{node.schema}</span>
+      <span className="truncate text-sm text-muted-foreground">{text}</span>
+      <Handles />
+    </div>
+  )
+}
+
+/**
+ * PCR-Knoten (root of a PCR-Aufrufbaum or a called PCR): Aufklapp-Pfeil, badge, name,
+ * „n Zweige“ and „n Aufrufe“, markers for missing and recursive PCRs.
+ */
+export function PcrNode({ data }: NodeProps<DiagramFlowNode>) {
+  const { node } = data
+  const focus = useNodeFocus(node)
+  const label = nodeLabel(node, '')
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      title={label}
+      {...focus}
+      className={cn(
+        NODE_FOCUS_RING,
+        'flex h-full w-full items-center gap-1.5 rounded-md border border-el-pcr bg-card pr-2 pl-0.5',
+        node.flags.missing && 'border-warning',
+        dimmed(node),
+      )}
+    >
+      <ExpandToggle node={node} target={node.pcr ?? ''} />
+      <TypeBadge type="pcr" />
+      <span className={cn('font-mono text-[13px] font-semibold', node.flags.missing && 'text-warning')}>{node.pcr}</span>
+      <span className="ml-auto flex shrink-0 items-center gap-2">
+        {pcrSummary(node).map((text) => (
+          <span key={text} className="text-xs text-muted-foreground">
+            {text}
+          </span>
+        ))}
+        <StatusMarkers flags={node.flags} />
+        <NodeActions node={node} />
+      </span>
+      <Handles />
+    </div>
+  )
+}
+
+/** Prozessknoten: one schema line in a mono row of fixed width; long content is cut (full text in the tooltip). */
+export function ProcessNode({ data }: NodeProps<DiagramFlowNode>) {
+  const { node } = data
+  const focus = useNodeFocus(node)
+  const label = nodeLabel(node, '')
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      title={label}
+      {...focus}
+      className={cn(
+        NODE_FOCUS_RING,
+        'flex h-full w-full items-center gap-1.5 rounded-md border bg-background pr-2 pl-0.5',
+        node.flags.deactivated && 'border-dashed text-muted-foreground',
+        node.flags.missing && 'border-warning',
+        dimmed(node),
+      )}
+    >
+      <LineContent node={node} />
+      <Handles />
+    </div>
+  )
+}
+
+/** Gedämpft below a deactivated call. */
+const dimmed = (node: { readonly flags: DiagramNode['flags'] }) =>
+  node.flags.underDeactivated && 'text-muted-foreground opacity-70'
+
+/**
+ * Content of a process or decision node: Aufklapp-Pfeil (only if expandable; the slot is
+ * kept so the lines stay aligned), badge of the call target, the line with the target
+ * highlighted in its type colour, markers for missing and recursive calls.
+ */
+function LineContent({ node, icon }: { node: DiagramNode; icon?: ReactNode }) {
+  const target = callTarget(node)
+  const text = lineLabel(node.lines[0])
+  // The target is printed in the parameters, after line number and function.
+  const at = target ? text.indexOf(target.name, 10) : -1
+  return (
+    <>
+      <ExpandToggle node={node} target={expandTargetName(node)} />
+      {icon}
+      {target && <TypeBadge type={target.kind === 'schema' ? 'subSchema' : 'pcr'} />}
+      <code className="min-w-0 flex-1 truncate font-mono text-[13px] whitespace-pre">
+        {at < 0 ? (
+          text
+        ) : (
+          <>
+            {text.slice(0, at)}
+            <span className={cn('font-semibold', target?.kind === 'schema' ? 'text-el-schema' : 'text-el-pcr')}>
+              {target?.name}
+            </span>
+            {text.slice(at + (target?.name.length ?? 0))}
+          </>
+        )}
+      </code>
+      <StatusMarkers flags={node.flags} />
+      <NodeActions node={node} />
+    </>
+  )
+}
+
+/**
+ * Actions of a node with an Aufgeklappte Gruppe (an expanded call, the root of a PCR-Aufrufbaum):
+ * „eine Ebene tiefer aufklappen“ and „alles darunter zuklappen“.
+ */
+function NodeActions({ node }: { node: DiagramNode }) {
+  const { expandLevel, collapseBelow } = useDiagramActions()
+  const open = node.flags.expanded || (node.kind === 'pcr' && node.path.length === 0 && node.flags.calling)
+  if (!open) return null
+  const actions = [
+    { label: de.diagramView.expandLevel, icon: ChevronsDown, run: expandLevel },
+    { label: de.diagramView.collapseBelow, icon: ChevronsUp, run: collapseBelow },
+  ]
+  return (
+    <span className="flex shrink-0">
+      {actions.map(({ label, icon: Icon, run }) => (
+        <Button
+          key={label}
+          variant="ghost"
+          size="icon-xs"
+          aria-label={label}
+          title={label}
+          className="nodrag nopan pointer-events-auto"
+          onClick={(event) => {
+            event.stopPropagation()
+            run(node)
+          }}
+        >
+          <Icon aria-hidden />
+        </Button>
+      ))}
+    </span>
+  )
+}
+
+/** Aufklapp-Pfeil: expands only via this button, never via a click on the node. */
+function ExpandToggle({ node, target }: { node: DiagramNode; target: string }) {
+  const { toggle } = useDiagramActions()
+  const key = node.expansionKey
+  if (key === undefined) return <span aria-hidden className="size-6 shrink-0" />
+  const expanded = node.flags.expanded
+  const label = expanded ? de.diagramView.collapse(target) : de.diagramView.expand(target)
+  const Icon = expanded ? ChevronDown : ChevronRight
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={label}
+      aria-expanded={expanded}
+      title={label}
+      className="nodrag nopan pointer-events-auto shrink-0"
+      onClick={(event) => {
+        event.stopPropagation()
+        toggle(key)
+      }}
+    >
+      <Icon aria-hidden />
+    </Button>
+  )
+}
+
+/**
+ * Status of a node beyond colour and line style: deaktiviert, fehlend and Rekursion as
+ * symbol plus text, „unter deaktiviertem Aufruf“ as a symbol (name in its tooltip).
+ */
+export function StatusMarkers({ flags }: { flags: Partial<DiagramNode['flags']> }) {
+  return (
+    <>
+      {flags.deactivated && <Marker icon={CircleOff} text={de.diagramView.deactivated} />}
+      {!flags.deactivated && flags.underDeactivated && <UnderDeactivatedMarker />}
+      {flags.missing && <Marker icon={TriangleAlert} text={de.diagramView.missing} className="text-warning" />}
+      {flags.recursive && <Marker icon={RotateCcw} text={de.diagramView.recursive} />}
+    </>
+  )
+}
+
+/** Symbol of everything below a deactivated call (the muted colour alone would not tell). */
+function UnderDeactivatedMarker() {
+  const text = de.diagramView.underDeactivated
+  return (
+    <span role="img" aria-label={text} title={text} className="flex shrink-0 items-center">
+      <Ban aria-hidden className="size-3.5" />
+    </span>
+  )
+}
+
+/** Symbol plus text, so a status is not marked by colour alone. */
+function Marker({ icon: Icon, text, className }: { icon: LucideIcon; text: string; className?: string }) {
+  return (
+    <span className={cn('flex shrink-0 items-center gap-1 text-xs', className)}>
+      <Icon aria-hidden className="size-3.5" />
+      {text}
+    </span>
+  )
+}
+
+/** Kommentarknoten: consecutive COM/** lines, muted and without border. */
+export function CommentNode({ data }: NodeProps<DiagramFlowNode>) {
+  const { node } = data
+  const focus = useNodeFocus(node)
+  const label = nodeLabel(node, '')
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      title={label}
+      {...focus}
+      className={cn('flex h-full w-full items-center gap-1.5 rounded-md px-2 text-muted-foreground', NODE_FOCUS_RING, dimmed(node))}
+    >
+      <span className="flex min-w-0 flex-1 flex-col">
+        {node.lines.map((line) => (
+          <code key={line.lineNo} className="truncate font-mono text-[13px] leading-[18px] whitespace-pre">
+            {lineLabel(line)}
+          </code>
+        ))}
+      </span>
+      <StatusMarkers flags={node.flags} />
+      <Handles />
+    </div>
+  )
+}
+
+/** Entscheidungsknoten: the `IF` line with its condition; the Nein-Pfad leaves on the right. */
+export function DecisionNode({ data }: NodeProps<DiagramFlowNode>) {
+  const { node } = data
+  const focus = useNodeFocus(node)
+  const label = nodeLabel(node, '')
+  const unclosed = node.flags.unclosed
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      title={label}
+      {...focus}
+      className={cn(
+        NODE_FOCUS_RING,
+        'flex h-full w-full items-center gap-1.5 rounded-md border border-el-function bg-background pr-2 pl-0.5',
+        node.flags.deactivated && 'border-dashed text-muted-foreground',
+        (unclosed || node.flags.missing) && 'border-warning',
+        unclosed && 'border-dashed',
+        dimmed(node),
+      )}
+    >
+      <LineContent node={node} icon={<Diamond aria-hidden className="size-3.5 shrink-0 text-el-function" />} />
+      {unclosed && <UnclosedMarker className="ml-auto" />}
+      <Handle type="target" position={Position.Top} isConnectable={false} className="invisible" />
+      <Handle type="source" position={Position.Bottom} isConnectable={false} className="invisible" />
+      <Handle id={HANDLE.no} type="source" position={Position.Right} isConnectable={false} className="invisible" />
+    </div>
+  )
+}
+
+/** Zusammenführung at `ENDIF`: a small marker, the `ENDIF` text in small print left of it (the Nein-Pfad comes in from the right). */
+export function MergeNode({ data }: NodeProps<DiagramFlowNode>) {
+  const { node } = data
+  const focus = useNodeFocus(node)
+  const label = nodeLabel(node, '')
+  const text = node.lines[0]?.text ?? ''
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      title={label}
+      {...focus}
+      className={cn('relative h-full w-full rounded-md', NODE_FOCUS_RING, dimmed(node))}
+    >
+      <span
+        className={cn(
+          'absolute top-1/2 left-1/2 size-3 -translate-1/2 rounded-full border-2 border-muted-foreground bg-background',
+          node.flags.underDeactivated && 'border-dashed',
+        )}
+      />
+      {text && (
+        <span className="absolute top-1/2 right-[calc(50%+16px)] max-w-[calc(50%-16px)] -translate-y-1/2 truncate text-xs text-muted-foreground">
+          {text}
+        </span>
+      )}
+      <Handle type="target" position={Position.Top} isConnectable={false} className="invisible" />
+      {/* The Nein-Pfad comes in from the right, right next to the marker (6px = MERGE_NO_OFFSET in flow-nodes.ts). */}
+      <Handle
+        id={HANDLE.no}
+        type="target"
+        position={Position.Right}
+        isConnectable={false}
+        className="invisible !right-auto !left-[calc(50%+6px)]"
+      />
+      <Handle type="source" position={Position.Bottom} isConnectable={false} className="invisible" />
+    </div>
+  )
+}
+
+/** Rahmen around `BLOCK BEG`/`END` or a Schleife (`LPBEG`/`LPEND`): title bar, content shows through. */
+export function FrameNode({ data }: NodeProps<FrameFlowNode>) {
+  const { frame } = data
+  const label = frameLabel(frame)
+  const unclosed = frame.flags.unclosed
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      title={label}
+      className={cn(
+        'h-full w-full rounded-md border',
+        frame.kind === 'loop' ? 'border-el-function' : 'border-border',
+        unclosed && 'border-dashed border-warning',
+        dimmed(frame),
+      )}
+    >
+      {/* h-7 = LAYOUT.frameHeader */}
+      <div className="flex h-7 items-center gap-1.5 px-2 text-xs">
+        {frame.kind === 'loop' && <Repeat aria-hidden className="size-3.5 shrink-0 text-el-function" />}
+        <span className="truncate font-medium text-muted-foreground">{frameTitle(frame)}</span>
+        {unclosed && <UnclosedMarker className="ml-auto" />}
+        <span className={cn('flex shrink-0', !unclosed && 'ml-auto')}>
+          <StatusMarkers flags={frame.flags} />
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/** Warning symbol plus text: a Klammer without end is not marked by colour alone. */
+export function UnclosedMarker({ className }: { className?: string }) {
+  return <Marker icon={TriangleAlert} text={de.diagramView.unclosed} className={cn('text-warning', className)} />
+}
+
+/** Rücksprungkante of a Schleife: from the end of the content around the left back into the first node. */
+export function LoopEdge({ sourceX, sourceY, targetX, targetY, markerEnd, style }: EdgeProps) {
+  const left = targetX - LAYOUT.nodeWidth / 2 - LAYOUT.frameIndent / 2
+  const step = LAYOUT.gap / 2
+  const path = [
+    `M ${sourceX} ${sourceY}`,
+    `V ${sourceY + step}`,
+    `H ${left}`,
+    `V ${targetY - step}`,
+    `H ${targetX}`,
+    `V ${targetY}`,
+  ].join(' ')
+  return <BaseEdge path={path} markerEnd={markerEnd} style={style} />
+}

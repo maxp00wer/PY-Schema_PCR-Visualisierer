@@ -1,0 +1,11 @@
+01.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZDR0 001 COM                           Rekursion ueber mehrere Ebenen
+ZDR0 002 COPY  ZDR1                    Erste Ebene
+ZDR1 001 COPY  ZDR2                    Zweite Ebene
+ZDR2 001 WPBP                          Arbeitsplatz und Basisbezuege
+ZDR2 002 COPY  ZDR1                    Zurueck zur ersten Ebene
+ZDR0 003 PRINT NP   IT                 Nach der Rekursion
+
+--------------------------------------------------------------------------------

@@ -17,7 +17,7 @@ export const de = {
     diagram: 'Diagramm',
     details: 'Details',
     emptyNavigation: 'Noch keine Datei geladen.',
-    emptyDetails: 'Element in der Übersicht auswählen, um Details zu sehen.',
+    emptyDetails: 'Element in der Übersicht oder im Diagramm auswählen, um Details zu sehen.',
   },
   emptyState: {
     title: 'RPDASC00-Export hierher ziehen',
@@ -37,7 +37,58 @@ export const de = {
     confirm: 'Neu beginnen',
   },
   dropOverlay: 'Dateien loslassen, um sie zum Stand hinzuzufügen',
-  diagramPlaceholder: 'Hier erscheint später das Ablaufdiagramm. Wähle links ein Schema oder eine PCR aus.',
+  diagramPlaceholder: 'Wähle links ein Schema oder eine PCR aus, um das Ablaufdiagramm zu sehen.',
+  diagramView: {
+    label: 'Ablaufdiagramm',
+    zoomIn: 'Zoom +',
+    zoomOut: 'Zoom −',
+    fit: 'Einpassen',
+    /** Labels of the paths of a Gabelung. */
+    yes: 'ja',
+    no: 'nein',
+    /** Title of a Rahmen around `LPBEG`/`LPEND`. */
+    loop: 'Schleife',
+    /** Tooltip and marker of a Klammer without end. */
+    unclosed: 'Klammer nicht geschlossen',
+    /** Aufklapp-Pfeil of a calling line (target: name of the called schema or PCR). */
+    expand: (target: string) => `${target} aufklappen`,
+    collapse: (target: string) => `${target} zuklappen`,
+    /** Actions of an expanded node: open the direct calls below it, collapse everything below it. */
+    expandLevel: 'Eine Ebene tiefer aufklappen',
+    collapseBelow: 'Alles darunter zuklappen',
+    /** Marker of a call of a Fehlendes Objekt. */
+    missing: 'Fehlend',
+    /** Marker of a Rekursiver Aufruf. */
+    recursive: 'Rekursion',
+    /** Tooltip addition of a deactivated line and of everything below a deactivated call. */
+    deactivated: 'deaktiviert',
+    underDeactivated: 'unter deaktiviertem Aufruf',
+    /** PCR node: number of ESG branches (shown only if more than one). */
+    branches: (n: number) => `${n} Zweige`,
+    /** PCR node: number of lines of the calling PCR that call it (shown only if more than one). */
+    calls: (n: number) => `${n} Aufrufe`,
+  },
+  /** Legende of the diagram (top right, starts collapsed). */
+  legend: {
+    toggle: 'Legende',
+    /** Badges: what the short code stands for. */
+    mainSchema: 'Hauptschema',
+    subSchema: 'Unterschema',
+    pcr: 'Personalrechenregel',
+    function: 'Funktion',
+    /** Explanations next to the examples of the states. */
+    deactivated: 'Zeile in Spalte D mit * abgeschaltet',
+    underDeactivated: 'läuft nicht, weil der Aufruf deaktiviert ist',
+    missing: 'Objekt fehlt im Stand, nicht aufklappbar',
+    unclosed: 'Klammer ohne Ende, reicht bis zum Schemaende',
+    recursive: 'steht schon im Aufrufpfad, nicht aufklappbar',
+    /** Examples and explanations of the structures. */
+    frame: 'Rahmen',
+    frameHint: 'BLOCK BEG … END',
+    loopHint: 'LPBEG … LPEND, mit Rücksprungpfeil',
+    decision: 'Gabelung',
+    decisionHint: 'IF … ELSE … ENDIF, Pfade „ja“ und „nein“',
+  },
   import: {
     summary: (c: { exports: number; schemas: number; pcrs: number; diagnoses: number }) =>
       [
@@ -75,6 +126,7 @@ export const de = {
     schema: { short: 'SCH', long: 'Schema' },
     subSchema: { short: 'USC', long: 'Unterschema' },
     pcr: { short: 'PCR', long: 'PCR' },
+    function: { short: 'FKT', long: 'Funktion' },
   },
   diagnosisKinds: {
     'unknown-line': 'Unbekannte Zeile',
@@ -98,6 +150,10 @@ export const de = {
     lines: 'Zeilen',
     sourceRef: (fileName: string, line: number) => `${fileName}:${line}`,
     deactivated: 'deaktiviert',
+    /** Makes the shown schema or PCR the new Diagrammwurzel. */
+    openAsDiagram: 'Als Diagramm öffnen',
+    /** PCR-Knoten called by a PCR: the lines of the calling PCR that call it. */
+    calledFrom: (pcr: string) => `Aufgerufen aus ${pcr}`,
     missing: {
       status: 'Fehlt im Stand',
       callers: 'Aufrufer',
