@@ -63,30 +63,37 @@ export function DetailPanel({
 
 function Source({ source }: { source: SourceRef }) {
   return (
-    <span className="shrink-0 font-mono text-xs text-muted-foreground">
+    <span className="ml-auto max-w-full shrink-0 text-right font-mono text-xs [overflow-wrap:anywhere] text-muted-foreground">
       {de.detail.sourceRef(source.fileName, source.line)}
     </span>
   )
 }
 
-/** One line of the detail column: original line in mono (tabs kept), optional tag, Fundstelle. Deactivated lines are muted. */
+/**
+ * One line of the detail column: original line in mono (tabs kept), optional tag, Fundstelle. Deactivated lines are muted.
+ * A line too long for the column is cut with „…“ so it never runs under the Fundstelle; the tooltip shows the full line
+ * (plus `hint`, e.g. the deactivated hint). The raw line keeps a minimum width: if the Fundstelle (long file name) does
+ * not fit beside it, the Fundstelle wraps to its own right-aligned line below, and breaks inside itself if it is wider
+ * than the column.
+ */
 function SourceRow({
   text,
   source,
   deactivated = false,
   tag,
-  title,
+  hint,
   current = false,
 }: {
   text: string
   source: SourceRef
   deactivated?: boolean
   tag?: string
-  title?: string
+  hint?: string
   /** The highlighted Schemazeile: marked and scrolled into view. */
   current?: boolean
 }) {
   const ref = useRef<HTMLLIElement>(null)
+  const line = text.trimEnd()
   useEffect(() => {
     if (current) ref.current?.scrollIntoView({ block: 'center' })
   }, [current])
@@ -95,13 +102,13 @@ function SourceRow({
       ref={ref}
       aria-current={current || undefined}
       className={cn(
-        'flex items-baseline gap-3 py-0.5',
+        'flex flex-wrap items-baseline gap-x-3 py-0.5',
         deactivated && 'text-muted-foreground',
         current && '-mx-1 rounded-sm bg-accent px-1 text-accent-foreground',
       )}
-      title={title}
+      title={hint ? `${line}\n${hint}` : line}
     >
-      <code className="min-w-0 flex-1 font-mono text-[13px] whitespace-pre [tab-size:8]">{text.trimEnd()}</code>
+      <code className="min-w-[min(20ch,100%)] flex-1 truncate font-mono text-[13px] whitespace-pre [tab-size:8]">{line}</code>
       {tag && <span className="shrink-0 text-xs">{tag}</span>}
       <Source source={source} />
     </li>
@@ -170,7 +177,7 @@ function SchemaDetail({
             text={line.raw}
             source={line.source}
             deactivated={line.deactivated}
-            title={line.deactivated ? de.detail.deactivated : undefined}
+            hint={line.deactivated ? de.detail.deactivated : undefined}
             current={line.lineNo === lineNo}
           />
         ))}
