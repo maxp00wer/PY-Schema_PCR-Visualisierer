@@ -37,7 +37,7 @@ export function formatContentBalance(balance: ContentBalance): string[] {
   return [
     '  Strukturbilanz – Aufrufe und PCRs:',
     `    Aufrufe: Schema → Schema ${formatNumber(calls.schemaToSchema)}, Schema → PCR ${formatNumber(calls.schemaToPcr)}, PCR → PCR ${formatNumber(calls.pcrToPcr)}, deaktiviert ${formatNumber(calls.deactivated)}`,
-    `    PCR → PCR-Kettentiefe max: ${formatNumber(pcrs.maxChainDepth)}, PCRs mit Selbstaufruf: ${formatNumber(pcrs.selfCalling)}`,
+    `    PCR → PCR-Kettentiefe max (Aufrufe): ${formatNumber(pcrs.maxChainDepth)}, PCRs mit Selbstaufruf: ${formatNumber(pcrs.selfCalling)}`,
     `    ESG-Zweige je PCR: ${
       pcrs.branchesPerPcr
         .map(
