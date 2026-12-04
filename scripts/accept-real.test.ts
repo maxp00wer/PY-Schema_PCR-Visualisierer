@@ -4,11 +4,13 @@
  * Liest jede Datei in `fixtures/private/` (gitignored, nie committen) einzeln in
  * einen leeren Stand und gibt eine Bilanz aus. Prüft nichts automatisch: Die
  * Zahlen bewertet der Mensch, z. B. „0 fehlende Objekte“ bei aufgelösten Exporten.
+ * Darunter je Export die Strukturbilanz (src/acceptance, reine Funktionen über den Stand).
  * Ohne Dateien wird der Lauf übersprungen.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'vitest'
+import { formatStructureBalance, structureBalance } from '@/acceptance'
 import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
 
@@ -54,6 +56,7 @@ test.skipIf(files.length === 0)('Abnahme mit echten Exporten aus fixtures/privat
         ...['unknown-line', 'conflict', 'unclosed-bracket'].flatMap((k) =>
           byKind.has(k) ? [`  Erste ${k}:`, ...firstLines(k)] : [],
         ),
+        ...formatStructureBalance(structureBalance(stand)),
       ].join('\n'),
     )
   }
