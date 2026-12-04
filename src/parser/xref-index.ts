@@ -1,7 +1,5 @@
 import type { Call, CallHit, ObjectKind, PcrLine, Stand, WageTypeHit, WageTypeRole, XrefHit, XrefIndex } from '@/model'
-import { OPERATIONS } from './operations'
-
-const WRITES_WAGE_TYPE = new Set(OPERATIONS.filter((o) => o.writesWageType).map((o) => o.name))
+import { generatedWageType } from './operations'
 
 /** Builds the Querverweis-Index for the whole Stand. */
 export function buildXrefIndex(stand: Stand): XrefIndex {
@@ -61,16 +59,9 @@ function wageTypesOf(line: PcrLine): [string, WageTypeRole][] {
   const result: [string, WageTypeRole][] = []
   // `****` in the wage type field means „all wage types“: not a concrete wage type.
   if (line.wageType !== '' && line.wageType !== '****') result.push([line.wageType, 'processed'])
-  const generated = line.operations
-    .filter((op) => WRITES_WAGE_TYPE.has(op.name) && isConcreteWageType(op.operand))
-    .map((op) => op.operand)
+  const generated = line.operations.map(generatedWageType).filter((wt) => wt !== undefined)
   for (const wageType of new Set(generated)) result.push([wageType, 'generated'])
   return result
-}
-
-/** A concrete wage type: 4 characters, not only `*`. */
-function isConcreteWageType(operand: string): boolean {
-  return operand.length === 4 && !/^\*+$/.test(operand)
 }
 
 function push<T>(map: Map<string, T[]>, key: string, value: T) {

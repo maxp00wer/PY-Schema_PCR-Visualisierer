@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { emptyStand, type Call } from '@/model'
+import { emptyStand, type Call, type Operation } from '@/model'
 import { fixture } from '@/test/fixture'
-import { addExport, type AddExportResult } from './index'
+import { addExport, type AddExportResult, calledPcr } from './index'
+
+describe('calledPcr: the PCR named by a PCY/GCY field', () => {
+  const op = (raw: string): Operation => ({ name: raw.slice(0, 3), operand: raw.slice(3).trim(), known: true, raw })
+
+  it('is only positions 5–8 without trailing blanks: flag and suffix stay in the raw text', () => {
+    expect(calledPcr(op('GCY X312* '))).toBe('X312')
+    expect(calledPcr(op('PCY DV25A '))).toBe('DV25')
+    expect(calledPcr(op('GCYGD005B '))).toBe('D005')
+    expect(calledPcr(op('PCY ZB0   '))).toBe('ZB0')
+  })
+
+  it('is absent for other operations and for a field without a PCR name', () => {
+    expect(calledPcr({ name: 'ADDWT', operand: '/101', known: true, raw: 'ADDWT /101' })).toBeUndefined()
+    expect(calledPcr(op('PCY       '))).toBeUndefined()
+  })
+})
 
 function accepted(result: AddExportResult) {
   if (result.status !== 'accepted') throw new Error(`expected accepted, got ${result.reason}`)

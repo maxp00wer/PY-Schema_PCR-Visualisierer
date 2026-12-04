@@ -187,6 +187,14 @@ export const de = {
     /** Ergebnis `*`. */
     otherwise: 'sonst',
     noOperation: 'keine Operation',
+    /** Tooltip of ◆ at the Entscheidungsoperation of a Fall with Unterfällen. */
+    decision: 'Entscheidungsoperation',
+    /** Tooltip of an unknown operation (raw text with „?“). */
+    unknownOperation: 'Unbekannte Operation',
+    /** Tooltip of a Verweis on a PCR that is not in the Stand. */
+    missingPcr: 'Fehlende PCR',
+    /** Text alternative of the warning symbol at a Verweis on a missing PCR. */
+    missingMarker: '(fehlt)',
     /** Tooltip of a Fall: the Fundstellen of all its lines, one per line. */
     sources: (refs: readonly string[]) => ['Fundstellen:', ...refs].join('\n'),
   },

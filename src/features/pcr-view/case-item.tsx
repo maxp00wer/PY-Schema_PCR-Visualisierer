@@ -25,7 +25,7 @@ export function CaseItem({ pcrCase, level }: { pcrCase: PcrCase; level: number }
           {pcrCase.operations.length > 0 && (
             <ul className="flex min-w-0 flex-[1_1_12rem] flex-wrap gap-1">
               {pcrCase.operations.map((operation, i) => (
-                <OperationBlock key={i} operation={operation} />
+                <OperationBlock key={i} operation={operation} decision={operation === pcrCase.decision} />
               ))}
             </ul>
           )}

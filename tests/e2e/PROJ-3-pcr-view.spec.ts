@@ -107,7 +107,7 @@ test('trivial ESG and wage-type levels are hidden with a hint; several ESG and w
   await showPcr(page, 'ZB05')
   await expect(details(page).getByText('gilt für alle ESG')).toBeVisible()
   await expect(details(page).getByText('für alle Lohnarten')).toBeVisible()
-  expect(await names(pcrView(page), 1)).toEqual(['VWTCL 71'])
+  expect(await names(pcrView(page), 1)).toEqual(['◆VWTCL 71'])
 
   // ZB01: three ESG branches in model order.
   await showPcr(page, 'ZB01')
@@ -126,20 +126,20 @@ test('cases show their Ergebnis, „sonst“ comes last, other cases keep print 
   await showPcr(page, 'ZB05')
   const view = pcrView(page)
 
-  const root = item(view, /^VWTCL 71/, 1)
-  expect(await names(root, 2)).toEqual(['= 1 ADDWT * ELIMI * RESET RA AMT *TSSOLL AMT ?0', '= 2 keine Operation'])
+  const root = item(view, /^◆VWTCL 71/, 1)
+  expect(await names(root, 2)).toEqual(['= 1 ADDWT * ELIMI * RESET RA AMT *TSSOLL ◆AMT ?0', '= 2 keine Operation'])
   const one = item(view, /^= 1 /, 2)
-  expect(await names(one, 3)).toEqual(['= = DIVISION DURCH NULL', '* sonst PPPAR E'])
-  const otherwise = item(one, /^\* sonst PPPAR E/, 3)
-  expect(await names(otherwise, 4)).toEqual(['= E AMT /TSDIVI ADDWT /267', '* sonst PPPAR A'])
-  const deepest = item(otherwise, /^\* sonst PPPAR A/, 4)
+  expect(await names(one, 3)).toEqual(['= = DIVISION DURCH NULL', '* sonst ◆PPPAR E'])
+  const otherwise = item(one, /^\* sonst ◆PPPAR E/, 3)
+  expect(await names(otherwise, 4)).toEqual(['= E AMT /TSDIVI ADDWT /267', '* sonst ◆PPPAR A'])
+  const deepest = item(otherwise, /^\* sonst ◆PPPAR A/, 4)
   expect(await names(deepest, 5)).toEqual(['= A AMT /TSDIVI ADDWT /266', '* sonst ADDWT /265'])
 
   // Multi-character results.
   await showPcr(page, 'ZB06')
-  expect(await names(item(pcrView(page), /^VWTCL 05/, 1), 2)).toEqual([
+  expect(await names(item(pcrView(page), /^◆VWTCL 05/, 1), 2)).toEqual([
     '= *** ADDWT *',
-    '= /108 QQQ12 GCY ZB06',
+    '= /108 ?QQQ12 GCY ZB06',
     expect.stringMatching(/^= X\* /),
   ])
 
@@ -148,7 +148,7 @@ test('cases show their Ergebnis, „sonst“ comes last, other cases keep print 
   const zb07 = pcrView(page)
   expect(await names(zb07, 1)).toEqual(['LA /401', 'LA **** alle übrigen'])
   expect(await names(item(zb07, /^LA \/401/, 1), 2)).toEqual(['= 1 ADDWT /402'])
-  const one7 = item(zb07, /^= 1 AMT \?0/)
+  const one7 = item(zb07, /^= 1 ◆AMT \?0/)
   await expect(one7.getByRole('treeitem', { name: /^= 1 = < ADDWT \/301/ })).toBeVisible()
 })
 
@@ -158,7 +158,7 @@ test('operations are blocks with name and operand, Folgezeilen form one sequence
   await load(page)
   await showPcr(page, 'ZB05')
   const one = item(pcrView(page), /^= 1 /, 2)
-  await expect(operations(one)).toHaveText(['ADDWT *', 'ELIMI *', 'RESET RA', 'AMT *TSSOLL', 'AMT ?0'])
+  await expect(operations(one)).toHaveText(['ADDWT *', 'ELIMI *', 'RESET RA', 'AMT *TSSOLL', '◆AMT ?0'])
   // Name and operand are separate elements.
   await expect(operations(one).nth(3).getByText('AMT', { exact: true })).toBeVisible()
   await expect(operations(one).nth(3).getByText('*TSSOLL', { exact: true })).toBeVisible()

@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Network } from 'lucide-react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
-import { ModeToggle, type PcrMode, PcrView } from '@/features/pcr-view'
+import { ModeToggle, type PcrMode, PcrRefsProvider, PcrView } from '@/features/pcr-view'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import {
@@ -52,6 +52,7 @@ export function DetailPanel({
           // Every newly shown PCR starts with „Lesbar“.
           key={pcr.name}
           pcr={pcr}
+          isMissing={(name) => !stand.pcrs.has(name)}
           callers={selection.callers} onOpen={() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name })} />
       )
   }
@@ -195,7 +196,18 @@ function SchemaDetail({
  * PCR detail: header, „aufgerufen aus“ (both modes) and the PCR-Ansicht or – after „Rohzeilen“ – the raw lines.
  * `callers`: for a PCR-Knoten called by a PCR, the lines of the calling PCR that call it.
  */
-function PcrDetail({ pcr, callers, onOpen }: { pcr: Pcr; callers?: readonly PcrLine[]; onOpen: () => void }) {
+function PcrDetail({
+  pcr,
+  isMissing,
+  callers,
+  onOpen,
+}: {
+  pcr: Pcr
+  /** Whether a called PCR is missing in the Stand (Verweise in the PCR-Ansicht). */
+  isMissing: (name: string) => boolean
+  callers?: readonly PcrLine[]
+  onOpen: () => void
+}) {
   const [mode, setMode] = useState<PcrMode>('readable')
   const caller = callers?.[0]?.pcr
   return (
@@ -219,7 +231,9 @@ function PcrDetail({ pcr, callers, onOpen }: { pcr: Pcr; callers?: readonly PcrL
       )}
       <ModeToggle mode={mode} onChange={setMode} />
       {mode === 'readable' ? (
-        <PcrView pcr={pcr} />
+        <PcrRefsProvider value={{ isMissing }}>
+          <PcrView pcr={pcr} />
+        </PcrRefsProvider>
       ) : (
         <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
           {pcr.lines.map((line) => (
