@@ -139,6 +139,9 @@ export interface PcrCase {
   readonly decision?: CaseOperation
 }
 
+/** Lohnartenfeld `****` of a PCR line: „alle Lohnarten“, not a concrete wage type. */
+export const ALL_WAGE_TYPES = '****'
+
 /** Lohnart of an ESG branch with its top-level cases (normally exactly one: the empty variable key). */
 export interface PcrWageType {
   readonly wageType: string

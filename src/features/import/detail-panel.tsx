@@ -28,7 +28,7 @@ export type OpenAsDiagram = (root: { readonly kind: 'schema' | 'pcr'; readonly n
 export function DetailPanel({
   stand,
   selection,
-  step = 0,
+  navigationCount = 0,
   onOpenAsDiagram,
   onJump,
   onBack,
@@ -36,7 +36,7 @@ export function DetailPanel({
   stand: Stand
   selection: Selection | undefined
   /** Changes with every jump and „Zurück“: a PCR shown that way starts aufgeklappt and „Lesbar“. */
-  step?: number
+  navigationCount?: number
   onOpenAsDiagram: OpenAsDiagram
   /** Jump to a called PCR (or its fehlendes Objekt); not called for a Selbstaufruf. */
   onJump?: (target: Selection) => void
@@ -50,7 +50,13 @@ export function DetailPanel({
           {de.detail.back}
         </Button>
       )}
-      <DetailContent stand={stand} selection={selection} step={step} onOpenAsDiagram={onOpenAsDiagram} onJump={onJump} />
+      <DetailContent
+        stand={stand}
+        selection={selection}
+        navigationCount={navigationCount}
+        onOpenAsDiagram={onOpenAsDiagram}
+        onJump={onJump}
+      />
     </>
   )
 }
@@ -58,13 +64,13 @@ export function DetailPanel({
 function DetailContent({
   stand,
   selection,
-  step,
+  navigationCount,
   onOpenAsDiagram,
   onJump,
 }: {
   stand: Stand
   selection: Selection | undefined
-  step: number
+  navigationCount: number
   onOpenAsDiagram: OpenAsDiagram
   onJump?: (target: Selection) => void
 }) {
@@ -87,7 +93,7 @@ function DetailContent({
       return (
         <PcrDetail
           // Every newly shown PCR (also after a jump or „Zurück“) starts aufgeklappt and with „Lesbar“.
-          key={`${pcr.name}:${step}`}
+          key={`${pcr.name}:${navigationCount}`}
           pcr={pcr}
           isMissing={(name) => !stand.pcrs.has(name)}
           callers={selection.callers}

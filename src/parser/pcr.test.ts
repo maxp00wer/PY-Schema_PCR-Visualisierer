@@ -93,14 +93,21 @@ describe('addExport: PCR lines (fixed-width export)', () => {
 
     expect(line.operations[0]).toEqual({ name: 'QQQ12', operand: '', known: false, raw: 'QQQ12     ' })
     expect(line.operations[1]).toMatchObject({ name: 'ADDWT', operand: '*', known: true })
-    // `=AW;` (line 15, variable key `AB CD` without parent) is a Fall ohne Elternfall (PROJ-3).
-    expect(result.diagnoses.filter((d) => d.kind !== 'case-without-parent')).toEqual([
+    expect(result.diagnoses).toEqual([
       {
         kind: 'unknown-operation',
         severity: 'info',
         sources: [{ fileName: 'pcr-lines.fixed.txt', line: 22 }],
         text: 'ZP03*****          QQQ12     ADDWT*',
         subject: 'QQQ12',
+      },
+      // `=AW;` line 15: the variable key `AB CD` has no case `AB` (PROJ-3).
+      {
+        kind: 'case-without-parent',
+        severity: 'info',
+        sources: [{ fileName: 'pcr-lines.fixed.txt', line: 15 }],
+        text: '=AW;1/101AB CD   APADDWT*',
+        subject: '=AW;',
       },
     ])
   })
@@ -115,6 +122,6 @@ describe('addExport: PCR lines (fixed-width export)', () => {
       { fileName: 'pcr-lines.fixed.txt', line: 6 },
       { fileName: 'pcr-lines.fixed.txt', line: 17 },
     ])
-    expect(result.diagnoses.filter((d) => d.kind !== 'unknown-operation' && d.kind !== 'case-without-parent')).toEqual([])
+    expect(result.diagnoses.map((d) => d.kind)).toEqual(['unknown-operation', 'case-without-parent'])
   })
 })

@@ -29,6 +29,7 @@ export default function App() {
   /** Jumps to called PCRs and „Zurück“: only the detail column; every change of the Detailauswahl clears the Verlauf. */
   const detail = useDetailHistory(selection)
   const clearHistory = detail.clear
+  // An import keeps the Detailauswahl but starts a new Verlauf.
   const addFiles = useCallback(
     (files: readonly File[]) => {
       clearHistory()
@@ -36,8 +37,9 @@ export default function App() {
     },
     [clearHistory, importFiles],
   )
-  const selectInDiagram = useCallback(
-    (next: Selection) => {
+  /** Every change of the Detailauswahl from outside (overview, diagram, export, reset) goes here and clears the Verlauf. */
+  const selectDetail = useCallback(
+    (next: Selection | undefined) => {
       clearHistory()
       setSelection(next)
     },
@@ -64,16 +66,14 @@ export default function App() {
   // The overview sets both for a schema or PCR; export and diagnoses only change the Detailauswahl.
   const select = (next: Selection) => {
     if (next.kind === 'schema' || next.kind === 'pcr') setRoot({ kind: next.kind, name: next.name })
-    clearHistory()
-    setSelection(next)
+    selectDetail(next)
   }
 
   // „Als Diagramm öffnen“: the object becomes the root and stays the Detailauswahl, so the overview marks it.
   const openAsDiagram = (next: DiagramRoot) => {
     const opened: Selection = { kind: next.kind, name: next.name }
     setRoot(next)
-    clearHistory()
-    setSelection(opened)
+    selectDetail(opened)
     setReveal(opened)
   }
 
@@ -91,9 +91,8 @@ export default function App() {
             <ResetButton
               onConfirm={() => {
                 setRoot(undefined)
-                setSelection(undefined)
+                selectDetail(undefined)
                 setReveal(undefined)
-                clearHistory()
                 clearExpansion()
                 reset()
               }}
@@ -130,7 +129,7 @@ export default function App() {
               root={root}
               expanded={expansionOf(root)}
               onExpansionChange={changeExpansion}
-              onSelect={selectInDiagram}
+              onSelect={selectDetail}
             />
           ) : (
             <p className="max-w-md text-center text-sm text-muted-foreground">{de.diagramPlaceholder}</p>
@@ -141,7 +140,7 @@ export default function App() {
           <DetailPanel
             stand={stand}
             selection={detail.shown}
-            step={detail.step}
+            navigationCount={detail.navigationCount}
             onOpenAsDiagram={openAsDiagram}
             onJump={detail.jump}
             onBack={detail.canGoBack ? detail.back : undefined}

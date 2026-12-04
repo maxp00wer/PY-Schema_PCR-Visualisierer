@@ -1,4 +1,5 @@
-import type { PcrCase, SourceRef, Stand } from '@/model'
+import type { SourceRef, Stand } from '@/model'
+import { forEachCase, splitResults } from '@/parser'
 import { isPcrToPcr } from './calls'
 import { countBy, topN, type Frequency } from './count'
 
@@ -165,15 +166,12 @@ function pcrStructure(stand: Stand): PcrStructure {
 
 function caseStructure(stand: Stand): CaseStructure {
   const counts = { count: 0, maxDepth: 0, withoutParent: 0 }
-  const visit = (c: PcrCase) => {
-    counts.count++
-    // Depth in results: the variable key splits at single blanks.
-    counts.maxDepth = Math.max(counts.maxDepth, c.variableKey.split(' ').filter((r) => r !== '').length)
-    if (c.withoutParent) counts.withoutParent++
-    c.subCases.forEach(visit)
-  }
   for (const pcr of stand.pcrs.values())
-    for (const branch of pcr.branches) for (const wageType of branch.wageTypes) wageType.cases.forEach(visit)
+    forEachCase(pcr, (c) => {
+      counts.count++
+      counts.maxDepth = Math.max(counts.maxDepth, splitResults(c.variableKey).length)
+      if (c.withoutParent) counts.withoutParent++
+    })
   return counts
 }
 

@@ -1,4 +1,4 @@
-import type { Pcr, PcrCase } from '@/model'
+import { ALL_WAGE_TYPES, type Pcr, type PcrCase } from '@/model'
 
 /**
  * Ordering and hiding rules of the PCR-Ansicht (the model keeps print order, ADR 0001):
@@ -26,7 +26,6 @@ export interface ArrangedWageType {
 }
 
 export const ALL_ESG = '*'
-export const ALL_WAGE_TYPES = '****'
 export const OTHERWISE = '*'
 
 /** Stable partition: everything not matching `last` in its order, then the matching ones. */
@@ -57,7 +56,7 @@ export const caseKey = (pcrCase: PcrCase): string | number => pcrCase.lines[0]?.
 
 /** Unterfälle of a case as shown: print order, „sonst“ (`*`) last. */
 export function orderedSubCases(pcrCase: PcrCase): readonly PcrCase[] {
-  return lastly(pcrCase.subCases, (sub) => !sub.withoutParent && sub.result === OTHERWISE)
+  return lastly(pcrCase.subCases, (sub) => sub.result === OTHERWISE)
 }
 
 /** Path of a child entry of the PCR-Ansicht below `parent` (unique within one view; `''` = top level). */

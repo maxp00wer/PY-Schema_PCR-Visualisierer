@@ -7,7 +7,7 @@ interface Jumped {
   /** Verlauf: the previously shown selections, last one on top. */
   readonly history: readonly Selection[]
   /** Counts jumps and „Zurück“ so every shown PCR starts fresh (aufgeklappt, „Lesbar“), also the same one again. */
-  readonly step: number
+  readonly navigationCount: number
 }
 
 /**
@@ -24,7 +24,7 @@ export function useDetailHistory(selection: Selection | undefined) {
       setJumped((prev) => {
         const from = prev?.current ?? selection
         if (from === undefined) return prev
-        return { current: target, history: [...(prev?.history ?? []), from], step: (prev?.step ?? 0) + 1 }
+        return { current: target, history: [...(prev?.history ?? []), from], navigationCount: (prev?.navigationCount ?? 0) + 1 }
       }),
     [selection],
   )
@@ -35,12 +35,12 @@ export function useDetailHistory(selection: Selection | undefined) {
       setJumped((prev) => {
         const last = prev?.history.at(-1)
         if (prev === undefined || last === undefined) return prev
-        return { current: last, history: prev.history.slice(0, -1), step: prev.step + 1 }
+        return { current: last, history: prev.history.slice(0, -1), navigationCount: prev.navigationCount + 1 }
       }),
     [],
   )
 
   const clear = useCallback(() => setJumped(undefined), [])
 
-  return { shown, step: jumped?.step ?? 0, canGoBack: (jumped?.history.length ?? 0) > 0, jump, back, clear }
+  return { shown, navigationCount: jumped?.navigationCount ?? 0, canGoBack: (jumped?.history.length ?? 0) > 0, jump, back, clear }
 }

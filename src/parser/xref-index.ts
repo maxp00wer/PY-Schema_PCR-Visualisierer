@@ -1,4 +1,15 @@
-import type { Call, CallHit, ObjectKind, PcrLine, Stand, WageTypeHit, WageTypeRole, XrefHit, XrefIndex } from '@/model'
+import {
+  ALL_WAGE_TYPES,
+  type Call,
+  type CallHit,
+  type ObjectKind,
+  type PcrLine,
+  type Stand,
+  type WageTypeHit,
+  type WageTypeRole,
+  type XrefHit,
+  type XrefIndex,
+} from '@/model'
 import { generatedWageType } from './operations'
 
 /** Builds the Querverweis-Index for the whole Stand. */
@@ -58,7 +69,7 @@ function reachable(stand: Stand, follow: (call: Call) => boolean): Set<string> {
 function wageTypesOf(line: PcrLine): [string, WageTypeRole][] {
   const result: [string, WageTypeRole][] = []
   // `****` in the wage type field means „all wage types“: not a concrete wage type.
-  if (line.wageType !== '' && line.wageType !== '****') result.push([line.wageType, 'processed'])
+  if (line.wageType !== '' && line.wageType !== ALL_WAGE_TYPES) result.push([line.wageType, 'processed'])
   const generated = line.operations.map(generatedWageType).filter((wt) => wt !== undefined)
   for (const wageType of new Set(generated)) result.push([wageType, 'generated'])
   return result

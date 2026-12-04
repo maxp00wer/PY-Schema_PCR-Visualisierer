@@ -46,7 +46,7 @@ export function buildCaseTree(lines: readonly PcrLine[]): PcrWageType[] {
 }
 
 /** Results of a variable key: split at single blanks (`1 * * A` → `1`, `*`, `*`, `A`). */
-function splitResults(variableKey: string): string[] {
+export function splitResults(variableKey: string): string[] {
   return variableKey.split(' ').filter((r) => r !== '')
 }
 
@@ -86,13 +86,19 @@ function freeze(draft: CaseDraft): PcrCase {
 /** Diagnoses „Fall ohne Elternfall“ of a PCR (Fundstelle = first line of the case, subject = PCR). */
 export function casesWithoutParent(pcr: Pcr): Diagnosis[] {
   const diagnoses: Diagnosis[] = []
-  const visit = (c: PcrCase) => {
-    if (c.withoutParent) {
-      const first = c.lines[0]
-      diagnoses.push({ kind: 'case-without-parent', severity: 'info', sources: [first.source], text: first.raw, subject: pcr.name })
-    }
-    c.subCases.forEach(visit)
-  }
-  for (const branch of pcr.branches) for (const wageType of branch.wageTypes) wageType.cases.forEach(visit)
+  forEachCase(pcr, (c) => {
+    if (!c.withoutParent) return
+    const first = c.lines[0]
+    diagnoses.push({ kind: 'case-without-parent', severity: 'info', sources: [first.source], text: first.raw, subject: pcr.name })
+  })
   return diagnoses
+}
+
+/** Visits every case of a PCR (all branches and wage types, sub-cases included) in print order, a case before its sub-cases. */
+export function forEachCase(pcr: Pcr, visit: (pcrCase: PcrCase) => void): void {
+  const walk = (c: PcrCase) => {
+    visit(c)
+    c.subCases.forEach(walk)
+  }
+  for (const branch of pcr.branches) for (const wageType of branch.wageTypes) wageType.cases.forEach(walk)
 }
