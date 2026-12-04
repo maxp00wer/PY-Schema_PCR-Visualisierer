@@ -33,7 +33,7 @@ const longest = (l: Longest | undefined, none: string) =>
 
 /** The Aufrufe-und-PCRs part of the Strukturbilanz as indented console lines (one export). */
 export function formatContentBalance(balance: ContentBalance): string[] {
-  const { calls, pcrs, frequent, longest: lengths } = balance
+  const { calls, pcrs, cases, frequent, longest: lengths } = balance
   return [
     '  Strukturbilanz – Aufrufe und PCRs:',
     `    Aufrufe: Schema → Schema ${formatNumber(calls.schemaToSchema)}, Schema → PCR ${formatNumber(calls.schemaToPcr)}, PCR → PCR ${formatNumber(calls.pcrToPcr)}, deaktiviert ${formatNumber(calls.deactivated)}`,
@@ -46,6 +46,7 @@ export function formatContentBalance(balance: ContentBalance): string[] {
         )
         .join(', ') || 'keine PCRs'
     }`,
+    `    Fälle ${formatNumber(cases.count)}, Falltiefe max (Ergebnisse): ${formatNumber(cases.maxDepth)}, Fälle ohne Elternfall: ${formatNumber(cases.withoutParent)}`,
     `    Häufigste Funktionen (Top 15): ${frequencies(frequent.functions)}`,
     `    Häufigste Operationen (Top 15): ${frequencies(frequent.operations)}`,
     `    Häufigste Lohnarten (Top 15): ${frequencies(frequent.wageTypes)}`,

@@ -93,7 +93,8 @@ describe('addExport: PCR lines (fixed-width export)', () => {
 
     expect(line.operations[0]).toEqual({ name: 'QQQ12', operand: '', known: false, raw: 'QQQ12     ' })
     expect(line.operations[1]).toMatchObject({ name: 'ADDWT', operand: '*', known: true })
-    expect(result.diagnoses).toEqual([
+    // `=AW;` (line 15, variable key `AB CD` without parent) is a Fall ohne Elternfall (PROJ-3).
+    expect(result.diagnoses.filter((d) => d.kind !== 'case-without-parent')).toEqual([
       {
         kind: 'unknown-operation',
         severity: 'info',
@@ -114,6 +115,6 @@ describe('addExport: PCR lines (fixed-width export)', () => {
       { fileName: 'pcr-lines.fixed.txt', line: 6 },
       { fileName: 'pcr-lines.fixed.txt', line: 17 },
     ])
-    expect(result.diagnoses.filter((d) => d.kind !== 'unknown-operation')).toEqual([])
+    expect(result.diagnoses.filter((d) => d.kind !== 'unknown-operation' && d.kind !== 'case-without-parent')).toEqual([])
   })
 })

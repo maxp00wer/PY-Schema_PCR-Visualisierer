@@ -134,6 +134,7 @@ export const de = {
     conflict: 'Konflikt',
     'missing-object': 'Fehlendes Objekt',
     'unclosed-bracket': 'Nicht geschlossene Klammer',
+    'case-without-parent': 'Fall ohne Elternfall',
   },
   diagnosisSeverity: {
     info: 'Hinweis',

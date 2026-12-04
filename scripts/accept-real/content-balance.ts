@@ -1,4 +1,4 @@
-import type { SourceRef, Stand } from '@/model'
+import type { PcrCase, SourceRef, Stand } from '@/model'
 import { isPcrToPcr } from './calls'
 import { countBy, topN, type Frequency } from './count'
 
@@ -9,6 +9,7 @@ import { countBy, topN, type Frequency } from './count'
 export interface ContentBalance {
   readonly calls: CallCounts
   readonly pcrs: PcrStructure
+  readonly cases: CaseStructure
   readonly frequent: Frequencies
   readonly longest: Lengths
 }
@@ -61,6 +62,16 @@ export interface PcrStructure {
   readonly branchesPerPcr: readonly BranchCount[]
 }
 
+/** Fälle of the Entscheidungsbäume (PROJ-3): only the valid occurrence of each ESG branch. */
+export interface CaseStructure {
+  /** Number of Fälle over all PCRs, branches and wage types. */
+  readonly count: number
+  /** Größte Falltiefe below the wage type, counted in results of the variable key (0 = only top-level cases). */
+  readonly maxDepth: number
+  /** Number of Fälle ohne Elternfall. */
+  readonly withoutParent: number
+}
+
 export interface BranchCount {
   readonly branches: number
   readonly pcrs: number
@@ -70,6 +81,7 @@ export function contentBalance(stand: Stand): ContentBalance {
   return {
     calls: callCounts(stand),
     pcrs: pcrStructure(stand),
+    cases: caseStructure(stand),
     frequent: frequencies(stand),
     longest: lengths(stand),
   }
@@ -149,6 +161,20 @@ function pcrStructure(stand: Stand): PcrStructure {
     selfCalling: selfCalling.size,
     branchesPerPcr: branchesPerPcr(stand),
   }
+}
+
+function caseStructure(stand: Stand): CaseStructure {
+  const counts = { count: 0, maxDepth: 0, withoutParent: 0 }
+  const visit = (c: PcrCase) => {
+    counts.count++
+    // Depth in results: the variable key splits at single blanks.
+    counts.maxDepth = Math.max(counts.maxDepth, c.variableKey.split(' ').filter((r) => r !== '').length)
+    if (c.withoutParent) counts.withoutParent++
+    c.subCases.forEach(visit)
+  }
+  for (const pcr of stand.pcrs.values())
+    for (const branch of pcr.branches) for (const wageType of branch.wageTypes) wageType.cases.forEach(visit)
+  return counts
 }
 
 function branchesPerPcr(stand: Stand): BranchCount[] {

@@ -107,10 +107,50 @@ export interface PcrLine {
   readonly source: SourceRef
 }
 
+/** Operation of a Fall, with the Fundstelle of the PCR line it is printed in. */
+export interface CaseOperation extends Operation {
+  readonly source: SourceRef
+}
+
+/**
+ * Fall: a node of the Entscheidungsbaum of a PCR – all lines with the same ESG,
+ * wage type and variable key (Folgezeilen included), see docs/rpdasc00-format.md,
+ * „Entscheidungsbaum einer PCR“. Everything in print order; the view reorders.
+ */
+export interface PcrCase {
+  /** Variablenargument as printed (trailing blanks removed); empty for the case of the wage type. */
+  readonly variableKey: string
+  /** Ergebnis: last result of the variable key (`1`, `*`, `X*`, `/108` …); empty for an empty variable key. */
+  readonly result: string
+  /** Operationsfolge: the operations of all lines of the case (Folgezeilen included) in print order. */
+  readonly operations: readonly CaseOperation[]
+  /** Comments of the lines of the case (non-empty ones, in print order). */
+  readonly comments: readonly string[]
+  /** The PCR lines of the case (raw text and Fundstellen), in print order. */
+  readonly lines: readonly PcrLine[]
+  /** Unterfälle in print order. */
+  readonly subCases: readonly PcrCase[]
+  /**
+   * Fall ohne Elternfall: no case has the variable key without its last result. The case
+   * hangs below the nearest existing ancestor (or the wage type) and keeps its full variable key.
+   */
+  readonly withoutParent: boolean
+  /** Entscheidungsoperation: the last operation, only for a case with sub-cases (and operations). */
+  readonly decision?: CaseOperation
+}
+
+/** Lohnart of an ESG branch with its top-level cases (normally exactly one: the empty variable key). */
+export interface PcrWageType {
+  readonly wageType: string
+  readonly cases: readonly PcrCase[]
+}
+
 /** Zweig of a PCR: all lines of one ESG variant (in order of appearance). */
 export interface PcrBranch {
   readonly esg: string
   readonly lines: readonly PcrLine[]
+  /** Entscheidungsbaum of the branch: its wage types in printed order. */
+  readonly wageTypes: readonly PcrWageType[]
 }
 
 /** PCR (Personalrechenregel), identified by its 4-character name. */
@@ -152,6 +192,7 @@ export type DiagnosisKind =
   | 'conflict'
   | 'missing-object'
   | 'unclosed-bracket'
+  | 'case-without-parent'
 
 export type DiagnosisSeverity = 'info' | 'warning'
 

@@ -80,7 +80,7 @@ test('PCRs appear in their group with count and a click shows their raw lines wi
   await page.goto('/')
   await pickFiles(page, 'pcr-lines.fixed.txt')
 
-  await expect(page.getByText('1 Export, 1 Schema, 4 PCRs, 1 Diagnose')).toBeVisible()
+  await expect(page.getByText('1 Export, 1 Schema, 4 PCRs, 2 Diagnosen')).toBeVisible()
   await group(page, 'PCRs', 4).getByText('PCRs').click()
   const item = group(page, 'PCRs', 4).getByRole('treeitem', { name: /ZP01/ })
   await expect(item).toContainText('PCR')

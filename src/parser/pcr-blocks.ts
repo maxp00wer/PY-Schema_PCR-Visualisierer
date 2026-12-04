@@ -1,6 +1,7 @@
 import type { Diagnosis, Pcr, PcrBranch, PcrLine } from '@/model'
 import { conflictDiagnosis } from './conflict'
 import { OPS_START } from './pcr-line'
+import { buildCaseTree, casesWithoutParent } from './pcr-tree'
 
 /** What was printed between two lines of a PCR block: nothing, a dashed separator or a page break (header). */
 export type BlockBoundary = 'none' | 'separator' | 'page-break'
@@ -34,7 +35,7 @@ export function groupPcrs(blocks: readonly (readonly PrintedPcrLine[])[]): {
   }
 
   const pcrs = [...byName.values()]
-  return { pcrs, diagnoses: [...pcrs.flatMap(unknownOperations), ...conflicts] }
+  return { pcrs, diagnoses: [...pcrs.flatMap(unknownOperations), ...pcrs.flatMap(casesWithoutParent), ...conflicts] }
 }
 
 /**
@@ -123,7 +124,9 @@ function toPcr(lines: readonly PcrLine[]): Pcr {
     name: lines[0].pcr,
     text: '',
     lines,
-    branches: [...branches].map(([esg, branchLines]): PcrBranch => ({ esg, lines: branchLines })),
+    branches: [...branches].map(
+      ([esg, branchLines]): PcrBranch => ({ esg, lines: branchLines, wageTypes: buildCaseTree(branchLines) }),
+    ),
     source: lines[0].source,
     occurrences: [lines[0].source],
   }

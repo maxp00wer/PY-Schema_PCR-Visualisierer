@@ -48,14 +48,14 @@ export function mergeExport(
 
 /**
  * Diagnoses of this export, without the findings about the content of objects
- * that were already in the Stand (brackets, operations): only the first
- * occurrence counts, so they were reported already or do not apply. For PCRs
+ * that were already in the Stand (brackets, operations, cases without parent): only
+ * the first occurrence counts, so they were reported already or do not apply. For PCRs
  * this holds per ESG branch: findings in lines of a new branch are kept.
  */
 function ownDiagnoses(stand: Stand, parsed: ParsedExport, addedLines: ReadonlySet<number>): Diagnosis[] {
   return parsed.diagnoses.filter((d) => {
     if (d.kind === 'unclosed-bracket') return !(d.subject !== undefined && stand.schemas.has(d.subject))
-    if (d.kind === 'unknown-operation') return addedLines.has(d.sources[0].line)
+    if (d.kind === 'unknown-operation' || d.kind === 'case-without-parent') return addedLines.has(d.sources[0].line)
     return true
   })
 }

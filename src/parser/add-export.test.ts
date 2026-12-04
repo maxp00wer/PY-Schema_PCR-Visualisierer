@@ -154,7 +154,8 @@ describe('addExport: purity', () => {
     expect(first).toEqual(snapshot)
     expect(second).not.toBe(first)
     expect(second.exports).toHaveLength(2)
-    expect(second.diagnoses).toHaveLength(1)
+    // unknown operation QQQ12 and the Fall ohne Elternfall `=AW;` `AB CD`
+    expect(second.diagnoses).toHaveLength(2)
   })
 
   it('does not change the empty Stand', () => {
