@@ -1,4 +1,6 @@
 import type { Bracket, Stand } from '@/model'
+import { isSchemaToSchema, schemaLineKey } from './calls'
+import { topN } from './count'
 
 /**
  * Strukturbilanz, part Schemastruktur (US 1–5 of #34): pure numbers over a Stand for
@@ -53,17 +55,13 @@ const TOP_MULTI_CALLED = 10
 
 function multiCalledSchemas(stand: Stand): MultiCalledSchema[] {
   const lines = new Map<string, Set<string>>()
-  for (const call of stand.calls) {
-    if (call.from.kind !== 'schema-line' || call.to.kind !== 'schema') continue
+  for (const call of stand.calls.filter(isSchemaToSchema)) {
     const set = lines.get(call.to.name) ?? new Set()
-    set.add(`${call.from.schema}:${call.from.lineNo}`)
+    set.add(schemaLineKey(call.from))
     lines.set(call.to.name, set)
   }
-  return [...lines]
-    .map(([name, set]) => ({ name, callingLines: set.size }))
-    .filter((s) => s.callingLines > 1)
-    .sort((a, b) => b.callingLines - a.callingLines || a.name.localeCompare(b.name))
-    .slice(0, TOP_MULTI_CALLED)
+  const multiCalled = [...lines].flatMap(([name, set]) => (set.size > 1 ? [[name, set.size] as const] : []))
+  return topN(multiCalled, TOP_MULTI_CALLED).map(({ name, count }) => ({ name, callingLines: count }))
 }
 
 function spread(values: readonly number[]): Spread | undefined {
@@ -79,14 +77,15 @@ function bracketDepth(brackets: readonly Bracket[]): number {
 }
 
 /**
- * The schema each schema line expands into, as in the Ablaufdiagramm (PROJ-2): the first
- * schema call of the line (a schema printed several times yields its calls several times).
+ * The schema each schema line expands into, as in the Ablaufdiagramm (PROJ-2, `callingLineItem` in
+ * `src/features/schema-graph/flow.ts`): the view keeps one call per target and line and expands the
+ * line into its first schema call; further schema calls of the line are shown but not expanded.
+ * A schema printed several times yields the same calls several times; they change nothing.
  */
 function schemaCallsByLine(stand: Stand): ReadonlyMap<string, string> {
   const byLine = new Map<string, string>()
-  for (const call of stand.calls) {
-    if (call.from.kind !== 'schema-line' || call.to.kind !== 'schema') continue
-    const key = `${call.from.schema}:${call.from.lineNo}`
+  for (const call of stand.calls.filter(isSchemaToSchema)) {
+    const key = schemaLineKey(call.from)
     if (!byLine.has(key)) byLine.set(key, call.to.name)
   }
   return byLine
@@ -112,7 +111,7 @@ function expandFully(
     copyDepth = Math.max(copyDepth, depth)
     onPath.add(name)
     for (const line of schema.lines) {
-      const target = subSchemas.get(`${line.schema}:${line.lineNo}`)
+      const target = subSchemas.get(schemaLineKey(line))
       if (target !== undefined && !onPath.has(target)) visit(target, depth + 1)
     }
     onPath.delete(name)

@@ -1,4 +1,6 @@
 import type { SourceRef, Stand } from '@/model'
+import { isPcrToPcr } from './calls'
+import { countBy, topN, type Frequency } from './count'
 
 /**
  * Strukturbilanz, part Aufrufe, PCRs, Häufigkeiten und Längen (US 6–10 of #34): pure numbers
@@ -36,11 +38,6 @@ export interface Frequencies {
   readonly operations: readonly Frequency[]
   /** Lohnarten by PCR lines processing or generating them, as in the Querverweis-Index. */
   readonly wageTypes: readonly Frequency[]
-}
-
-export interface Frequency {
-  readonly name: string
-  readonly count: number
 }
 
 /** Aufrufe of the Stand by kind (as in `Stand.calls`, a call printed twice counting twice). */
@@ -109,23 +106,18 @@ function longest(candidates: readonly Longest[]): Longest | undefined {
 const TOP_FREQUENT = 15
 
 function frequencies(stand: Stand): Frequencies {
-  const functions = new Map<string, number>()
-  for (const schema of stand.schemas.values())
-    for (const { function: fn } of schema.lines) if (fn !== '') functions.set(fn, (functions.get(fn) ?? 0) + 1)
+  const lines = [...stand.schemas.values()].flatMap((s) => s.lines)
+  const functions = countBy(
+    lines.filter((l) => l.function !== ''),
+    (l) => l.function,
+  )
   const hits = (index: ReadonlyMap<string, readonly unknown[]>) =>
     [...index].map(([name, list]) => [name, list.length] as const)
   return {
-    functions: top(functions),
-    operations: top(hits(stand.index.operations)),
-    wageTypes: top(hits(stand.index.wageTypes)),
+    functions: topN(functions, TOP_FREQUENT),
+    operations: topN(hits(stand.index.operations), TOP_FREQUENT),
+    wageTypes: topN(hits(stand.index.wageTypes), TOP_FREQUENT),
   }
-}
-
-function top(counts: Iterable<readonly [string, number]>): Frequency[] {
-  return [...counts]
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    .slice(0, TOP_FREQUENT)
 }
 
 function callCounts(stand: Stand): CallCounts {
@@ -147,8 +139,7 @@ function callCounts(stand: Stand): CallCounts {
 function pcrStructure(stand: Stand): PcrStructure {
   const callees = new Map<string, Set<string>>([...stand.pcrs.keys()].map((name) => [name, new Set()]))
   const selfCalling = new Set<string>()
-  for (const call of stand.calls) {
-    if (call.from.kind !== 'pcr-line' || call.to.kind !== 'pcr') continue
+  for (const call of stand.calls.filter(isPcrToPcr)) {
     if (call.from.pcr === call.to.name) selfCalling.add(call.to.name)
     // Calls of a Fehlendes Objekt add no level.
     if (stand.pcrs.has(call.to.name)) callees.get(call.from.pcr)?.add(call.to.name)
@@ -161,9 +152,9 @@ function pcrStructure(stand: Stand): PcrStructure {
 }
 
 function branchesPerPcr(stand: Stand): BranchCount[] {
-  const pcrs = new Map<number, number>()
-  for (const pcr of stand.pcrs.values()) pcrs.set(pcr.branches.length, (pcrs.get(pcr.branches.length) ?? 0) + 1)
-  return [...pcrs].map(([branches, n]) => ({ branches, pcrs: n })).sort((a, b) => a.branches - b.branches)
+  return [...countBy(stand.pcrs.values(), (pcr) => pcr.branches.length)]
+    .map(([branches, pcrs]) => ({ branches, pcrs }))
+    .sort((a, b) => a.branches - b.branches)
 }
 
 /**

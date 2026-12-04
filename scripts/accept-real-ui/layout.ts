@@ -15,7 +15,7 @@
  * Ebene gesucht: Was in einem `position: fixed`-Element liegt (Toasts, Dialoge), liegt absichtlich
  * über der Seite.
  *
- * Genutzt von `accept:real:ui` (checks.ts) und vom E2E-Test tests/e2e/PROJ-34-layout-check.spec.ts.
+ * Genutzt von `accept:real:ui` (accept-real-ui.spec.ts) und vom E2E-Test tests/e2e/PROJ-34-layout-check.spec.ts.
  */
 import type { Locator } from '@playwright/test'
 
@@ -30,14 +30,14 @@ export interface ElementInfo {
 
 export type LayoutProblem =
   | {
-      readonly kind: 'überlauf'
+      readonly kind: 'overflow'
       readonly element: ElementInfo
       /** Width of the content and of the element, in px. */
       readonly contentPx: number
       readonly boxPx: number
     }
   | {
-      readonly kind: 'überlagerung'
+      readonly kind: 'overlap'
       readonly element: ElementInfo
       /** The element whose text overlaps. */
       readonly other: ElementInfo
@@ -48,7 +48,7 @@ export type LayoutProblem =
 /** Runs in the browser; must not use anything from outside (Playwright serialises it). */
 function detect(root: Element): LayoutProblem[] {
   const TOLERANCE = 1
-  const TEXT_START = 80
+  const MAX_TEXT_LENGTH = 80
 
   interface Box {
     left: number
@@ -78,7 +78,7 @@ function detect(root: Element): LayoutProblem[] {
     tag: el.tagName.toLowerCase(),
     classes: [...el.classList].slice(0, 4).join(' '),
     label: el.getAttribute('aria-label'),
-    text: (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, TEXT_START),
+    text: (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT_LENGTH),
   })
 
   const visible = (el: Element) => {
@@ -101,7 +101,7 @@ function detect(root: Element): LayoutProblem[] {
   })
   for (const el of overflowing) {
     if (overflowing.some((other) => other !== el && el.contains(other))) continue
-    problems.push({ kind: 'überlauf', element: info(el), contentPx: el.scrollWidth, boxPx: el.clientWidth })
+    problems.push({ kind: 'overflow', element: info(el), contentPx: el.scrollWidth, boxPx: el.clientWidth })
   }
 
   // Überlagerung: the visible text of two elements of the same row overlaps.
@@ -156,7 +156,7 @@ function detect(root: Element): LayoutProblem[] {
       // Same row: they share at least half the height of the lower one.
       const sameRow = height(both) >= Math.min(height(a.box), height(b.box)) / 2
       if (sameRow && width(both) > TOLERANCE)
-        problems.push({ kind: 'überlagerung', element: info(a.el), other: info(b.el), overlapPx: Math.round(width(both)) })
+        problems.push({ kind: 'overlap', element: info(a.el), other: info(b.el), overlapPx: Math.round(width(both)) })
     }
   }
   return problems
@@ -172,20 +172,25 @@ const signature = (e: ElementInfo) =>
   `<${e.tag}${e.classes ? ` class="${e.classes}"` : ''}${e.label ? ` aria-label="${e.label}"` : ''}>`
 
 /**
- * The output of `accept:real:ui`: one line per kind of problem and element (pair), with the
- * count and the first example. A long list repeats the same row hundreds of times otherwise.
+ * The output of `accept:real:ui`: one header per kind of problem and element (pair) with the
+ * count, then every hit indented below it. Rows of the same kind stay together that way.
  */
 export function summarizeLayoutProblems(problems: readonly LayoutProblem[]): string[] {
-  const groups = new Map<string, { first: LayoutProblem; count: number }>()
+  const groups = new Map<string, { kind: string; elements: string; hits: LayoutProblem[] }>()
   for (const p of problems) {
-    const key = [p.kind, signature(p.element), p.kind === 'überlagerung' ? signature(p.other) : ''].join(' ')
-    const group = groups.get(key)
-    if (group) group.count++
-    else groups.set(key, { first: p, count: 1 })
+    const kind = p.kind === 'overflow' ? 'Überlauf' : 'Überlagerung'
+    const elements = p.kind === 'overflow' ? signature(p.element) : `${signature(p.element)} ↔ ${signature(p.other)}`
+    const key = `${kind} ${elements}`
+    const group = groups.get(key) ?? { kind, elements, hits: [] }
+    group.hits.push(p)
+    groups.set(key, group)
   }
-  return [...groups.values()].map(({ first: p, count }) =>
-    p.kind === 'überlauf'
-      ? `Überlauf ${count}×: ${signature(p.element)}, z. B. „${p.element.text}“ (Inhalt ${p.contentPx} px, Platz ${p.boxPx} px)`
-      : `Überlagerung ${count}×: ${signature(p.element)} ↔ ${signature(p.other)}, z. B. „${p.element.text}“ ↔ „${p.other.text}“ (${p.overlapPx} px)`,
-  )
+  return [...groups.values()].flatMap(({ kind, elements, hits }) => [
+    `${kind} ${hits.length}×: ${elements}`,
+    ...hits.map((p) =>
+      p.kind === 'overflow'
+        ? `  „${p.element.text}“ (Inhalt ${p.contentPx} px, Platz ${p.boxPx} px)`
+        : `  „${p.element.text}“ ↔ „${p.other.text}“ (${p.overlapPx} px)`,
+    ),
+  ])
 }

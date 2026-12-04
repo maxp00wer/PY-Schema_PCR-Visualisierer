@@ -1,5 +1,5 @@
 import { mkdirSync, rmSync } from 'node:fs'
-import { privateExports, SCREENSHOT_DIR } from './paths.ts'
+import { privateExports, SCREENSHOT_DIR } from '../paths.ts'
 
 /** Before the run: an empty output folder, so only this run's screenshots are in it. */
 export default function globalSetup() {

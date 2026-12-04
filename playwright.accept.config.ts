@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 import { devServer } from './playwright.shared.ts'
-import { privateExports } from './scripts/accept-real-ui/paths.ts'
+import { privateExports } from './scripts/paths.ts'
 
 // Nur für `npm run accept:real:ui`: Screenshots fester Ansichten echter Exporte aus fixtures/private
 // (siehe scripts/accept-real-ui/accept-real-ui.spec.ts). Eigener Port, damit er neben `npm run e2e` läuft.

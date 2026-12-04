@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-const ROOT = join(import.meta.dirname, '..', '..')
+const ROOT = join(import.meta.dirname, '..')
 /** Echte Exporte, gitignored, nie committen. */
 export const PRIVATE_DIR = join(ROOT, 'fixtures', 'private')
 /** Output of `accept:real:ui`, gitignored: the screenshots show customer schemas. */

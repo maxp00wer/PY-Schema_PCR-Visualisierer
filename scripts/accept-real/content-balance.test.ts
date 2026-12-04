@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { emptyStand, type Call, type Pcr, type Stand } from '@/model'
 import { addExport } from '@/parser'
 import { fixture } from '@/test/fixture'
-import { contentBalance, formatContentBalance, type ContentBalance } from './index'
+import { contentBalance, type ContentBalance } from './content-balance'
+import { formatContentBalance } from './format'
 
 const load = (...names: string[]) =>
   names.reduce((stand, name) => {

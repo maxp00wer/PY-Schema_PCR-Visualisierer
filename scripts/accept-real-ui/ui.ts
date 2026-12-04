@@ -1,6 +1,7 @@
 /** Drives the app like a person does: load a file, choose in the overview, expand, switch the theme. */
 import { expect, type Page } from '@playwright/test'
-import type { Theme } from './plan'
+
+export type Theme = 'light' | 'dark'
 
 export const tree = (page: Page) => page.getByRole('tree', { name: 'Übersicht' })
 export const details = (page: Page) => page.getByRole('complementary', { name: 'Details' })
@@ -47,8 +48,11 @@ async function openGroup(page: Page, label: string) {
   return group
 }
 
-/** Chooses a schema or PCR in its overview group; it becomes Diagrammwurzel and Detailauswahl. */
-export async function choose(page: Page, group: 'Schemen' | 'PCRs', name: string) {
+/**
+ * Chooses an entry in its overview group and returns the Detailspalte. A schema or PCR also
+ * becomes Diagrammwurzel.
+ */
+export async function choose(page: Page, group: 'Exporte' | 'Schemen' | 'PCRs', name: string) {
   const entry = (await openGroup(page, group))
     .getByRole('treeitem')
     .filter({ has: page.getByText(name, { exact: true }) })
@@ -56,7 +60,9 @@ export async function choose(page: Page, group: 'Schemen' | 'PCRs', name: string
   await entry.click()
   await expect(entry).toHaveAttribute('aria-selected', 'true')
   await expect(details(page).getByRole('heading', { name })).toBeVisible()
-  await expect(diagram(page).getByRole('group', { name: new RegExp(`^${escape(name)}`) }).first()).toBeVisible()
+  if (group !== 'Exporte')
+    await expect(diagram(page).getByRole('group', { name: new RegExp(`^${escape(name)}`) }).first()).toBeVisible()
+  return details(page)
 }
 
 /** Chooses „Diagnosen“ in the overview: the list replaces the centre. */

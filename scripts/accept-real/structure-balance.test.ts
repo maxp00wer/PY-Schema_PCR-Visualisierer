@@ -3,7 +3,8 @@ import { emptyStand, type Call, type Stand } from '@/model'
 import { buildDiagram, callPathKey, NOTHING_EXPANDED, type ExpansionState } from '@/features/schema-graph'
 import { addExport } from '@/parser'
 import { fixture } from '@/test/fixture'
-import { formatStructureBalance, structureBalance, type StructureBalance } from './index'
+import { formatStructureBalance } from './format'
+import { structureBalance, type StructureBalance } from './structure-balance'
 
 const load = (...names: string[]) =>
   names.reduce((stand, name) => {
@@ -134,33 +135,51 @@ describe('structureBalance: Hauptschemen', () => {
 
   it('agrees with the completely expanded Ablaufdiagramm of PROJ-2', () => {
     const stand = load('diagram.fixed.txt', 'diagram-recursion.fixed.txt', 'subschema-nesting.fixed.txt')
-    const balance = structureBalance(stand)
 
-    for (const main of balance.mainSchemas) {
-      const root = { kind: 'schema', name: main.name } as const
-      // Expand every schema call until nothing changes (PCR calls add no schema lines).
-      let expanded: ExpansionState = NOTHING_EXPANDED
-      let diagram = buildDiagram(stand, root, expanded)
-      for (;;) {
-        const keys = diagram.nodes.flatMap((n) => (n.expansionKey && /schema:[^/]*$/.test(n.expansionKey) ? [n.expansionKey] : []))
-        if (keys.every((k) => expanded.has(k))) break
-        expanded = new Set([...expanded, ...keys])
-        diagram = buildDiagram(stand, root, expanded)
-      }
-      // Every shown schema occurrence: its Aufrufpfad (empty for the root) → the schema.
-      const shown = new Map<string, string>([['', main.name]])
-      for (const node of diagram.nodes) {
-        const last = node.path.at(-1)
-        if (last?.to.kind === 'schema') shown.set(callPathKey(node.path), last.to.name)
-      }
-      const lines = [...shown.values()].reduce((n, name) => n + stand.schemas.get(name)!.lines.length, 0)
-      const depth = Math.max(...[...shown.keys()].map((key) => (key === '' ? 0 : key.split('/').length)))
+    for (const main of structureBalance(stand).mainSchemas) expect(main).toEqual(fullyExpandedView(stand, main.name))
+  })
 
-      expect({ name: main.name, copyDepth: main.copyDepth, expandedLines: main.expandedLines }).toEqual({
-        name: main.name,
-        copyDepth: depth,
-        expandedLines: lines,
-      })
-    }
+  it('expands a line calling two different schemas like the view: into its first schema call only', () => {
+    const nesting = load('subschema-nesting.fixed.txt')
+    const call = (lineNo: string, target: string): Call => ({
+      from: { kind: 'schema-line', schema: 'ZT10', lineNo },
+      to: { kind: 'schema', name: target },
+      source: { fileName: 'synthetic.txt', line: 1 },
+      deactivated: false,
+    })
+    // ZT10 002 calls ZT11 and then ZT13: shown as ZT11 › ZT12, ZT13 only via ZT10 003.
+    const secondCall: Stand = { ...nesting, calls: [...nesting.calls, call('002', 'ZT13')] }
+    // ZT10 002 calls ZT13 first: shown as ZT13, so ZT11 and ZT12 are not shown.
+    const firstCall: Stand = { ...nesting, calls: [call('002', 'ZT13'), ...nesting.calls] }
+
+    expect(structureBalance(secondCall).mainSchemas).toEqual([{ name: 'ZT10', copyDepth: 2, expandedLines: 11 }])
+    expect(structureBalance(secondCall).mainSchemas).toEqual([fullyExpandedView(secondCall, 'ZT10')])
+    expect(structureBalance(firstCall).mainSchemas).toEqual([{ name: 'ZT10', copyDepth: 1, expandedLines: 8 }])
+    expect(structureBalance(firstCall).mainSchemas).toEqual([fullyExpandedView(firstCall, 'ZT10')])
   })
 })
+
+/** COPY depth and schema lines of the Ablaufdiagramm of PROJ-2 with every schema call expanded. */
+function fullyExpandedView(stand: Stand, name: string) {
+  const root = { kind: 'schema', name } as const
+  // Expand every schema call until nothing changes (PCR calls add no schema lines).
+  let expanded: ExpansionState = NOTHING_EXPANDED
+  let diagram = buildDiagram(stand, root, expanded)
+  for (;;) {
+    const keys = diagram.nodes.flatMap((n) => (n.expansionKey && /schema:[^/]*$/.test(n.expansionKey) ? [n.expansionKey] : []))
+    if (keys.every((k) => expanded.has(k))) break
+    expanded = new Set([...expanded, ...keys])
+    diagram = buildDiagram(stand, root, expanded)
+  }
+  // Every shown schema occurrence: its Aufrufpfad (empty for the root) → the schema.
+  const shown = new Map<string, string>([['', name]])
+  for (const node of diagram.nodes) {
+    const last = node.path.at(-1)
+    if (last?.to.kind === 'schema') shown.set(callPathKey(node.path), last.to.name)
+  }
+  return {
+    name,
+    copyDepth: Math.max(...[...shown.keys()].map((key) => (key === '' ? 0 : key.split('/').length))),
+    expandedLines: [...shown.values()].reduce((n, schema) => n + stand.schemas.get(schema)!.lines.length, 0),
+  }
+}

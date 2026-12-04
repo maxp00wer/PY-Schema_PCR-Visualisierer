@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { privateExports, SCREENSHOT_DIR } from './paths.ts'
+import { privateExports, SCREENSHOT_DIR } from '../paths.ts'
 
 /** After the run: the paths of all screenshots, to open and check them before the merge. */
 export default function globalTeardown() {
