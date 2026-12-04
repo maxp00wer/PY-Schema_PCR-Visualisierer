@@ -17,6 +17,8 @@ const EXPORT = [
   '',
 ].join('\n')
 
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 async function load(page: Page) {
   await page.setViewportSize({ width: 1600, height: 1000 })
   await page.goto('/')
@@ -56,7 +58,7 @@ async function expectNoOverlap(list: Locator) {
   for (let i = 0; i < count; i++) {
     const row = rows.nth(i)
     const raw = row.locator('code')
-    const source = row.getByText(new RegExp(`^${FILE.replace('.', '\\.')}:\\d+$`))
+    const source = row.getByText(new RegExp(`^${escapeRegExp(FILE)}:\\d+$`))
     await expect(source).toBeVisible()
     const rawRight = await raw.evaluate(visibleRight)
     const sourceBox = (await source.boundingBox())!
@@ -70,7 +72,7 @@ async function expectNoOverlap(list: Locator) {
     await expect(raw).toHaveCSS('white-space', 'pre')
     // The full raw line stays reachable (tooltip).
     const text = (await raw.textContent()) ?? ''
-    await expect(row).toHaveAttribute('title', new RegExp(text.trimEnd().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    await expect(row).toHaveAttribute('title', new RegExp(escapeRegExp(text.trimEnd())))
   }
 }
 
@@ -86,6 +88,10 @@ test('schema, PCR, missing-object and „Aufgerufen aus“ rows keep raw line an
   const deactivated = details(page).getByRole('listitem').filter({ hasText: 'Deaktivierter Aufruf' })
   await expect(deactivated).toHaveAttribute('title', /deaktiviert/)
   await expect(deactivated).toHaveAttribute('title', /ZT60 003 PIT {3}ZP68/)
+  // A highlighted (selected) line keeps raw line and Fundstelle apart, too.
+  await diagram(page).getByRole('group', { name: /^001 COM/ }).first().click()
+  await expect(details(page).locator('[aria-current="true"]')).toContainText('ZT60 001 COM')
+  await expectNoOverlap(details(page).getByRole('list', { name: 'Zeilen' }))
 
   // PCR
   await expandGroup(page, 'PCRs')
