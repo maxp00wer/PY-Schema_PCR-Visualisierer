@@ -30,6 +30,7 @@ describe('formatContentBalance', () => {
           { branches: 3, pcrs: 4 },
         ],
       },
+      cases: { count: 61234, maxDepth: 4, withoutParent: 0 },
       frequent: {
         functions: [
           { name: 'PIT', count: 120 },
@@ -50,6 +51,7 @@ describe('formatContentBalance', () => {
       '    Aufrufe: Schema → Schema 209, Schema → PCR 581, PCR → PCR 1.737, deaktiviert 12',
       '    PCR → PCR-Kettentiefe max (Aufrufe): 8, PCRs mit Selbstaufruf: 28',
       '    ESG-Zweige je PCR: 1 Zweig 1.500 PCRs, 3 Zweige 4 PCRs',
+      '    Fälle 61.234, Falltiefe max (Ergebnisse): 4, Fälle ohne Elternfall: 0',
       '    Häufigste Funktionen (Top 15): PIT 120, COPY 99',
       '    Häufigste Operationen (Top 15): ADDWT 2.000',
       '    Häufigste Lohnarten (Top 15): keine',
@@ -65,6 +67,7 @@ describe('formatContentBalance', () => {
       '    Aufrufe: Schema → Schema 0, Schema → PCR 0, PCR → PCR 0, deaktiviert 0',
       '    PCR → PCR-Kettentiefe max (Aufrufe): 0, PCRs mit Selbstaufruf: 0',
       '    ESG-Zweige je PCR: keine PCRs',
+      '    Fälle 0, Falltiefe max (Ergebnisse): 0, Fälle ohne Elternfall: 0',
       '    Häufigste Funktionen (Top 15): keine',
       '    Häufigste Operationen (Top 15): keine',
       '    Häufigste Lohnarten (Top 15): keine',
@@ -174,6 +177,19 @@ describe('contentBalance: ESG-Zweige', () => {
       { branches: 2, pcrs: 1 },
       { branches: 5, pcrs: 1 },
     ])
+  })
+})
+
+describe('contentBalance: Fälle', () => {
+  it('counts the cases, the deepest case below the wage type (in results) and the cases without parent', () => {
+    // pcr-tree: ZB01 7 cases (ESG *, 1 with three wage types and two sub-cases, 2), ZB02–ZB04 one each,
+    // ZB05 9 (down to `1 * * A`), ZB06 4, ZB07 4 of which `1 = <` and `/401 1` have no parent case
+    expect(contentBalance(load('pcr-tree.fixed.txt')).cases).toEqual({ count: 27, maxDepth: 4, withoutParent: 2 })
+  })
+
+  it('counts only the valid (first read) occurrence of an ESG', () => {
+    // ZE01: ESG * (`` and `0`), 1 (`` and `0`), 2, 3; ZE02: ESG 1 and 2; ZE03
+    expect(contentBalance(load('esg-blocks.fixed.txt')).cases).toEqual({ count: 9, maxDepth: 1, withoutParent: 0 })
   })
 })
 

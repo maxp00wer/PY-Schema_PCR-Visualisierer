@@ -9,6 +9,7 @@ import { FilePickerButton } from '@/features/import/file-picker-button'
 import { OverviewTree } from '@/features/import/overview-tree'
 import { ResetButton } from '@/features/import/reset-button'
 import type { Selection } from '@/features/import/selection'
+import { useDetailHistory } from '@/features/import/use-detail-history'
 import { useImport } from '@/features/import/use-import'
 import { useWindowDrop } from '@/features/import/use-window-drop'
 import type { DiagramRoot, ExpansionState } from '@/features/schema-graph'
@@ -19,12 +20,31 @@ import { cn } from '@/lib/utils'
 import { isEmptyStand } from '@/model'
 
 export default function App() {
-  const { stand, addFiles, reset } = useImport()
+  const { stand, addFiles: importFiles, reset } = useImport()
   /** Diagrammwurzel (centre) and Detailauswahl (right column) are separate. */
   const [root, setRoot] = useState<DiagramRoot>()
   const [selection, setSelection] = useState<Selection>()
   /** Entry the overview opens its group for (set by „Als Diagramm öffnen“). */
   const [reveal, setReveal] = useState<Selection>()
+  /** Jumps to called PCRs and „Zurück“: only the detail column; every change of the Detailauswahl clears the Verlauf. */
+  const detail = useDetailHistory(selection)
+  const clearHistory = detail.clear
+  // An import keeps the Detailauswahl but starts a new Verlauf.
+  const addFiles = useCallback(
+    (files: readonly File[]) => {
+      clearHistory()
+      importFiles(files)
+    },
+    [clearHistory, importFiles],
+  )
+  /** Every change of the Detailauswahl from outside (overview, diagram, export, reset) goes here and clears the Verlauf. */
+  const selectDetail = useCallback(
+    (next: Selection | undefined) => {
+      clearHistory()
+      setSelection(next)
+    },
+    [clearHistory],
+  )
   /** Klappzustand per Diagrammwurzel for the session. */
   const { expansionOf, updateExpansion, clear: clearExpansion } = useExpansionStates()
   const changeExpansion = useCallback(
@@ -46,14 +66,14 @@ export default function App() {
   // The overview sets both for a schema or PCR; export and diagnoses only change the Detailauswahl.
   const select = (next: Selection) => {
     if (next.kind === 'schema' || next.kind === 'pcr') setRoot({ kind: next.kind, name: next.name })
-    setSelection(next)
+    selectDetail(next)
   }
 
   // „Als Diagramm öffnen“: the object becomes the root and stays the Detailauswahl, so the overview marks it.
   const openAsDiagram = (next: DiagramRoot) => {
     const opened: Selection = { kind: next.kind, name: next.name }
     setRoot(next)
-    setSelection(opened)
+    selectDetail(opened)
     setReveal(opened)
   }
 
@@ -71,7 +91,7 @@ export default function App() {
             <ResetButton
               onConfirm={() => {
                 setRoot(undefined)
-                setSelection(undefined)
+                selectDetail(undefined)
                 setReveal(undefined)
                 clearExpansion()
                 reset()
@@ -109,7 +129,7 @@ export default function App() {
               root={root}
               expanded={expansionOf(root)}
               onExpansionChange={changeExpansion}
-              onSelect={setSelection}
+              onSelect={selectDetail}
             />
           ) : (
             <p className="max-w-md text-center text-sm text-muted-foreground">{de.diagramPlaceholder}</p>
@@ -117,7 +137,14 @@ export default function App() {
         </main>
 
         <aside aria-label={de.shell.details} className="shrink-0 border-t bg-card p-3 md:w-[400px] md:overflow-auto md:border-t-0 md:border-l">
-          <DetailPanel stand={stand} selection={selection} onOpenAsDiagram={openAsDiagram} />
+          <DetailPanel
+            stand={stand}
+            selection={detail.shown}
+            navigationCount={detail.navigationCount}
+            onOpenAsDiagram={openAsDiagram}
+            onJump={detail.jump}
+            onBack={detail.canGoBack ? detail.back : undefined}
+          />
         </aside>
       </div>
       {dragging && (

@@ -136,6 +136,7 @@ test('the ESG blocks of a PCR are merged into one PCR whose detail shows the lin
   const details = page.getByRole('complementary', { name: 'Details' })
   await expect(details.getByRole('heading', { name: 'ZE01' })).toBeVisible()
   await expect(details.getByText('3 Fundstellen')).toBeVisible()
+  await details.getByRole('button', { name: 'Rohzeilen' }).click()
   await expect(details.getByRole('list', { name: 'Zeilen' }).getByRole('listitem')).toHaveCount(7)
   await expect(details.getByText('ZE014****          PCY ZE04')).toBeVisible()
 })

@@ -127,6 +127,7 @@ export const de = {
     subSchema: { short: 'USC', long: 'Unterschema' },
     pcr: { short: 'PCR', long: 'PCR' },
     function: { short: 'FKT', long: 'Funktion' },
+    wageType: { short: 'LA', long: 'Lohnart' },
   },
   diagnosisKinds: {
     'unknown-line': 'Unbekannte Zeile',
@@ -134,6 +135,7 @@ export const de = {
     conflict: 'Konflikt',
     'missing-object': 'Fehlendes Objekt',
     'unclosed-bracket': 'Nicht geschlossene Klammer',
+    'case-without-parent': 'Fall ohne Elternfall',
   },
   diagnosisSeverity: {
     info: 'Hinweis',
@@ -152,6 +154,8 @@ export const de = {
     deactivated: 'deaktiviert',
     /** Makes the shown schema or PCR the new Diagrammwurzel. */
     openAsDiagram: 'Als Diagramm öffnen',
+    /** Takes back the last jump to a called PCR (only shown while there is a Verlauf). */
+    back: 'Zurück',
     /** PCR-Knoten called by a PCR: the lines of the calling PCR that call it. */
     calledFrom: (pcr: string) => `Aufgerufen aus ${pcr}`,
     missing: {
@@ -167,6 +171,37 @@ export const de = {
         `${plural(schemas, 'Schema', 'Schemen')}, ${plural(pcrs, 'PCR', 'PCRs')}`,
       none: '–',
     },
+  },
+  /** PCR-Ansicht: the PCR as a readable Entscheidungsbaum in the detail column. */
+  pcrView: {
+    tree: 'PCR-Ansicht',
+    /** Umschalter between the PCR-Ansicht and the raw lines. */
+    mode: 'Darstellung',
+    readable: 'Lesbar',
+    raw: 'Rohzeilen',
+    esg: (esg: string) => `ESG ${esg}`,
+    /** Kopfhinweis when the ESG level is hidden (only ESG `*`). */
+    allEsg: 'gilt für alle ESG',
+    /** Kopfhinweis when the wage-type level is hidden (only `****`). */
+    allWageTypes: 'für alle Lohnarten',
+    /** Wage type `****` next to concrete wage types. */
+    otherWageTypes: 'alle übrigen',
+    /** Ergebnis `*`. */
+    otherwise: 'sonst',
+    noOperation: 'keine Operation',
+    /** Tooltip of ◆ at the Entscheidungsoperation of a Fall with Unterfällen. */
+    decision: 'Entscheidungsoperation',
+    /** Tooltip of an unknown operation (raw text with „?“). */
+    unknownOperation: 'Unbekannte Operation',
+    /** Tooltip of a Verweis on a PCR that is not in the Stand. */
+    missingPcr: 'Fehlende PCR',
+    /** Text alternative of the warning symbol at a Verweis on a missing PCR. */
+    missingMarker: '(fehlt)',
+    /** Tooltip of the arrow (▾/▸) of an entry with children. */
+    collapse: 'Zuklappen',
+    expand: 'Aufklappen',
+    /** Tooltip of a Fall: the Fundstellen of all its lines, one per line. */
+    sources: (refs: readonly string[]) => ['Fundstellen:', ...refs].join('\n'),
   },
   theme: {
     toggle: 'Farbmodus wechseln',

@@ -1,3 +1,5 @@
+import type { Operation } from '@/model'
+
 /**
  * Operationstabelle: known PCR operations. `writesWageType` marks operations
  * whose operand is a generated wage type (used by the cross-reference index).
@@ -122,3 +124,14 @@ export const OPERATIONS: readonly OperationDef[] = [
     writesWageType: false,
   })),
 ]
+
+const WRITES_WAGE_TYPE: ReadonlySet<string> = new Set(OPERATIONS.filter((o) => o.writesWageType).map((o) => o.name))
+
+/**
+ * The wage type an operation generates: the operand of a writing operation (Kennzeichen of the Operationstabelle),
+ * if it is a concrete wage type (4 characters, not only `*`). Undefined otherwise.
+ */
+export function generatedWageType(op: Operation): string | undefined {
+  const { operand } = op
+  return WRITES_WAGE_TYPE.has(op.name) && operand.length === 4 && !/^\*+$/.test(operand) ? operand : undefined
+}
