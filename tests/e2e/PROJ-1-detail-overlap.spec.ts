@@ -54,7 +54,7 @@ function visibleRight(el: Element): number {
  * Every row of the list: raw line and Fundstelle do not overlap, part of the raw line stays visible, and the Fundstelle
  * (with its line number) is complete and inside the list.
  */
-async function expectNoOverlap(list: Locator, fileName: string) {
+async function expectRowLayout(list: Locator, fileName: string) {
   const rows = list.getByRole('listitem')
   await expect(rows.first()).toBeVisible()
   const count = await rows.count()
@@ -71,6 +71,10 @@ async function expectNoOverlap(list: Locator, fileName: string) {
     expect(rawBox.width, `row ${i}: raw line squeezed to nothing`).toBeGreaterThan(50)
     const sideBySide = sourceBox.y < rawBox.y + rawBox.height - 0.5
     if (sideBySide) expect(rawRight, `row ${i}: raw line runs under the Fundstelle`).toBeLessThanOrEqual(sourceBox.x)
+    else {
+      const rawBottom = rawBox.y + rawBox.height - 0.5
+      expect(sourceBox.y, `row ${i}: wrapped Fundstelle overlaps the raw line`).toBeGreaterThanOrEqual(rawBottom)
+    }
     expect(rawBox.x + rawBox.width, `row ${i}: raw line outside the list`).toBeLessThanOrEqual(
       listBox.x + listBox.width + 0.5,
     )
@@ -92,12 +96,14 @@ async function expectNoOverlap(list: Locator, fileName: string) {
   }
 }
 
-async function checkAllLists(page: Page, fileName: string) {
+/** Loads the export under `fileName` and checks the row layout of all four lists with raw line + Fundstelle. */
+async function checkAllLists(page: Page, fileName: string, viewport?: { width: number; height: number }) {
+  await load(page, fileName, viewport)
   // Schema
   await expandGroup(page, 'Hauptschemen')
   await groupItem(page, /ZT60/).first().click()
   await expect(details(page).getByRole('heading', { name: 'ZT60' })).toBeVisible()
-  await expectNoOverlap(details(page).getByRole('list', { name: 'Zeilen' }), fileName)
+  await expectRowLayout(details(page).getByRole('list', { name: 'Zeilen' }), fileName)
   // The deactivated hint survives next to the full line.
   const deactivated = details(page).getByRole('listitem').filter({ hasText: 'Deaktivierter Aufruf' })
   await expect(deactivated).toHaveAttribute('title', /deaktiviert/)
@@ -105,40 +111,37 @@ async function checkAllLists(page: Page, fileName: string) {
   // A highlighted (selected) line keeps raw line and Fundstelle apart, too.
   await diagram(page).getByRole('group', { name: /^001 COM/ }).first().click()
   await expect(details(page).locator('[aria-current="true"]')).toContainText('ZT60 001 COM')
-  await expectNoOverlap(details(page).getByRole('list', { name: 'Zeilen' }), fileName)
+  await expectRowLayout(details(page).getByRole('list', { name: 'Zeilen' }), fileName)
 
   // PCR
   await expandGroup(page, 'PCRs')
   await groupItem(page, /ZP60/).first().click()
   await expect(details(page).getByRole('heading', { name: 'ZP60' })).toBeVisible()
-  await expectNoOverlap(details(page).getByRole('list', { name: 'Zeilen' }), fileName)
+  await expectRowLayout(details(page).getByRole('list', { name: 'Zeilen' }), fileName)
 
   // „Aufgerufen aus“: PCR node called by the diagram root ZP60.
   await expect(diagram(page)).toBeVisible()
   await diagram(page).getByRole('group', { name: /^ZP61/ }).first().click()
   await expect(details(page).getByRole('heading', { name: 'ZP61' })).toBeVisible()
-  await expectNoOverlap(details(page).getByRole('list', { name: 'Aufgerufen aus ZP60' }), fileName)
+  await expectRowLayout(details(page).getByRole('list', { name: 'Aufgerufen aus ZP60' }), fileName)
 
   // Missing object: callers from schema lines (one deactivated, with tag) and from a PCR line.
   await expandGroup(page, 'Fehlend')
   for (const name of [/ZP68/, /ZP69/]) {
     await groupItem(page, name).first().click()
     await expect(details(page).getByText('Fehlt im Stand')).toBeVisible()
-    await expectNoOverlap(details(page).getByRole('list', { name: 'Aufrufer' }), fileName)
+    await expectRowLayout(details(page).getByRole('list', { name: 'Aufrufer' }), fileName)
   }
 }
 
 test('schema, PCR, missing-object and „Aufgerufen aus“ rows keep raw line and Fundstelle apart', async ({ page }) => {
-  await load(page, FILE)
   await checkAllLists(page, FILE)
 })
 
-test('a very long file name moves the Fundstelle aside without hiding the raw line', async ({ page }) => {
-  await load(page, VERY_LONG_FILE)
+test('a very long file name wraps the Fundstelle below without hiding the raw line', async ({ page }) => {
   await checkAllLists(page, VERY_LONG_FILE)
 })
 
 test('a very long file name at 375 px keeps raw line and Fundstelle readable', async ({ page }) => {
-  await load(page, VERY_LONG_FILE, { width: 375, height: 900 })
-  await checkAllLists(page, VERY_LONG_FILE)
+  await checkAllLists(page, VERY_LONG_FILE, { width: 375, height: 900 })
 })
