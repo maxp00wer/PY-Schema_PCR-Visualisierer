@@ -4,7 +4,7 @@ import { createContext, useContext } from 'react'
 export interface PcrRefs {
   /** True if the PCR is not in the Stand (fehlendes Objekt). */
   readonly isMissing: (name: string) => boolean
-  /** Click on a reference (hook for the jump in #49); without it, the reference does nothing. */
+  /** Click on a reference (jump to the called PCR); without it, the reference does nothing. */
   readonly onOpen?: (name: string) => void
 }
 

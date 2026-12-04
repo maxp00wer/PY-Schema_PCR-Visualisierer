@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { Network } from 'lucide-react'
+import { ArrowLeft, Network } from 'lucide-react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
 import { ModeToggle, type PcrMode, PcrRefsProvider, PcrView } from '@/features/pcr-view'
@@ -21,15 +21,52 @@ import type { Selection } from './selection'
 /** What „Als Diagramm öffnen“ makes the new Diagrammwurzel. */
 export type OpenAsDiagram = (root: { readonly kind: 'schema' | 'pcr'; readonly name: string }) => void
 
-/** Right column: details of the Detailauswahl. */
+/**
+ * Right column: details of the shown selection (the Detailauswahl, or where jumps to called PCRs led). „Zurück“ is
+ * only there with `onBack` (a Verlauf exists); it stays outside the shown content so it keeps the focus.
+ */
 export function DetailPanel({
   stand,
   selection,
+  step = 0,
   onOpenAsDiagram,
+  onJump,
+  onBack,
 }: {
   stand: Stand
   selection: Selection | undefined
+  /** Changes with every jump and „Zurück“: a PCR shown that way starts aufgeklappt and „Lesbar“. */
+  step?: number
   onOpenAsDiagram: OpenAsDiagram
+  /** Jump to a called PCR (or its fehlendes Objekt); not called for a Selbstaufruf. */
+  onJump?: (target: Selection) => void
+  onBack?: () => void
+}) {
+  return (
+    <>
+      {onBack && (
+        <Button variant="ghost" size="sm" className="mb-2 -ml-2" onClick={onBack}>
+          <ArrowLeft aria-hidden />
+          {de.detail.back}
+        </Button>
+      )}
+      <DetailContent stand={stand} selection={selection} step={step} onOpenAsDiagram={onOpenAsDiagram} onJump={onJump} />
+    </>
+  )
+}
+
+function DetailContent({
+  stand,
+  selection,
+  step,
+  onOpenAsDiagram,
+  onJump,
+}: {
+  stand: Stand
+  selection: Selection | undefined
+  step: number
+  onOpenAsDiagram: OpenAsDiagram
+  onJump?: (target: Selection) => void
 }) {
   if (selection?.kind === 'schema' || selection?.kind === 'schema-line') {
     const name = selection.kind === 'schema' ? selection.name : selection.schema
@@ -49,11 +86,18 @@ export function DetailPanel({
     if (pcr)
       return (
         <PcrDetail
-          // Every newly shown PCR starts with „Lesbar“.
-          key={pcr.name}
+          // Every newly shown PCR (also after a jump or „Zurück“) starts aufgeklappt and with „Lesbar“.
+          key={`${pcr.name}:${step}`}
           pcr={pcr}
           isMissing={(name) => !stand.pcrs.has(name)}
-          callers={selection.callers} onOpen={() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name })} />
+          callers={selection.callers}
+          onOpen={() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name })}
+          onJump={
+            onJump &&
+            ((name) =>
+              onJump(stand.pcrs.has(name) ? { kind: 'pcr', name } : { kind: 'missing', objectKind: 'pcr', name }))
+          }
+        />
       )
   }
   if (selection?.kind === 'missing') {
@@ -201,15 +245,25 @@ function PcrDetail({
   isMissing,
   callers,
   onOpen,
+  onJump,
 }: {
   pcr: Pcr
   /** Whether a called PCR is missing in the Stand (Verweise in the PCR-Ansicht). */
   isMissing: (name: string) => boolean
   callers?: readonly PcrLine[]
   onOpen: () => void
+  /** Click on a Verweis to another PCR. */
+  onJump?: (name: string) => void
 }) {
   const [mode, setMode] = useState<PcrMode>('readable')
+  const view = useRef<HTMLDivElement>(null)
   const caller = callers?.[0]?.pcr
+  // Selbstaufruf: no jump, only back to the start of the PCR-Ansicht (its first entry gets the focus).
+  const openRef = (name: string) => {
+    if (name !== pcr.name) return onJump?.(name)
+    view.current?.firstElementChild?.scrollIntoView({ block: 'start' })
+    view.current?.querySelector<HTMLElement>('[role="treeitem"]')?.focus({ preventScroll: true })
+  }
   return (
     <section className="flex min-h-0 flex-col gap-3">
       <DetailHeader
@@ -231,9 +285,11 @@ function PcrDetail({
       )}
       <ModeToggle mode={mode} onChange={setMode} />
       {mode === 'readable' ? (
-        <PcrRefsProvider value={{ isMissing }}>
-          <PcrView pcr={pcr} />
-        </PcrRefsProvider>
+        <div ref={view} className="contents">
+          <PcrRefsProvider value={{ isMissing, onOpen: openRef }}>
+            <PcrView pcr={pcr} />
+          </PcrRefsProvider>
+        </div>
       ) : (
         <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
           {pcr.lines.map((line) => (

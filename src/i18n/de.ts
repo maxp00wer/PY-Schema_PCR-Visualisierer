@@ -154,6 +154,8 @@ export const de = {
     deactivated: 'deaktiviert',
     /** Makes the shown schema or PCR the new Diagrammwurzel. */
     openAsDiagram: 'Als Diagramm öffnen',
+    /** Takes back the last jump to a called PCR (only shown while there is a Verlauf). */
+    back: 'Zurück',
     /** PCR-Knoten called by a PCR: the lines of the calling PCR that call it. */
     calledFrom: (pcr: string) => `Aufgerufen aus ${pcr}`,
     missing: {
