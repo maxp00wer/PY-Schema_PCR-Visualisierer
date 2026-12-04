@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { findLayoutProblems, type LayoutProblem } from '../../scripts/accept-real-ui/layout.ts'
 import { choose, loadExport } from '../../scripts/accept-real-ui/ui.ts'
+import { LAID_OVER, layTextOver } from './lay-over.ts'
 
 const fixture = (name: string) => fileURLToPath(new URL(`../../fixtures/rpdasc00/${name}`, import.meta.url))
 
@@ -38,17 +39,9 @@ test('#31 behoben: in der Detailspalte überlagern sich Rohzeile und Fundstelle 
   expect(pcr.some((p) => isOverlapOf(p, 'ZL01*****0 1 ADDWT * ELIMI *', source))).toBe(false)
 
   // Gegenprobe: a text laid onto the raw line in the Detailspalte.
-  await details.getByText('ZL01*****0 1 ADDWT * ELIMI *').first().evaluate((raw) => {
-    const r = raw.getBoundingClientRect()
-    const over = document.createElement('span')
-    over.textContent = 'Darübergelegt'
-    over.style.position = 'absolute'
-    over.style.left = `${r.left + window.scrollX}px`
-    over.style.top = `${r.top + window.scrollY}px`
-    document.body.appendChild(over)
-  })
+  await layTextOver(details.getByText('ZL01*****0 1 ADDWT * ELIMI *').first())
   const laidOver = await findLayoutProblems(page.locator('body'))
-  expect(laidOver.some((p) => isOverlapOf(p, 'ZL01*****0 1 ADDWT * ELIMI *', /^Darübergelegt$/))).toBe(true)
+  expect(laidOver.some((p) => isOverlapOf(p, 'ZL01*****0 1 ADDWT * ELIMI *', new RegExp(`^${LAID_OVER}$`)))).toBe(true)
 })
 
 for (const width of [1440, 375]) {

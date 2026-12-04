@@ -13,11 +13,12 @@
  * mit „…“ und `sr-only`) laufen nicht über, ihr verdeckter Text überlagert nichts. Unsichtbares
  * (visibility hidden, keine Fläche) zählt nicht. Überlagerungen werden nur innerhalb derselben
  * Ebene gesucht: Was in einem `position: fixed`-Element liegt (Toasts, Dialoge), liegt absichtlich
- * über der Seite. Ebenso die Bedienelemente des Ablaufdiagramms (#41): Alles, was React Flow als Panel
- * (`.react-flow__panel`: Hinweis „React Flow“, Zoom-Knöpfe, Legende) über die Leinwand legt, ist eine
- * eigene Ebene; der Leinwand-Inhalt läuft beim Verschieben absichtlich darunter durch. Texte innerhalb
- * der Leinwand (z. B. zwei Zeilen eines Knotens) liegen dagegen in derselben Ebene wie die übrige Seite
- * und werden weiter verglichen.
+ * über der Seite. Ausgenommen sind außerdem nur Überschneidungen zwischen Leinwand-Inhalt und den
+ * Bedienelementen des Ablaufdiagramms (#41): Was React Flow als Panel (`.react-flow__panel`: Hinweis
+ * „React Flow“, Zoom-Knöpfe, Legende) über die Leinwand legt, verdeckt beim Verschieben absichtlich
+ * den Inhalt desselben Diagramms. Zwei Panels untereinander, ein Panel und ein Text außerhalb des
+ * Diagramms sowie zwei Texte innerhalb der Leinwand (z. B. zwei Zeilen eines Knotens) werden weiter
+ * verglichen.
  *
  * Genutzt von `accept:real:ui` (accept-real-ui.spec.ts) und vom E2E-Test tests/e2e/PROJ-34-layout-check.spec.ts.
  */
@@ -118,17 +119,24 @@ function detect(root: Element): LayoutProblem[] {
     }
     return empty(box) ? null : box
   }
-  /** The layer an element lies in: its nearest `position: fixed` ancestor or React Flow panel, else the page. */
+  /** The layer an element lies in: its nearest `position: fixed` ancestor, else the page. */
   const layer = (el: Element) => {
-    for (let a: Element | null = el; a; a = a.parentElement)
-      if (getComputedStyle(a).position === 'fixed' || a.classList.contains('react-flow__panel')) return a
+    for (let a: Element | null = el; a; a = a.parentElement) if (getComputedStyle(a).position === 'fixed') return a
     return null
+  }
+  /** Canvas content running under a panel of the same diagram (#41): not an Überlagerung. */
+  const underPanel = (a: Piece, b: Piece) => {
+    const [panel, other] = a.panel ? [a, b] : [b, a]
+    return panel.panel !== null && other.panel === null && other.flow !== null && other.flow === panel.flow
   }
 
   interface Piece {
     el: Element
     box: Box
     layer: Element | null
+    /** The React Flow panel and diagram (`.react-flow`) the element lies in, if any. */
+    panel: Element | null
+    flow: Element | null
   }
   const pieces: Piece[] = []
   for (const el of elements) {
@@ -149,7 +157,8 @@ function detect(root: Element): LayoutProblem[] {
     }
     if (!box) continue
     const seen = intersect(box, clip)
-    if (!empty(seen)) pieces.push({ el, box: seen, layer: layer(el) })
+    if (!empty(seen))
+      pieces.push({ el, box: seen, layer: layer(el), panel: el.closest('.react-flow__panel'), flow: el.closest('.react-flow') })
   }
 
   pieces.sort((a, b) => a.box.top - b.box.top)
@@ -157,7 +166,7 @@ function detect(root: Element): LayoutProblem[] {
     const a = pieces[i]
     for (let j = i + 1; j < pieces.length && pieces[j].box.top < a.box.bottom; j++) {
       const b = pieces[j]
-      if (a.layer !== b.layer || a.el.contains(b.el) || b.el.contains(a.el)) continue
+      if (a.layer !== b.layer || a.el.contains(b.el) || b.el.contains(a.el) || underPanel(a, b)) continue
       const both = intersect(a.box, b.box)
       // Same row: they share at least half the height of the lower one.
       const sameRow = height(both) >= Math.min(height(a.box), height(b.box)) / 2
