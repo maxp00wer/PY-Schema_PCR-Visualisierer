@@ -4,7 +4,7 @@ Dieses Projekt läuft über die **Software Factory**.
 
 ## Ablauf
 1. `/factory-init`: einmal zu Beginn. Liest `docs/briefing.md`, legt Vision (`docs/PRD.md`), Stack (`docs/stack.md`), Design (`docs/design-system.md`) und Feature-Karte (`features/INDEX.md`) fest und richtet das Projekt-Grundgerüst ein.
-2. Pro Feature `/grill-with-docs`: Feature im Gespräch klären. Dabei entstehen `GLOSSARY.md` und bei harten Entscheidungen ADRs in `docs/adr/`. Committen und pushen.
+2. Pro Feature `/grill-with-docs`: Feature im Gespräch klären. Dabei entstehen `GLOSSARY.md` und bei harten Entscheidungen ADRs in `docs/adr/`. Committen und nach `main` pushen: Die Factory zweigt von `main` ab und sieht die Doku sonst nicht.
 3. `/to-spec` in derselben Sitzung (kein `/clear` davor): Die Spec wird ein GitHub-Issue mit Label `factory`. Die Factory prüft, zerlegt in Tickets, baut, testet und öffnet einen Pull Request.
 4. Pull Request prüfen (inkl. Vorschau-Link) und mergen, danach `/retro`. Ändert der PR den Import, vor dem Merge `npm run accept:real` laufen lassen (liest die echten Exporte in `fixtures/private/`, nur lokal).
 
