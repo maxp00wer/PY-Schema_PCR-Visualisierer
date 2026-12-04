@@ -19,3 +19,5 @@ playwright/.cache/
 
 # Echte (anonymisierte) Exporte: nur lokal, nie committen
 fixtures/private/
+# Screenshots von accept:real:ui (zeigen Kundenschemen): nur lokal, nie committen
+accept-screenshots/

@@ -1,0 +1,126 @@
+/** Drives the app like a person does: load a file, choose in the overview, expand, switch the theme. */
+import { expect, type Page } from '@playwright/test'
+import type { Theme } from './plan'
+
+export const tree = (page: Page) => page.getByRole('tree', { name: 'Übersicht' })
+export const details = (page: Page) => page.getByRole('complementary', { name: 'Details' })
+export const main = (page: Page) => page.getByRole('main')
+export const diagram = (page: Page) => main(page).getByRole('region', { name: 'Ablaufdiagramm' })
+export const diagnosesList = (page: Page) => page.getByRole('region', { name: 'Diagnosenliste' })
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Opens the app in this width and loads the export via „Datei auswählen“. */
+export async function loadExport(page: Page, path: string, width: number) {
+  await page.setViewportSize({ width, height: width < 768 ? 812 : 900 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Datei auswählen' }).click()
+  await (await chooser).setFiles(path)
+  await expect(tree(page)).toBeVisible({ timeout: 60_000 })
+}
+
+/** Clicks „Farbmodus wechseln“ until the theme is set (it cycles System → Hell → Dunkel). */
+export async function setTheme(page: Page, theme: Theme) {
+  const label = theme === 'light' ? '(Hell)' : '(Dunkel)'
+  const toggle = page.getByRole('button', { name: /Farbmodus wechseln/ })
+  for (let i = 0; i < 3 && !(await toggle.getAttribute('aria-label'))?.includes(label); i++) await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-label', new RegExp(escape(label)))
+  if (theme === 'dark') await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+  else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
+  // No hover highlight on the toggle in the picture (top left, away from the toasts, which pause on hover).
+  await page.mouse.move(0, 0)
+}
+
+/** Waits until the import summary toast is gone, as a person would before looking at a view. */
+export async function waitForToasts(page: Page) {
+  await page.mouse.move(0, 0)
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+}
+
+/** Opens a group of the overview (if closed) and returns it. */
+async function openGroup(page: Page, label: string) {
+  const group = tree(page).getByRole('treeitem', { name: new RegExp(`^${escape(label)} \\(\\d+\\)$`) })
+  if ((await group.getAttribute('aria-expanded')) !== 'true') await group.getByText(label, { exact: true }).click()
+  await expect(group).toHaveAttribute('aria-expanded', 'true')
+  return group
+}
+
+/** Chooses a schema or PCR in its overview group; it becomes Diagrammwurzel and Detailauswahl. */
+export async function choose(page: Page, group: 'Schemen' | 'PCRs', name: string) {
+  const entry = (await openGroup(page, group))
+    .getByRole('treeitem')
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .first()
+  await entry.click()
+  await expect(entry).toHaveAttribute('aria-selected', 'true')
+  await expect(details(page).getByRole('heading', { name })).toBeVisible()
+  await expect(diagram(page).getByRole('group', { name: new RegExp(`^${escape(name)}`) }).first()).toBeVisible()
+}
+
+/** Chooses „Diagnosen“ in the overview: the list replaces the centre. */
+export async function showDiagnoses(page: Page) {
+  await openGroup(page, 'Diagnosen')
+  await expect(diagnosesList(page)).toBeVisible()
+}
+
+interface Focused {
+  readonly id: string | null
+  readonly collapsed: boolean
+}
+
+const focused = (page: Page) =>
+  page.evaluate((): Focused => {
+    const el = document.activeElement
+    return {
+      id: el?.getAttribute('data-diagram-node') ?? null,
+      collapsed: el?.querySelector('button[aria-expanded="false"]') != null,
+    }
+  })
+
+/** Presses a key in the diagram and returns the node focused afterwards (the same one if focus did not move). */
+async function press(page: Page, key: string, from: string | null): Promise<Focused> {
+  await page.keyboard.press(key)
+  let now = await focused(page)
+  for (let i = 0; i < 20 && now.id === from; i++) {
+    await page.waitForTimeout(50)
+    now = await focused(page)
+  }
+  return now
+}
+
+/**
+ * Expands every call of the root's own lines once (one level, nothing below), with the
+ * keyboard as a person would: into the diagram, ↓ to the end, then ↑ back and → on every
+ * collapsed call. Going upwards, the lines still to come are never shifted by an expansion.
+ */
+export async function expandFirstLevel(page: Page) {
+  await diagram(page).locator('[data-diagram-node][tabindex="0"]').focus()
+  const first = await focused(page)
+  expect(first.id, 'Fokus im Diagramm').not.toBeNull()
+
+  const order: Focused[] = [first]
+  for (let current = first; order.length < 10_000; ) {
+    const next = await press(page, 'ArrowDown', current.id)
+    if (next.id === current.id || next.id === null) break
+    order.push(next)
+    current = next
+  }
+
+  let expanded = 0
+  for (let i = order.length - 1; i >= 0; i--) {
+    const node = order[i]
+    if (node.collapsed) {
+      await page.keyboard.press('ArrowRight')
+      expanded++
+    }
+    if (i > 0) {
+      const up = await press(page, 'ArrowUp', node.id)
+      expect(up.id, 'Rückweg im Diagramm').toBe(order[i - 1].id)
+    }
+  }
+  // No focus ring on the root node in the picture.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  return expanded
+}

@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "accept:real": "vitest run --config vitest.accept.config.ts"
+    "accept:real": "vitest run --config vitest.accept.config.ts",
+    "accept:real:ui": "playwright test --config playwright.accept.config.ts"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
