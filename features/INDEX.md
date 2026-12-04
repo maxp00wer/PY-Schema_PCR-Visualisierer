@@ -2,7 +2,7 @@
 
 > Zentrale Übersicht. `/factory-init` legt die Feature-Karte an, die Specs entstehen mit `/grill-with-docs` → `/to-spec` als GitHub-Issues. Den Stand zeigen die `factory:*`-Labels am Spec-Issue.
 
-Nächste freie ID: PROJ-9
+Nächste freie ID: PROJ-10
 
 | ID | Feature | Spec |
 |----|---------|------|
@@ -14,9 +14,10 @@ Nächste freie ID: PROJ-9
 | PROJ-6 | Export als Markdown/HTML für Projektdoku und Übergaben |  |
 | PROJ-7 | Stände im Browser speichern und wieder öffnen (IndexedDB) |  |
 | PROJ-8 | Weitere Importformate (PE01/PE02-Listendownload, SE16-Tabellen T52C0/T52C1/T52C5) |  |
+| PROJ-9 | Operationen erklären: Kurzbeschreibung der Standardoperationen als Tooltip in PCR-Ansicht und Querverweisen |  |
 
 **Bau-Reihenfolge:**
 - **P0 (MVP, bis 01.01.2027):** PROJ-1 → PROJ-2 → PROJ-3 → PROJ-4 (PROJ-2 und PROJ-3 brauchen PROJ-1; PROJ-4 braucht PROJ-1 und verlinkt in PROJ-2/PROJ-3)
 - **P1:** PROJ-5 (braucht PROJ-1, PROJ-2) → PROJ-6 (braucht PROJ-2, PROJ-3)
-- **P2:** PROJ-7 (braucht PROJ-1) · PROJ-8 (braucht PROJ-1)
+- **P2:** PROJ-7 (braucht PROJ-1) · PROJ-8 (braucht PROJ-1) · PROJ-9 (braucht PROJ-3)
 

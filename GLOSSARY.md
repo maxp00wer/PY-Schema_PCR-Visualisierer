@@ -17,7 +17,7 @@ Die Gesamtheit der Schemen und PCRs, die aus einem oder mehreren Exporten zusamm
 _Avoid_: Projekt, Arbeitsbereich, Snapshot, Version
 
 **Diagnose**:
-Ein Befund beim Einlesen, der auf eine Stelle im Export zeigt: unbekannte Zeile, Konflikt oder fehlendes Objekt.
+Ein Befund beim Einlesen, der auf eine Stelle im Export zeigt: unbekannte Zeile, Konflikt, fehlendes Objekt oder Fall ohne Elternfall.
 _Avoid_: Fehler (als Oberbegriff), Warnung, Log
 
 **Konflikt**:
@@ -84,6 +84,26 @@ _Avoid_: Wage Type, LGART, Lohnartenschlüssel (nur als Langform)
 Der Schlüssel aus den Ergebnissen der Entscheidungsoperationen, nach dem eine PCR unterhalb von ESG und Lohnart verzweigt.
 _Avoid_: VARGT, Var.Arg., Schlüssel
 
+**Entscheidungsoperation**:
+Eine Operation, deren Ergebnis bestimmt, wie die PCR weiter verzweigt (z. B. `VWTCL 71`, `AMT?0`, `CMPER`, `PPPAR E`). Sie ist die letzte Operation vor der Verzweigung.
+_Avoid_: Bedingung, Abfrage, Vergleich
+
+**Ergebnis**:
+Ein Wert, den eine Entscheidungsoperation liefert (z. B. `1`, `=`, `Y`, `/108`). Das Variablenargument ist die Folge der Ergebnisse von oben nach unten. `*` steht für „sonst“: Der Zweig gilt für jedes Ergebnis, das keinen eigenen Zweig hat.
+_Avoid_: Wert (allein), Ausprägung, Rückgabe
+
+**Fall**:
+Eine Stelle im Entscheidungsbaum einer PCR mit gleicher ESG, Lohnart und gleichem Variablenargument, samt ihrer Operationsfolge (inklusive Folgezeilen). Endet sie mit einer Entscheidungsoperation, hat sie je Ergebnis einen Unterfall.
+_Avoid_: Knoten (das ist ein Diagrammbegriff), Zweig (das ist der ESG-Zweig), Regelzeile
+
+**Fall ohne Elternfall**:
+Ein Fall, dessen Variablenargument ohne das letzte Ergebnis zu keinem Fall derselben ESG und Lohnart gehört. Er wird unter dem nächsten vorhandenen Vorfahren gezeigt und als Diagnose gemeldet.
+_Avoid_: Waise, verwaister Fall
+
+**Folgezeile**:
+Eine PCR-Zeile, die die Operationen der vorigen Zeile mit gleicher ESG, Lohnart und gleichem Variablenargument fortsetzt (Folgenummer `1`, `2`, `A` …). Beide Zeilen zusammen ergeben eine einzige Folge von Operationen.
+_Avoid_: Fortsetzungszeile, zweite Zeile
+
 **Operation**:
 Ein einzelner Befehl innerhalb einer PCR-Zeile (z. B. `ADDWT`, `ELIMI`, `VAKEY`), optional mit Operanden.
 _Avoid_: Funktion (das ist ein Schemabegriff), Befehl
@@ -123,6 +143,10 @@ _Avoid_: Graph, Flowchart, Schemabaum
 **PCR-Aufrufbaum**:
 Die Darstellung einer PCR mit den PCRs, die sie per `PCY`/`GCY` aufruft, und deren Aufrufen.
 _Avoid_: PCR-Graph, Zyklusbaum
+
+**PCR-Ansicht**:
+Die lesbare Darstellung einer PCR in der Detailspalte: je ESG-Zweig und Lohnart ein eingerückter Baum ihrer Fälle mit Ergebnissen und Operationen. Daneben bleiben die Rohzeilen abrufbar.
+_Avoid_: PCR-Detail, Regelansicht, PE02-Ansicht
 
 **Aufklappen**:
 Im Diagramm den Inhalt eines aufgerufenen Objekts an der Stelle des Aufrufs einblenden: die Schemazeilen eines Unterschemas bzw. die von einer PCR aufgerufenen PCRs.

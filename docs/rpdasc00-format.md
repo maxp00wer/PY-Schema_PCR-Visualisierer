@@ -67,6 +67,33 @@ DTGZ 024 ENDIF                         End of PDC activ
 - **Kommentar:** Ein Operationsfeld, das mit einem Leerzeichen oder `"` beginnt, leitet den Kommentar ein. Der Kommentar läuft bis zum Zeilenende.
 - **Operationen** werden am Feldanfang erkannt, der längste Name gewinnt (`ADDWTE` vor `ADDWT`). Deutsche Länderoperationen beginnen mit `D` (`DATZ`, `DSVZR`, `DBAU`, …). Die Liste der bekannten Operationen steht in `src/parser/operations.ts`.
 
+## Entscheidungsbaum einer PCR
+
+RPDASC00 druckt den Entscheidungsbaum nicht als Baum. Er ergibt sich aber eindeutig aus Lohnart und Variablenargument. Bestätigt wurde das am echten D000-Export (04.12.2026): Alle 122.574 PCR-Zeilen folgen der Regel, ohne Ausnahme.
+
+- Das **Variablenargument** besteht aus Ergebnissen, getrennt durch je ein Leerzeichen. Ein Ergebnis ist 1–4 Zeichen lang (`1`, `*`, `=`, `X*`, `***`, `/108`). Unterhalb der Lohnart gibt es höchstens 4 Ergebnisse, also 4 Entscheidungsebenen.
+- **Elternknoten:** derselbe Knoten (PCR, ESG, Lohnart) mit dem Variablenargument ohne das letzte Ergebnis. Bei leerem Variablenargument ist das der Knoten der Lohnart.
+- Ein Knoten mit Kindern endet mit einer Entscheidungsoperation, meist mit Zeilentyp `D` (`VWTCL 71`, `AMT?0`, `CMPER`, `APPL`, `PPPAR E` …). Das letzte Ergebnis eines Kindes ist sein Ausgang dieser Operation.
+- Eine Zeile mit **Folgenummer** (`1`, `2`, `A` …, Spalte 17) setzt die Operationen der Zeile davor fort. Gemeint ist die Zeile mit gleicher ESG, Lohnart und gleichem Variablenargument. Ihre erste Zeile hat keine Folgenummer. Ein Knoten hat höchstens 16 Zeilen.
+- Die Zeilen eines Knotens stehen immer zusammen. Die Reihenfolge ist die Sortierung von T52C5 (Lohnart, Variablenargument, Folgenummer).
+- Zeilentyp: `D` heißt Entscheidung, `P` steht bei `PCY`, `Z` meist bei `GCY`.
+
+```
+D0142****         DVWTCL 71
+D0142****1        DADDWT *   ELIMI *   RESET RA  AMT*TSSOLLAMT?0
+D0142****1 *      DPPPAR E
+D0142****1 * *    DPPPAR A
+D0142****1 * * A   AMT/TSDIVIADDWT /266
+D0142****1 =                                                 DIVISION DURCH NULL
+```
+
+So liest sich das (PCR `D014`, ESG `2`, Lohnart `****`):
+
+- Der Knoten der Lohnart entscheidet mit `VWTCL 71`.
+- Bei Ergebnis `1` folgen `ADDWT *`, `ELIMI *` und `RESET RA`. Danach `AMT*TSSOLL` und die Entscheidung `AMT?0`.
+- Darunter `1 *` (sonst) mit `PPPAR E`, dann `1 * *` mit `PPPAR A`, dann `1 * * A`.
+- Bei `1 =` hat der Knoten nur einen Kommentar.
+
 ## Aufruf per `PCY`/`GCY`
 
 Aufbau des 10-Zeichen-Operationsfelds:
