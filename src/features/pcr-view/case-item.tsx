@@ -1,6 +1,6 @@
 import { de } from '@/i18n/de'
 import type { PcrCase } from '@/model'
-import { OTHERWISE, caseKey, orderedSubCases } from './arrange'
+import { OTHERWISE, caseKey, childPath, orderedSubCases } from './arrange'
 import { OperationBlock } from './operation-block'
 import { TreeItem } from './tree-item'
 
@@ -8,7 +8,7 @@ import { TreeItem } from './tree-item'
  * A Fall with its Ergebnis, its Operationsfolge as wrapping blocks, its comments and, indented below, its Unterfälle
  * („sonst“ last). The tooltip names the Fundstellen of all its lines.
  */
-export function CaseItem({ pcrCase, level }: { pcrCase: PcrCase; level: number }) {
+export function CaseItem({ pcrCase, level, path }: { pcrCase: PcrCase; level: number; path: string }) {
   const subCases = orderedSubCases(pcrCase)
   const empty = pcrCase.operations.length === 0 && pcrCase.comments.length === 0 && subCases.length === 0
   const title = de.pcrView.sources(
@@ -16,6 +16,7 @@ export function CaseItem({ pcrCase, level }: { pcrCase: PcrCase; level: number }
   )
   return (
     <TreeItem
+      path={path}
       level={level}
       title={title}
       row={
@@ -40,7 +41,9 @@ export function CaseItem({ pcrCase, level }: { pcrCase: PcrCase; level: number }
       }
     >
       {subCases.length > 0 &&
-        subCases.map((sub) => <CaseItem key={caseKey(sub)} pcrCase={sub} level={level + 1} />)}
+        subCases.map((sub) => (
+          <CaseItem key={caseKey(sub)} pcrCase={sub} level={level + 1} path={childPath(path, caseKey(sub))} />
+        ))}
     </TreeItem>
   )
 }

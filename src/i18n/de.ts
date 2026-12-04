@@ -195,6 +195,9 @@ export const de = {
     missingPcr: 'Fehlende PCR',
     /** Text alternative of the warning symbol at a Verweis on a missing PCR. */
     missingMarker: '(fehlt)',
+    /** Tooltip of the arrow (▾/▸) of an entry with children. */
+    collapse: 'Zuklappen',
+    expand: 'Aufklappen',
     /** Tooltip of a Fall: the Fundstellen of all its lines, one per line. */
     sources: (refs: readonly string[]) => ['Fundstellen:', ...refs].join('\n'),
   },

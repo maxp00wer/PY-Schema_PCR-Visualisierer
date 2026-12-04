@@ -1,13 +1,14 @@
 import { TypeBadge } from '@/components/type-badge'
 import { de } from '@/i18n/de'
 import type { Pcr } from '@/model'
-import { type ArrangedBranch, type ArrangedWageType, arrangePcr, caseKey } from './arrange'
+import { type ArrangedBranch, type ArrangedWageType, arrangePcr, caseKey, childPath } from './arrange'
 import { CaseItem } from './case-item'
-import { TreeItem } from './tree-item'
+import { Tree, TreeItem } from './tree-item'
 
 /**
  * PCR-Ansicht: the Entscheidungsbaum of the model as an indented, fully expanded tree – ESG headers, wage-type
- * headers and Fälle. Trivial ESG and wage-type levels are hidden with a Kopfhinweis instead.
+ * headers and Fälle. Trivial ESG and wage-type levels are hidden with a Kopfhinweis instead. Klappzustand and focus
+ * live in `Tree`; a newly shown PCR remounts the view (`key={pcr.name}` on `PcrDetail`) and starts fully expanded.
  */
 export function PcrView({ pcr }: { pcr: Pcr }) {
   const arranged = arrangePcr(pcr)
@@ -22,12 +23,13 @@ export function PcrView({ pcr }: { pcr: Pcr }) {
           ))}
         </p>
       )}
-      <ul role="tree" aria-label={de.pcrView.tree} className="flex min-w-0 flex-col text-sm">
+      <Tree label={de.pcrView.tree} first={firstPath(arranged.branches, single)} className="flex min-w-0 flex-col text-sm">
         {single
-          ? branchContent(single, 1)
+          ? branchContent(single, 1, '')
           : arranged.branches.map((branch) => (
               <TreeItem
                 key={branch.esg}
+                path={esgPath(branch)}
                 level={1}
                 className="font-medium"
                 row={
@@ -39,20 +41,33 @@ export function PcrView({ pcr }: { pcr: Pcr }) {
                   </>
                 }
               >
-                {branchContent(branch, 2)}
+                {branchContent(branch, 2, esgPath(branch))}
               </TreeItem>
             ))}
-      </ul>
+      </Tree>
     </div>
   )
 }
 
+const esgPath = (branch: ArrangedBranch) => childPath('', `esg:${branch.esg}`)
+const wageTypePath = (parent: string, wt: ArrangedWageType) => childPath(parent, `la:${wt.wageType}`)
+
+/** Path of the first entry of the view (the first tab stop). */
+function firstPath(branches: readonly ArrangedBranch[], single: ArrangedBranch | undefined): string | undefined {
+  if (!single) return branches[0] && esgPath(branches[0])
+  const wt = single.wageTypes[0]
+  if (!wt) return undefined
+  if (single.wageTypeLevel) return wageTypePath('', wt)
+  return wt.cases[0] && childPath('', caseKey(wt.cases[0]))
+}
+
 /** The wage-type headers of a branch, or – with the wage-type level hidden – its cases directly. */
-function branchContent(branch: ArrangedBranch, level: number) {
-  if (!branch.wageTypeLevel) return branch.wageTypes.flatMap((wt) => cases(wt, level))
+function branchContent(branch: ArrangedBranch, level: number, parent: string) {
+  if (!branch.wageTypeLevel) return branch.wageTypes.flatMap((wt) => cases(wt, level, parent))
   return branch.wageTypes.map((wt) => (
     <TreeItem
       key={wt.wageType}
+      path={wageTypePath(parent, wt)}
       level={level}
       row={
         <>
@@ -62,10 +77,12 @@ function branchContent(branch: ArrangedBranch, level: number) {
         </>
       }
     >
-      {cases(wt, level + 1)}
+      {cases(wt, level + 1, wageTypePath(parent, wt))}
     </TreeItem>
   ))
 }
 
-const cases = (wt: ArrangedWageType, level: number) =>
-  wt.cases.map((pcrCase) => <CaseItem key={caseKey(pcrCase)} pcrCase={pcrCase} level={level} />)
+const cases = (wt: ArrangedWageType, level: number, parent: string) =>
+  wt.cases.map((pcrCase) => (
+    <CaseItem key={caseKey(pcrCase)} pcrCase={pcrCase} level={level} path={childPath(parent, caseKey(pcrCase))} />
+  ))

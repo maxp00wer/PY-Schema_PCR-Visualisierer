@@ -59,3 +59,6 @@ export const caseKey = (pcrCase: PcrCase): string | number => pcrCase.lines[0]?.
 export function orderedSubCases(pcrCase: PcrCase): readonly PcrCase[] {
   return lastly(pcrCase.subCases, (sub) => !sub.withoutParent && sub.result === OTHERWISE)
 }
+
+/** Path of a child entry of the PCR-Ansicht below `parent` (unique within one view; `''` = top level). */
+export const childPath = (parent: string, key: string | number) => `${parent}/${key}`
