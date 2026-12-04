@@ -35,7 +35,9 @@ test('#31 behoben: in der Detailspalte überlagern sich Rohzeile und Fundstelle 
   expect(schema.some((p) => isOverlapOf(p, 'ZTL0 001 COM', source))).toBe(false)
   expect(schema.some((p) => p.kind === 'overflow' && p.element.tag === 'code' && p.element.text.startsWith('ZTL0 001'))).toBe(false)
 
-  const pcr = await findLayoutProblems(await choose(page, 'PCRs', 'ZL01'))
+  const pcrDetails = await choose(page, 'PCRs', 'ZL01')
+  await pcrDetails.getByRole('button', { name: 'Rohzeilen' }).click()
+  const pcr = await findLayoutProblems(pcrDetails)
   expect(pcr.some((p) => isOverlapOf(p, 'ZL01*****0 1 ADDWT * ELIMI *', source))).toBe(false)
 
   // Gegenprobe: a text laid onto the raw line in the Detailspalte.

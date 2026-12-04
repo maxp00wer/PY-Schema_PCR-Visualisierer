@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Network } from 'lucide-react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
+import { ModeToggle, type PcrMode, PcrView } from '@/features/pcr-view'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import {
@@ -47,7 +48,11 @@ export function DetailPanel({
     const pcr = stand.pcrs.get(selection.name)
     if (pcr)
       return (
-        <PcrDetail pcr={pcr} callers={selection.callers} onOpen={() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name })} />
+        <PcrDetail
+          // Every newly shown PCR starts with „Lesbar“.
+          key={pcr.name}
+          pcr={pcr}
+          callers={selection.callers} onOpen={() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name })} />
       )
   }
   if (selection?.kind === 'missing') {
@@ -186,8 +191,12 @@ function SchemaDetail({
   )
 }
 
-/** `callers`: for a PCR-Knoten called by a PCR, the lines of the calling PCR that call it. */
+/**
+ * PCR detail: header, „aufgerufen aus“ (both modes) and the PCR-Ansicht or – after „Rohzeilen“ – the raw lines.
+ * `callers`: for a PCR-Knoten called by a PCR, the lines of the calling PCR that call it.
+ */
 function PcrDetail({ pcr, callers, onOpen }: { pcr: Pcr; callers?: readonly PcrLine[]; onOpen: () => void }) {
+  const [mode, setMode] = useState<PcrMode>('readable')
   const caller = callers?.[0]?.pcr
   return (
     <section className="flex min-h-0 flex-col gap-3">
@@ -208,11 +217,16 @@ function PcrDetail({ pcr, callers, onOpen }: { pcr: Pcr; callers?: readonly PcrL
           </ul>
         </div>
       )}
-      <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
-        {pcr.lines.map((line) => (
-          <SourceRow key={rowKey(line.source)} text={line.raw} source={line.source} />
-        ))}
-      </ul>
+      <ModeToggle mode={mode} onChange={setMode} />
+      {mode === 'readable' ? (
+        <PcrView pcr={pcr} />
+      ) : (
+        <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
+          {pcr.lines.map((line) => (
+            <SourceRow key={rowKey(line.source)} text={line.raw} source={line.source} />
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
