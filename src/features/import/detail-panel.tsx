@@ -69,7 +69,11 @@ function Source({ source }: { source: SourceRef }) {
   )
 }
 
-/** One line of the detail column: original line in mono (tabs kept), optional tag, Fundstelle. Deactivated lines are muted. */
+/**
+ * One line of the detail column: original line in mono (tabs kept), optional tag, Fundstelle. Deactivated lines are muted.
+ * A line too long for the column is cut with „…“ so it never runs under the Fundstelle; the tooltip shows the full line
+ * (plus `title`, e.g. the deactivated hint).
+ */
 function SourceRow({
   text,
   source,
@@ -87,6 +91,7 @@ function SourceRow({
   current?: boolean
 }) {
   const ref = useRef<HTMLLIElement>(null)
+  const line = text.trimEnd()
   useEffect(() => {
     if (current) ref.current?.scrollIntoView({ block: 'center' })
   }, [current])
@@ -99,9 +104,9 @@ function SourceRow({
         deactivated && 'text-muted-foreground',
         current && '-mx-1 rounded-sm bg-accent px-1 text-accent-foreground',
       )}
-      title={title}
+      title={title ? `${line}\n${title}` : line}
     >
-      <code className="min-w-0 flex-1 font-mono text-[13px] whitespace-pre [tab-size:8]">{text.trimEnd()}</code>
+      <code className="min-w-0 flex-1 truncate font-mono text-[13px] whitespace-pre [tab-size:8]">{line}</code>
       {tag && <span className="shrink-0 text-xs">{tag}</span>}
       <Source source={source} />
     </li>
