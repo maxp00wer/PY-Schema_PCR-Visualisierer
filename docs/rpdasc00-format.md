@@ -110,3 +110,4 @@ Beispiele: Aus `GCY X312*` wird `X312`, aus `PCY DV25A` wird `DV25` und aus `GCY
 ## Offen
 
 - Was bedeuten der Zeilentyp `*`, das nachgestellte `*` hinter der letzten Operation, das Kennzeichen `G` und das Zusatzzeichen bei `PCY`/`GCY`? Der Import liest sie und behält sie im Rohtext, deutet sie aber nicht.
+- **Vermutung, nicht bestätigt:** Das Zusatzzeichen bei `PCY`/`GCY` ist die ESG, mit der die aufgerufene PCR läuft. Beispiel aus dem echten D000 (05.12.2026): `D0143****1 * N    ZGCY D014A` ruft `D014` auf, und `D014` hat einen eigenen ESG-Block `A` (`D014A****  DPPPAR E`). Bestätigen ließe sich das an der SAP-Dokumentation zu `PCY`/`GCY` oder an weiteren Aufrufen, deren Zusatzzeichen eine ESG der aufgerufenen PCR ist.
