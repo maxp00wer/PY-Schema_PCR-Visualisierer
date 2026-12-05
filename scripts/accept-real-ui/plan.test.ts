@@ -60,7 +60,7 @@ describe('planViews', () => {
     // pcr-tree: ZB01 has three ESG branches, ZB05 and ZB06 have more lines but only ESG `*`.
     const plan = planViews(fixture('pcr-tree.fixed.txt'))
     expect(plan.at(-1)).toEqual({ view: 'pcr-esg-branches', pcr: 'ZB01' })
-    expect(plan.find((p) => p.view === 'pcr-details')).not.toEqual({ view: 'pcr-details', pcr: 'ZB01' })
+    expect(plan.find((p) => p.view === 'pcr-details')).toEqual({ view: 'pcr-details', pcr: 'ZB05' })
   })
 
   test('PCRs with a single ESG branch do not count', () => {

@@ -38,20 +38,24 @@ export const THEMES: readonly Theme[] = ['light', 'dark']
 export const WIDTHS = [1440, 375] as const
 
 /**
- * First entry with the highest score (ties: order of the Stand), or none if all score 0. A score
- * of several numbers compares them in order: the next one only decides on a tie of the ones before.
+ * Score of an entry: numbers compared in order, the next one only decides on a tie of the ones
+ * before. All scores of one ranking have the same length; all zeros means „does not count“.
  */
-function firstWithHighestScore<T>(items: Iterable<T>, score: (item: T) => number | readonly number[]): T | undefined {
+type Score = readonly number[]
+
+/** First entry with the highest score (ties: order of the Stand), or none if all score only zeros. */
+function firstWithHighestScore<T>(items: Iterable<T>, score: (item: T) => Score): T | undefined {
   let best: T | undefined
-  let bestScore: readonly number[] = [0]
+  let bestScore: Score = []
   for (const item of items) {
-    const s = [score(item)].flat()
+    const s = score(item)
     if (isHigher(s, bestScore)) [best, bestScore] = [item, s]
   }
   return best
 }
 
-function isHigher(a: readonly number[], b: readonly number[]): boolean {
+/** Whether `a` ranks above `b`; a missing position counts as 0. */
+function isHigher(a: Score, b: Score): boolean {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const [x, y] = [a[i] ?? 0, b[i] ?? 0]
     if (x !== y) return x > y
@@ -69,12 +73,12 @@ function isHigher(a: readonly number[], b: readonly number[]): boolean {
  */
 export function planViews(stand: Stand): ViewPlan[] {
   const main = stand.mainSchemas.at(0)
-  const schema = firstWithHighestScore(stand.schemas.values(), (s) => s.lines.length)?.name
-  const pcr = firstWithHighestScore(stand.pcrs.values(), (p) => p.lines.length)?.name
+  const schema = firstWithHighestScore(stand.schemas.values(), (s) => [s.lines.length])?.name
+  const pcr = firstWithHighestScore(stand.pcrs.values(), (p) => [p.lines.length])?.name
   const pcrCalls = countBy(stand.calls.filter(isPcrToPcr), (c) => c.from.pcr)
-  const caller = firstWithHighestScore(stand.pcrs.keys(), (name) => pcrCalls.get(name) ?? 0)
+  const caller = firstWithHighestScore(stand.pcrs.keys(), (name) => [pcrCalls.get(name) ?? 0])
   const branched = firstWithHighestScore(stand.pcrs.values(), (p) =>
-    p.branches.length >= 2 ? [p.branches.length, p.lines.length] : 0,
+    p.branches.length >= 2 ? [p.branches.length, p.lines.length] : [0, 0],
   )?.name
 
   return [
