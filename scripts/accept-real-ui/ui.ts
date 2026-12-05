@@ -65,6 +65,12 @@ export async function choose(page: Page, group: 'Exporte' | 'Schemen' | 'PCRs', 
   return details(page)
 }
 
+/** The Detailspalte shows the PCR in the mode „Lesbar“ (not „Rohzeilen“). */
+export async function expectReadable(page: Page) {
+  const mode = details(page).getByRole('group', { name: 'Darstellung' })
+  await expect(mode.getByRole('button', { name: 'Lesbar' })).toHaveAttribute('aria-pressed', 'true')
+}
+
 /** Chooses „Diagnosen“ in the overview: the list replaces the centre. */
 export async function showDiagnoses(page: Page) {
   await openGroup(page, 'Diagnosen')

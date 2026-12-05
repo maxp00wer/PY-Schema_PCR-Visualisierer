@@ -5,15 +5,28 @@ import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
 import { planViews, screenshotFile } from './plan'
 
-const fixture = (name: string) => {
-  const bytes = new Uint8Array(readFileSync(join(import.meta.dirname, '..', '..', 'fixtures', 'rpdasc00', name)))
+const standOf = (name: string, bytes: Uint8Array) => {
   const result = addExport(emptyStand(), { name, bytes })
   if (result.status === 'rejected') throw new Error(result.reason)
   return result.stand
 }
 
+const fixture = (name: string) =>
+  standOf(name, new Uint8Array(readFileSync(join(import.meta.dirname, '..', '..', 'fixtures', 'rpdasc00', name))))
+
+/** A small export in the RPDASC00 print layout, from its schema and PCR lines. */
+const exportOf = (...lines: string[]) =>
+  standOf(
+    'synthetic.txt',
+    new TextEncoder().encode(
+      ['05.12.2026   Schemen und Rechenregeln drucken                                   1', '-'.repeat(80), '', ...lines, ''].join(
+        '\n',
+      ),
+    ),
+  )
+
 describe('planViews', () => {
-  test('names the objects of the six views for a Stand that has them all', () => {
+  test('names the objects of the seven views for a Stand that has them all', () => {
     expect(planViews(fixture('diagram.fixed.txt'))).toEqual([
       { view: 'start' },
       { view: 'main-schema-expanded', schema: 'ZD00' },
@@ -21,6 +34,7 @@ describe('planViews', () => {
       { view: 'pcr-details', pcr: 'ZDP2' },
       { view: 'pcr-call-tree', pcr: 'ZDP2' },
       { view: 'diagnoses' },
+      { view: 'pcr-esg-branches', pcr: 'ZDP2' },
     ])
   })
 
@@ -38,7 +52,44 @@ describe('planViews', () => {
       { view: 'pcr-details', skipped: 'keine PCR im Export' },
       { view: 'pcr-call-tree', skipped: 'keine PCR ruft eine PCR auf' },
       { view: 'diagnoses', skipped: 'keine Diagnosen' },
+      { view: 'pcr-esg-branches', skipped: 'keine PCR mit mehreren ESG-Zweigen' },
     ])
+  })
+
+  test('the PCR with the most ESG branches gets its own view, even if it has fewer lines', () => {
+    // pcr-tree: ZB01 has three ESG branches, ZB05 and ZB06 have more lines but only ESG `*`.
+    const plan = planViews(fixture('pcr-tree.fixed.txt'))
+    expect(plan.at(-1)).toEqual({ view: 'pcr-esg-branches', pcr: 'ZB01' })
+    expect(plan.find((p) => p.view === 'pcr-details')).not.toEqual({ view: 'pcr-details', pcr: 'ZB01' })
+  })
+
+  test('PCRs with a single ESG branch do not count', () => {
+    const stand = exportOf(
+      'ZTT0 001 PIT   ZT01 GEN                Nur ESG *',
+      'ZT01*****          ADDWT *',
+      'ZT01*****          ELIMI *',
+    )
+    expect(planViews(stand).at(-1)).toEqual({ view: 'pcr-esg-branches', skipped: 'keine PCR mit mehreren ESG-Zweigen' })
+  })
+
+  test('on equal ESG branches the PCR with the most lines wins, then the order of the Stand', () => {
+    const stand = exportOf(
+      'ZTT0 001 PIT   ZT01 GEN                Zwei Zweige, zwei Zeilen',
+      'ZT011****          ADDWT *',
+      '-'.repeat(80),
+      'ZT012****          ADDWT *',
+      'ZTT0 002 PIT   ZT02 GEN                Zwei Zweige, drei Zeilen',
+      'ZT021****          ADDWT *',
+      'ZT021****          ELIMI *',
+      '-'.repeat(80),
+      'ZT022****          ADDWT *',
+      'ZTT0 003 PIT   ZT03 GEN                Zwei Zweige, drei Zeilen',
+      'ZT031****          ADDWT *',
+      '-'.repeat(80),
+      'ZT032****          ADDWT *',
+      'ZT032****          ELIMI *',
+    )
+    expect(planViews(stand).at(-1)).toEqual({ view: 'pcr-esg-branches', pcr: 'ZT02' })
   })
 })
 
@@ -52,5 +103,6 @@ describe('screenshotFile', () => {
   test('keeps the German view names in the file name', () => {
     expect(screenshotFile('D000.txt', 'main-schema-expanded', 'light', 1440)).toBe('D000__hauptschema-aufgeklappt__hell__1440px.png')
     expect(screenshotFile('D000.txt', 'pcr-call-tree', 'light', 1440)).toBe('D000__pcr-aufrufbaum__hell__1440px.png')
+    expect(screenshotFile('D000.txt', 'pcr-esg-branches', 'dark', 375)).toBe('D000__pcr-esg-zweige__dunkel__375px.png')
   })
 })

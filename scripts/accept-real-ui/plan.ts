@@ -7,7 +7,14 @@ import { isPcrToPcr } from '../accept-real/calls'
 import { countBy } from '../accept-real/count'
 import type { Theme } from './ui'
 
-export type ViewId = 'start' | 'main-schema-expanded' | 'schema-details' | 'pcr-details' | 'pcr-call-tree' | 'diagnoses'
+export type ViewId =
+  | 'start'
+  | 'main-schema-expanded'
+  | 'schema-details'
+  | 'pcr-details'
+  | 'pcr-call-tree'
+  | 'diagnoses'
+  | 'pcr-esg-branches'
 
 /** How a view is called in the console output and in screenshot file names (German, like the UI). */
 export const VIEW_LABELS: Record<ViewId, string> = {
@@ -17,34 +24,48 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   'pcr-details': 'pcr-details',
   'pcr-call-tree': 'pcr-aufrufbaum',
   diagnoses: 'diagnosen',
+  'pcr-esg-branches': 'pcr-esg-zweige',
 }
 
 export type ViewPlan =
   | { readonly view: 'start' }
   | { readonly view: 'main-schema-expanded' | 'schema-details'; readonly schema: string }
-  | { readonly view: 'pcr-details' | 'pcr-call-tree'; readonly pcr: string }
+  | { readonly view: 'pcr-details' | 'pcr-call-tree' | 'pcr-esg-branches'; readonly pcr: string }
   | { readonly view: 'diagnoses' }
   | { readonly view: ViewId; readonly skipped: string }
 
 export const THEMES: readonly Theme[] = ['light', 'dark']
 export const WIDTHS = [1440, 375] as const
 
-/** First entry with the highest score (ties: order of the Stand), or none if all score 0. */
-function firstWithHighestScore<T>(items: Iterable<T>, score: (item: T) => number): T | undefined {
+/**
+ * First entry with the highest score (ties: order of the Stand), or none if all score 0. A score
+ * of several numbers compares them in order: the next one only decides on a tie of the ones before.
+ */
+function firstWithHighestScore<T>(items: Iterable<T>, score: (item: T) => number | readonly number[]): T | undefined {
   let best: T | undefined
-  let bestScore = 0
+  let bestScore: readonly number[] = [0]
   for (const item of items) {
-    const s = score(item)
-    if (s > bestScore) [best, bestScore] = [item, s]
+    const s = [score(item)].flat()
+    if (isHigher(s, bestScore)) [best, bestScore] = [item, s]
   }
   return best
 }
 
+function isHigher(a: readonly number[], b: readonly number[]): boolean {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const [x, y] = [a[i] ?? 0, b[i] ?? 0]
+    if (x !== y) return x > y
+  }
+  return false
+}
+
 /**
- * The six views of an export, in the order they are taken: Start nach dem Import, erstes
+ * The seven views of an export, in the order they are taken: Start nach dem Import, erstes
  * Hauptschema eine Ebene aufgeklappt, Detailspalte des Schemas mit den meisten Zeilen,
  * Detailspalte der PCR mit den meisten Zeilen, PCR-Aufrufbaum der PCR mit den meisten
- * PCR-Aufrufen, Diagnosen. A view the export has nothing for is skipped with a reason.
+ * PCR-Aufrufen, Diagnosen, Detailspalte der PCR mit den meisten ESG-Zweigen (only PCRs with at
+ * least two count; ties: most lines, then order of the Stand; may be the same PCR as
+ * „pcr-details“). A view the export has nothing for is skipped with a reason.
  */
 export function planViews(stand: Stand): ViewPlan[] {
   const main = stand.mainSchemas.at(0)
@@ -52,6 +73,9 @@ export function planViews(stand: Stand): ViewPlan[] {
   const pcr = firstWithHighestScore(stand.pcrs.values(), (p) => p.lines.length)?.name
   const pcrCalls = countBy(stand.calls.filter(isPcrToPcr), (c) => c.from.pcr)
   const caller = firstWithHighestScore(stand.pcrs.keys(), (name) => pcrCalls.get(name) ?? 0)
+  const branched = firstWithHighestScore(stand.pcrs.values(), (p) =>
+    p.branches.length >= 2 ? [p.branches.length, p.lines.length] : 0,
+  )?.name
 
   return [
     { view: 'start' },
@@ -60,6 +84,9 @@ export function planViews(stand: Stand): ViewPlan[] {
     pcr ? { view: 'pcr-details', pcr } : { view: 'pcr-details', skipped: 'keine PCR im Export' },
     caller ? { view: 'pcr-call-tree', pcr: caller } : { view: 'pcr-call-tree', skipped: 'keine PCR ruft eine PCR auf' },
     stand.diagnoses.length > 0 ? { view: 'diagnoses' } : { view: 'diagnoses', skipped: 'keine Diagnosen' },
+    branched
+      ? { view: 'pcr-esg-branches', pcr: branched }
+      : { view: 'pcr-esg-branches', skipped: 'keine PCR mit mehreren ESG-Zweigen' },
   ]
 }
 
