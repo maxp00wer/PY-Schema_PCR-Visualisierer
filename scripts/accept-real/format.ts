@@ -53,7 +53,7 @@ export function formatPcrBalance(balance: PcrBalance): string[] {
   ]
 }
 
-const frequencies =(list: readonly Frequency[]) => list.map((f) => `${f.name} ${formatNumber(f.count)}`).join(', ') || 'keine'
+const frequencies = (list: readonly Frequency[]) => list.map((f) => `${f.name} ${formatNumber(f.count)}`).join(', ') || 'keine'
 
 const longest = (l: Longest | undefined, none: string) =>
   l ? `${formatNumber(l.length)} Zeichen (${l.object}, ${l.source.fileName} Z. ${l.source.line})` : none

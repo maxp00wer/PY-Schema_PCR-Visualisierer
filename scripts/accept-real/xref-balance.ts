@@ -1,6 +1,6 @@
 import type { Stand } from '@/model'
 import { topN, type Frequency } from './count'
-import { median, percentile } from './stats'
+import { summarize, type MedianMax } from './stats'
 
 /**
  * Strukturbilanz, part Querverweis-Index (#60): pure numbers over a Stand for `npm run accept:real`.
@@ -38,25 +38,20 @@ export interface HitsPerWageType {
   readonly max: number
 }
 
-export interface MedianMax {
-  readonly median: number
-  readonly max: number
-}
-
 export interface OnlyViaDeactivated {
   readonly calls: number
   readonly operations: number
   readonly wageTypes: number
 }
 
-const TOP = 10
+const TOP_LISTED = 10
 
 export function xrefBalance(stand: Stand): XrefBalance {
   const { calls, operations, wageTypes } = stand.index
   const roles = [...wageTypes.values()].map((hits) => new Set(hits.map((h) => h.role)))
-  const hitsPerWageType = [...wageTypes.values()].map((hits) => hits.length)
+  const hitsPerWageType = summarize([...wageTypes.values()].map((hits) => hits.length))
   const pcrsByOperation = [...operations].map(([name, hits]) => [name, new Set(hits.map((h) => h.pcr)).size] as const)
-  const pcrsPerOperation = pcrsByOperation.map(([, pcrs]) => pcrs)
+  const pcrsPerOperation = summarize(pcrsByOperation.map(([, pcrs]) => pcrs))
   return {
     wageTypes: {
       count: wageTypes.size,
@@ -64,18 +59,18 @@ export function xrefBalance(stand: Stand): XrefBalance {
       onlyGenerated: roles.filter((r) => r.size === 1 && r.has('generated')).length,
       both: roles.filter((r) => r.size === 2).length,
     },
-    hitsPerWageType:
-      hitsPerWageType.length === 0
-        ? undefined
-        : { median: median(hitsPerWageType)!, p90: percentile(hitsPerWageType, 90)!, max: max(hitsPerWageType) },
+    hitsPerWageType: hitsPerWageType && {
+      median: hitsPerWageType.median,
+      p90: hitsPerWageType.percentile(90),
+      max: hitsPerWageType.max,
+    },
     mostHitWageTypes: topN(
       [...wageTypes].map(([name, hits]) => [name, hits.length] as const),
-      TOP,
+      TOP_LISTED,
     ),
     operations: operations.size,
-    pcrsPerOperation:
-      pcrsPerOperation.length === 0 ? undefined : { median: median(pcrsPerOperation)!, max: max(pcrsPerOperation) },
-    mostUsedOperations: topN(pcrsByOperation, TOP),
+    pcrsPerOperation: pcrsPerOperation && { median: pcrsPerOperation.median, max: pcrsPerOperation.max },
+    mostUsedOperations: topN(pcrsByOperation, TOP_LISTED),
     onlyViaDeactivated: { calls: flagged(calls), operations: flagged(operations), wageTypes: flagged(wageTypes) },
   }
 }
@@ -83,6 +78,3 @@ export function xrefBalance(stand: Stand): XrefBalance {
 /** Hits of one index part with the flag „nur über deaktivierte Aufrufe erreichbar“. */
 const flagged = (part: ReadonlyMap<string, readonly { readonly onlyViaDeactivated: boolean }[]>) =>
   [...part.values()].reduce((n, hits) => n + hits.filter((h) => h.onlyViaDeactivated).length, 0)
-
-// reduce instead of Math.max(...values): a D000 has thousands of wage types, too many arguments for a call.
-const max = (values: readonly number[]) => values.reduce((a, b) => Math.max(a, b))
