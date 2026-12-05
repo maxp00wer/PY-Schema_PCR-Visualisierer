@@ -1,4 +1,5 @@
-node_modules/
+# Ohne / am Ende: trifft auch Symlinks (z. B. in Git-Worktrees)
+/node_modules
 dist/
 dist-ssr/
 *.local
@@ -18,6 +19,6 @@ blob-report/
 playwright/.cache/
 
 # Echte (anonymisierte) Exporte: nur lokal, nie committen
-fixtures/private/
+/fixtures/private
 # Screenshots von accept:real:ui (zeigen Kundenschemen): nur lokal, nie committen
 accept-screenshots/

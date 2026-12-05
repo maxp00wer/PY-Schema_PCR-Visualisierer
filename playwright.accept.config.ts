@@ -17,7 +17,7 @@ export default defineConfig({
   globalSetup: './scripts/accept-real-ui/global-setup.ts',
   globalTeardown: './scripts/accept-real-ui/global-teardown.ts',
   outputDir: './test-results/accept-real-ui',
-  use: { baseURL: `http://localhost:${PORT}` },
+  use: { baseURL: `http://127.0.0.1:${PORT}` },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   // Without exports nothing runs, so no dev server is started either.
   webServer: hasExports ? devServer(PORT) : undefined,
