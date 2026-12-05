@@ -1,7 +1,7 @@
 import { ALL_WAGE_TYPES, type Stand } from '@/model'
 import { forEachCase } from '@/parser'
 import { topN } from './count'
-import { median, percentile } from './stats'
+import { summarize, type MedianMax } from './stats'
 
 /**
  * Strukturbilanz, part PCR-Innenstruktur (#59): pure numbers over a Stand for `npm run accept:real`.
@@ -36,11 +36,6 @@ export interface LargePcr {
   readonly branches: number
 }
 
-export interface MedianMax {
-  readonly median: number
-  readonly max: number
-}
-
 /** p99 nach Nearest-Rank. */
 export interface OperationsPerCase extends MedianMax {
   readonly p99: number
@@ -65,22 +60,26 @@ const TOP_LARGEST = 5
 export function pcrBalance(stand: Stand): PcrBalance {
   const pcrs = [...stand.pcrs.values()]
   const lines = pcrs.flatMap((p) => p.lines)
-  const linesPerPcr = pcrs.map((p) => p.lines.length)
-  const wageTypesPerBranch = pcrs.flatMap((p) => p.branches.map((b) => new Set(b.wageTypes.map((w) => w.wageType)).size))
-  const operationsPerCase: number[] = []
-  for (const pcr of pcrs) forEachCase(pcr, (c) => operationsPerCase.push(c.operations.length))
+  const linesPerPcr = summarize(pcrs.map((p) => p.lines.length))
+  const wageTypesPerBranch = summarize(
+    pcrs.flatMap((p) => p.branches.map((b) => new Set(b.wageTypes.map((w) => w.wageType)).size)),
+  )
+  const caseOperations: number[] = []
+  for (const pcr of pcrs) forEachCase(pcr, (c) => caseOperations.push(c.operations.length))
+  const operationsPerCase = summarize(caseOperations)
   const onlyAll = pcrs.filter((p) => p.lines.every((l) => l.wageType === ALL_WAGE_TYPES))
   return {
-    linesPerPcr:
-      linesPerPcr.length === 0
-        ? undefined
-        : { min: min(linesPerPcr), median: median(linesPerPcr)!, p90: percentile(linesPerPcr, 90)!, max: max(linesPerPcr) },
+    linesPerPcr: linesPerPcr && {
+      min: linesPerPcr.min,
+      median: linesPerPcr.median,
+      p90: linesPerPcr.percentile(90),
+      max: linesPerPcr.max,
+    },
     largestPcrs: topN(
       pcrs.map((p) => [p.name, p.lines.length] as const),
       TOP_LARGEST,
     ).map(({ name, count }) => ({ name, lines: count, branches: stand.pcrs.get(name)!.branches.length })),
-    wageTypesPerBranch:
-      wageTypesPerBranch.length === 0 ? undefined : { median: median(wageTypesPerBranch)!, max: max(wageTypesPerBranch) },
+    wageTypesPerBranch: wageTypesPerBranch && { median: wageTypesPerBranch.median, max: wageTypesPerBranch.max },
     onlyAllWageTypes: {
       pcrs: onlyAll.length,
       onlyAllEsg: onlyAll.filter((p) => p.branches.every((b) => b.esg === '*')).length,
@@ -90,13 +89,10 @@ export function pcrBalance(stand: Stand): PcrBalance {
       withComment: lines.filter((l) => l.comment !== '').length,
       withoutOperation: lines.filter((l) => l.operations.length === 0).length,
     },
-    operationsPerCase:
-      operationsPerCase.length === 0
-        ? undefined
-        : { median: median(operationsPerCase)!, p99: percentile(operationsPerCase, 99)!, max: max(operationsPerCase) },
+    operationsPerCase: operationsPerCase && {
+      median: operationsPerCase.median,
+      p99: operationsPerCase.percentile(99),
+      max: operationsPerCase.max,
+    },
   }
 }
-
-// reduce instead of Math.min(...values): a D000 has over 100.000 Fälle, too many arguments for a call.
-const min = (values: readonly number[]) => values.reduce((a, b) => Math.min(a, b))
-const max = (values: readonly number[]) => values.reduce((a, b) => Math.max(a, b))
