@@ -2,6 +2,7 @@ import type { ContentBalance, Longest } from './content-balance'
 import type { Frequency } from './count'
 import type { PcrBalance } from './pcr-balance'
 import type { StructureBalance } from './structure-balance'
+import type { XrefBalance } from './xref-balance'
 
 /** German number format for the console (`19.470`, `22,5`). */
 const formatNumber = (n: number) => n.toLocaleString('de-DE')
@@ -79,5 +80,23 @@ export function formatContentBalance(balance: ContentBalance): string[] {
     `    Längste Schemazeile: ${longest(lengths.schemaLine, 'keine')}`,
     `    Längste PCR-Zeile: ${longest(lengths.pcrLine, 'keine')}`,
     `    Längster Text: ${longest(lengths.text, 'keiner')}`,
+  ]
+}
+
+/** The Querverweis-Index part of the Strukturbilanz as indented console lines (one export). */
+export function formatXrefBalance(balance: XrefBalance): string[] {
+  const { wageTypes: w, hitsPerWageType: h, pcrsPerOperation: p, onlyViaDeactivated: d } = balance
+  return [
+    '  Strukturbilanz – Querverweis-Index:',
+    `    Lohnarten ${formatNumber(w.count)}: nur verarbeitet ${formatNumber(w.onlyProcessed)}, nur erzeugt ${formatNumber(w.onlyGenerated)}, beides ${formatNumber(w.both)}`,
+    h
+      ? `    Fundstellen je Lohnart: Median ${formatNumber(h.median)}, p90 ${formatNumber(h.p90)}, max ${formatNumber(h.max)}`
+      : '    Fundstellen je Lohnart: keine Lohnarten',
+    `    Lohnarten mit den meisten Fundstellen (Top 10): ${frequencies(balance.mostHitWageTypes)}`,
+    `    Operationen ${formatNumber(balance.operations)}, PCRs je Operation: ${
+      p ? `Median ${formatNumber(p.median)}, max ${formatNumber(p.max)}` : 'keine Operationen'
+    }`,
+    `    Operationen in den meisten PCRs (Top 10): ${frequencies(balance.mostUsedOperations)}`,
+    `    Treffer nur über deaktivierte Aufrufe erreichbar: Aufrufe ${formatNumber(d.calls)}, Operationen ${formatNumber(d.operations)}, Lohnarten ${formatNumber(d.wageTypes)}`,
   ]
 }
