@@ -4,7 +4,7 @@
  * Liest jede Datei in `fixtures/private/` (gitignored, nie committen) einzeln in
  * einen leeren Stand und gibt eine Bilanz aus. Prüft nichts automatisch: Die
  * Zahlen bewertet der Mensch, z. B. „0 fehlende Objekte“ bei aufgelösten Exporten.
- * Darunter je Export die Strukturbilanz: Schemastruktur sowie Aufrufe und PCRs (scripts/accept-real, reine Funktionen über den Stand).
+ * Darunter je Export die Strukturbilanz: Schemastruktur, Aufrufe und PCRs sowie PCR-Innenstruktur (scripts/accept-real, reine Funktionen über den Stand).
  * Ohne Dateien wird der Lauf übersprungen.
  */
 import { readFileSync } from 'node:fs'
@@ -13,7 +13,8 @@ import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
 import { contentBalance } from './accept-real/content-balance'
 import { countBy } from './accept-real/count'
-import { formatContentBalance, formatStructureBalance } from './accept-real/format'
+import { formatContentBalance, formatPcrBalance, formatStructureBalance } from './accept-real/format'
+import { pcrBalance } from './accept-real/pcr-balance'
 import { structureBalance } from './accept-real/structure-balance'
 import { privateExports } from './paths'
 
@@ -59,6 +60,7 @@ test.skipIf(files.length === 0)('Abnahme mit echten Exporten aus fixtures/privat
         ),
         ...formatStructureBalance(structureBalance(stand)),
         ...formatContentBalance(contentBalance(stand)),
+        ...formatPcrBalance(pcrBalance(stand)),
       ].join('\n'),
     )
   }

@@ -1,5 +1,6 @@
 import type { ContentBalance, Longest } from './content-balance'
 import type { Frequency } from './count'
+import type { PcrBalance } from './pcr-balance'
 import type { StructureBalance } from './structure-balance'
 
 /** German number format for the console (`19.470`, `22,5`). */
@@ -26,7 +27,32 @@ export function formatStructureBalance(balance: StructureBalance): string[] {
   ]
 }
 
-const frequencies = (list: readonly Frequency[]) => list.map((f) => `${f.name} ${formatNumber(f.count)}`).join(', ') || 'keine'
+const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`
+
+/** The PCR-Innenstruktur part of the Strukturbilanz as indented console lines (one export). */
+export function formatPcrBalance(balance: PcrBalance): string[] {
+  const { linesPerPcr: l, largestPcrs, wageTypesPerBranch: w, onlyAllWageTypes, lines, operationsPerCase: o } = balance
+  return [
+    '  Strukturbilanz – PCR-Innenstruktur:',
+    l
+      ? `    Zeilen je PCR: min ${formatNumber(l.min)}, Median ${formatNumber(l.median)}, p90 ${formatNumber(l.p90)}, max ${formatNumber(l.max)}`
+      : '    Zeilen je PCR: keine PCRs',
+    `    Größte PCRs (Top 5): ${
+      largestPcrs.map((p) => `${p.name} ${plural(p.lines, 'Zeile', 'Zeilen')} ${plural(p.branches, 'Zweig', 'Zweige')}`).join(', ') ||
+      'keine'
+    }`,
+    w
+      ? `    Lohnarten je ESG-Zweig: Median ${formatNumber(w.median)}, max ${formatNumber(w.max)}`
+      : '    Lohnarten je ESG-Zweig: keine Zweige',
+    `    PCRs nur mit Lohnart ****: ${formatNumber(onlyAllWageTypes.pcrs)}, davon nur mit ESG *: ${formatNumber(onlyAllWageTypes.onlyAllEsg)}`,
+    `    Folgezeilen ${formatNumber(lines.followUp)}, Zeilen mit Kommentar ${formatNumber(lines.withComment)}, Zeilen ohne Operation ${formatNumber(lines.withoutOperation)}`,
+    o
+      ? `    Operationen je Fall: Median ${formatNumber(o.median)}, p99 ${formatNumber(o.p99)}, max ${formatNumber(o.max)}`
+      : '    Operationen je Fall: keine Fälle',
+  ]
+}
+
+const frequencies =(list: readonly Frequency[]) => list.map((f) => `${f.name} ${formatNumber(f.count)}`).join(', ') || 'keine'
 
 const longest = (l: Longest | undefined, none: string) =>
   l ? `${formatNumber(l.length)} Zeichen (${l.object}, ${l.source.fileName} Z. ${l.source.line})` : none
