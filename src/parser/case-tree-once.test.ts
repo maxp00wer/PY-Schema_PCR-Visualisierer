@@ -8,7 +8,7 @@ vi.mock('./pcr-tree', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./pcr-tree')>()
   return { ...actual, buildCaseTree: vi.fn((lines: Parameters<typeof actual.buildCaseTree>[0]) => actual.buildCaseTree(lines)) }
 })
-const built = vi.mocked(buildCaseTree)
+const buildCaseTreeSpy = vi.mocked(buildCaseTree)
 
 function accepted(result: AddExportResult) {
   if (result.status !== 'accepted') throw new Error(`expected accepted, got ${result.reason}`)
@@ -43,7 +43,7 @@ const load = (text: string, stand: Stand = emptyStand(), name = 'reprint.fixed.t
 
 describe('addExport: Entscheidungsbaum once per ESG branch, not per print', () => {
   beforeEach(() => {
-    built.mockClear()
+    buildCaseTreeSpy.mockClear()
   })
 
   it('builds the tree of each branch exactly once for a PCR printed 12 times', () => {
@@ -52,7 +52,7 @@ describe('addExport: Entscheidungsbaum once per ESG branch, not per print', () =
     const zt01 = stand.pcrs.get('ZT01')!
     expect(zt01.occurrences).toHaveLength(12)
     expect(zt01.branches.map((b) => b.esg)).toEqual(['*', '1'])
-    expect(built).toHaveBeenCalledTimes(2)
+    expect(buildCaseTreeSpy).toHaveBeenCalledTimes(2)
     expect(zt01.branches.map((b) => b.wageTypes[0].cases[0].subCases.map((c) => c.variableKey))).toEqual([
       ['1'],
       ['2'],
@@ -66,13 +66,13 @@ describe('addExport: Entscheidungsbaum once per ESG branch, not per print', () =
       expect.objectContaining({ subject: 'ZT01', text: 'ZT01*****1 * A   1 ADDWT2000', sources: [{ fileName: 'reprint.fixed.txt', line: 7 }] }),
     ])
     expect(diagnoses.filter((d) => d.kind === 'conflict')).toHaveLength(1)
-    expect(built).toHaveBeenCalledTimes(2)
+    expect(buildCaseTreeSpy).toHaveBeenCalledTimes(2)
   })
 
   it('gives a new branch from a further export its tree and keeps the trees of the existing branches', () => {
     const first = load(['', ...header(1), schemaLine(1, 'ZT01'), ...ESG_STAR].join('\n'), emptyStand(), 'first.fixed.txt')
     const existing = first.stand.pcrs.get('ZT01')!.branches[0]
-    built.mockClear()
+    buildCaseTreeSpy.mockClear()
 
     const { stand } = load(reprinted(10), first.stand)
 
@@ -81,6 +81,6 @@ describe('addExport: Entscheidungsbaum once per ESG branch, not per print', () =
     expect(branches[0]).toBe(existing)
     expect(branches[1].wageTypes[0].cases[0].subCases.map((c) => c.variableKey)).toEqual(['2'])
     // The parsed export builds its own merged branches once each; reprints build none.
-    expect(built).toHaveBeenCalledTimes(2)
+    expect(buildCaseTreeSpy).toHaveBeenCalledTimes(2)
   })
 })
