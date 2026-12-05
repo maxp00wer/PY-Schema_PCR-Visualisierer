@@ -165,7 +165,8 @@ test('the app works at 375px width without horizontal overflow and without conso
   })
   page.on('pageerror', (err) => errors.push(err.message))
   page.on('request', (req) => {
-    if (!req.url().startsWith('http://localhost')) external.push(req.url())
+    const { hostname } = new URL(req.url())
+    if (hostname !== 'localhost' && hostname !== '127.0.0.1') external.push(req.url())
   })
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/')
