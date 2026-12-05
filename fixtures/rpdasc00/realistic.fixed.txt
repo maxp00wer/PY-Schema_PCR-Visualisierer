@@ -19,7 +19,7 @@ ZRBR 002 PIT   ZR10 GEN                Grundbezüge
 ZR10*****         DVWTCL 01
 ZR10*****0       1 ADDWT*
 ZR10*****1       1 NUM=      RTE=      MULTINRA  ADDWT*
-ZR10*M1001       2 ADDWTEM101 Tarifgrundlohn
+ZR10*M100          ADDWTEM101 Tarifgrundlohn
 ZRBR 003 IF    ZR11                    Tarifliche Zulage?
 ZR11*****         DAMT?0
 ZR11*****>       1 OUTWPPERSB
@@ -30,7 +30,7 @@ ZRBR 006 PIT   ZR10 GEN                Grundbezüge erneut
 ZR10*****         DVWTCL 01
 ZR10*****0       1 ADDWT*
 ZR10*****1       1 NUM=      RTE=      MULTINRA  ADDWT*
-ZR10*M1001       2 ADDWTEM101 Tarifgrundlohn
+ZR10*M100          ADDWTEM101 Tarifgrundlohn
 ZRBR 007 ENDIF
 ZRBR 008 BLOCK END
 ZRAB 006 COPY  ZRNE                    Nettoberechnung

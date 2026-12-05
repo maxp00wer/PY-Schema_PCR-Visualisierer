@@ -11,10 +11,7 @@ export function detectPcrCalls(pcrs: readonly Pcr[]): Call[] {
   for (const pcr of pcrs) {
     for (const line of pcr.lines) {
       const targets = new Set(
-        line.operations
-          .filter((op) => PCR_CALL_OPERATIONS.has(op.name))
-          .map(calledPcr)
-          .filter((name) => name !== ''),
+        line.operations.map(calledPcr).filter((name) => name !== undefined),
       )
       for (const name of targets) {
         calls.push({
@@ -33,7 +30,9 @@ export function detectPcrCalls(pcrs: readonly Pcr[]): Call[] {
  * Called PCR of a `PCY`/`GCY` field: operation (positions 1–3), flag (4, blank
  * or `G`), PCR name (5–8), suffix (9: blank, `*` or a letter). Only positions
  * 5–8 without trailing blanks name the PCR; flag and suffix stay in `raw`.
+ * Undefined for other operations and for a field without a PCR name.
  */
-function calledPcr(op: Operation): string {
-  return op.raw.slice(4, 8).trimEnd()
+export function calledPcr(op: Operation): string | undefined {
+  if (!PCR_CALL_OPERATIONS.has(op.name)) return undefined
+  return op.raw.slice(4, 8).trimEnd() || undefined
 }

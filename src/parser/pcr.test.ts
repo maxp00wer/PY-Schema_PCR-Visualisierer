@@ -101,6 +101,14 @@ describe('addExport: PCR lines (fixed-width export)', () => {
         text: 'ZP03*****          QQQ12     ADDWT*',
         subject: 'QQQ12',
       },
+      // `=AW;` line 15: the variable key `AB CD` has no case `AB` (PROJ-3).
+      {
+        kind: 'case-without-parent',
+        severity: 'info',
+        sources: [{ fileName: 'pcr-lines.fixed.txt', line: 15 }],
+        text: '=AW;1/101AB CD   APADDWT*',
+        subject: '=AW;',
+      },
     ])
   })
 
@@ -114,6 +122,6 @@ describe('addExport: PCR lines (fixed-width export)', () => {
       { fileName: 'pcr-lines.fixed.txt', line: 6 },
       { fileName: 'pcr-lines.fixed.txt', line: 17 },
     ])
-    expect(result.diagnoses.filter((d) => d.kind !== 'unknown-operation')).toEqual([])
+    expect(result.diagnoses.map((d) => d.kind)).toEqual(['unknown-operation', 'case-without-parent'])
   })
 })

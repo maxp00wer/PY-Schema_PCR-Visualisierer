@@ -51,7 +51,7 @@ function pcr(name: string): Pcr {
     raw: `${name}*****`,
     source: { fileName: SOURCE.fileName, line: 1 },
   }
-  return { name, text: '', lines: [line], branches: [{ esg: '*', lines: [line] }], source: line.source, occurrences: [line.source] }
+  return { name, text: '', lines: [line], branches: [{ esg: '*', lines: [line], wageTypes: [] }], source: line.source, occurrences: [line.source] }
 }
 
 function syntheticStand(depth: number, loopLines: number): Stand {

@@ -9,6 +9,7 @@ const COLORS: Record<BadgeType, string> = {
   subSchema: 'border-dashed border-el-schema text-el-schema bg-el-schema/10',
   pcr: 'border-el-pcr text-el-pcr bg-el-pcr/10',
   function: 'border-el-function text-el-function bg-el-function/10',
+  wageType: 'border-el-wagetype text-el-wagetype bg-el-wagetype/10',
 }
 
 /** Element-type badge: colour plus short code (SCH, USC, PCR …), see docs/design-system.md. */

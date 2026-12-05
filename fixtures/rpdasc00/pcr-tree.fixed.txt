@@ -1,0 +1,41 @@
+04.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZTB0 001 COM                           Synthetischer Entscheidungsbaum
+ZTB0 002 PIT   ZB01 GEN                Mehrere ESG und Lohnarten
+ZB01*****          ADDWT *
+--------------------------------------------------------------------------------
+ZB011****          ELIMI *   ADDWT *
+ZB011/101          ADDWT /201
+ZB0111000         DAMT?0
+ZB0111000*         ELIMI *
+ZB0111000<         ADDWT 1001
+--------------------------------------------------------------------------------
+ZB012****         PPCY ZB02
+ZB02*****         PADDWT *   PCY ZB03
+ZB03*****         PPCY ZB04
+ZB04*****         PELIMI *   PCY ZB99
+ZTB0 003 PIT   ZB05 GEN                Vier Entscheidungsebenen
+ZB05*****         DVWTCL 71
+ZB05*****1        DADDWT *   ELIMI *   RESET RA  AMT*TSSOLLAMT?0
+ZB05*****1 *      DPPPAR E
+ZB05*****1 * *    DPPPAR A
+ZB05*****1 * * *   ADDWT /265
+ZB05*****1 * * A   AMT/TSDIVIADDWT /266
+ZB05*****1 * E     AMT/TSDIVIADDWT /267
+ZB05*****1 =                                                 DIVISION DURCH NULL
+ZB05*****2
+ZTB0 004 PIT   ZB06 GEN                Folgezeilen und Ergebnisse
+ZB06*****         DVWTCL 05
+ZB06********       ADDWT *
+ZB06*****/108     ZQQQ12     GCY ZB06
+ZB06*****X*        ADDWT *   ELIMI *    Erste Zeile
+ZB06*****X*      1 RESET RA  ADDWT /101
+ZB06*****X*      2 ADDWT /102 Zweite Folgezeile
+ZB06*****X*      A ADDWT /103
+ZTB0 005 PIT   ZB07 GEN                Fall ohne Elternfall
+ZB07*****         DVWTCL 09
+ZB07*****1        DAMT?0
+ZB07*****1 = <     ADDWT /301
+ZB07*/4011         ADDWT /402
+ZTB0 006 COM                           Ende

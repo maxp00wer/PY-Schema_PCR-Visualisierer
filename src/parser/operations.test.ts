@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { emptyStand } from '@/model'
+import { emptyStand, type Operation } from '@/model'
 import { fixture } from '@/test/fixture'
-import { addExport, type AddExportResult } from './index'
+import { addExport, type AddExportResult, generatedWageType } from './index'
+
+describe('generatedWageType: the wage type an operation generates (Kennzeichen of the Operationstabelle)', () => {
+  const op = (name: string, operand: string): Operation => ({ name, operand, known: true, raw: `${name} ${operand}` })
+
+  it('is the concrete wage type in the operand of a writing operation', () => {
+    expect(generatedWageType(op('ADDWT', '/266'))).toBe('/266')
+    expect(generatedWageType(op('SUBWT', 'M300'))).toBe('M300')
+  })
+
+  it('is absent for non-writing operations, `*` and operands that are no wage type', () => {
+    expect(generatedWageType(op('AMT', '/TSDIVI'))).toBeUndefined()
+    expect(generatedWageType(op('ELIMI', '*'))).toBeUndefined()
+    expect(generatedWageType(op('ADDWT', '*'))).toBeUndefined()
+    expect(generatedWageType(op('ADDWT', '****'))).toBeUndefined()
+    expect(generatedWageType({ name: 'QQQ12', operand: '', known: false, raw: 'QQQ12     ' })).toBeUndefined()
+  })
+})
 
 function accepted(result: AddExportResult) {
   if (result.status !== 'accepted') throw new Error(`expected accepted, got ${result.reason}`)

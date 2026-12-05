@@ -117,6 +117,7 @@ async function checkAllLists(page: Page, fileName: string, viewport?: { width: n
   await expandGroup(page, 'PCRs')
   await groupItem(page, /ZP60/).first().click()
   await expect(details(page).getByRole('heading', { name: 'ZP60' })).toBeVisible()
+  await details(page).getByRole('button', { name: 'Rohzeilen' }).click()
   await expectRowLayout(details(page).getByRole('list', { name: 'Zeilen' }), fileName)
 
   // „Aufgerufen aus“: PCR node called by the diagram root ZP60.
