@@ -1,8 +1,10 @@
 name: Checks
 
-# Dieselben Prüfungen wie vor dem Deploy, aber für jeden Pull Request (ohne E2E, das prüft die Factory).
+# Dieselben Prüfungen wie vor dem Deploy, plus E2E, für jeden Pull Request. E2E läuft hier mit, weil
+# eine Änderung an der Testumgebung (Dev-Server auf 127.0.0.1) sonst erst in den nächsten Factory-Läufen auffällt.
 on:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,3 +27,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7
