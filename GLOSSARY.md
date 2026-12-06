@@ -29,8 +29,8 @@ Ein Schema oder eine PCR, das bzw. die im Stand aufgerufen wird, deren Inhalt ab
 _Avoid_: unbekanntes Objekt, toter Link
 
 **Fundstelle**:
-Die Position einer Zeile in ihrem Export: Export plus Zeilennummer in der Datei.
-_Avoid_: Quelle, Position, Ort
+Die Position einer Zeile in ihrem Export: Export plus Zeilennummer in der Datei. In einem Querverweis ist jeder Eintrag eine Fundstelle, bei Lohnarten zusammen mit ihrer Rolle.
+_Avoid_: Quelle, Position, Ort, Verarbeitungsstelle
 
 ## Schemen
 
@@ -113,18 +113,26 @@ Ein Operationsfeld einer PCR-Zeile, dessen Operation die Schema-Lupe nicht kennt
 _Avoid_: ungültige Operation, Kundenoperation
 
 **Verarbeitete Lohnart**:
-Eine Lohnart, nach der eine PCR verzweigt, die also von der PCR bearbeitet wird.
+Eine Lohnart, nach der eine PCR ausdrücklich verzweigt, die also von der PCR bearbeitet wird. `****` („alle Lohnarten“) ist keine Lohnart: Eine PCR, die nur nach `****` verzweigt, verarbeitet keine bestimmte Lohnart.
 _Avoid_: Eingangslohnart, Input
 
 **Erzeugte Lohnart**:
-Eine Lohnart, die eine Operation einer PCR in eine Ergebnistabelle schreibt (z. B. per `ADDWT`).
+Eine Lohnart, die eine Operation einer PCR ausdrücklich als Operanden in eine Ergebnistabelle schreibt (z. B. `ADDWT /101`). `ADDWT *` schreibt die gerade bearbeitete Lohnart und erzeugt keine bestimmte Lohnart.
 _Avoid_: Ausgangslohnart, Output, Ziellohnart
+
+**Rolle**:
+Wie eine Lohnart an einer Fundstelle vorkommt: verarbeitet oder erzeugt. Eine PCR-Zeile kann dieselbe Lohnart in beiden Rollen haben.
+_Avoid_: Typ, Richtung
 
 ## Beziehungen
 
 **Aufruf**:
 Ein Verweis von einer Schemazeile oder einer PCR auf ein anderes Schema oder eine andere PCR. Das sind Schemazeile → Schema, Schemazeile → PCR sowie PCR → PCR per `PCY`/`GCY`. Bei `PCY`/`GCY` ist die aufgerufene PCR nur Stelle 5–8 des Operationsfelds (ohne Leerzeichen am Ende); Kennzeichen (Stelle 4) und Zusatzzeichen (Stelle 9) bleiben nur im Rohtext.
 _Avoid_: Link, Referenz, Call
+
+**Aufrufstelle**:
+Die Schemazeile oder PCR-Zeile, aus der ein Aufruf kommt. Ein Objekt hat so viele Aufrufstellen, wie es Aufrufe darauf gibt, aber oft weit mehr Aufrufpfade.
+_Avoid_: Aufrufer (unklar, ob Objekt oder Zeile), Call Site, Verwendung
 
 **Deaktivierter Aufruf**:
 Ein Aufruf aus einer deaktivierten Schemazeile. Das aufgerufene Objekt bleibt Teil des Stands.
