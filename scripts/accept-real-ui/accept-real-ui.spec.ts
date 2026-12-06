@@ -24,6 +24,7 @@ import {
   diagnosesList,
   diagram,
   expandFirstLevel,
+  expectReadable,
   loadExport,
   main,
   setTheme,
@@ -60,6 +61,10 @@ async function show(page: Page, plan: ViewPlan): Promise<Locator> {
     case 'diagnoses':
       await showDiagnoses(page)
       return diagnosesList(page)
+    case 'pcr-esg-branches':
+      await choose(page, 'PCRs', plan.pcr)
+      await expectReadable(page)
+      return details(page)
   }
 }
 
