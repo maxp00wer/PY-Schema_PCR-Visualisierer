@@ -157,7 +157,9 @@ test('the focused tree item shows a visible focus ring', async ({ page }) => {
 
 test('the app works at 375px width without horizontal overflow and without console errors or network requests', async ({
   page,
+  baseURL,
 }) => {
+  const origin = new URL(baseURL!).origin
   const errors: string[] = []
   const external: string[] = []
   page.on('console', (msg) => {
@@ -165,8 +167,7 @@ test('the app works at 375px width without horizontal overflow and without conso
   })
   page.on('pageerror', (err) => errors.push(err.message))
   page.on('request', (req) => {
-    const { hostname } = new URL(req.url())
-    if (hostname !== 'localhost' && hostname !== '127.0.0.1') external.push(req.url())
+    if (new URL(req.url()).origin !== origin) external.push(req.url())
   })
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/')

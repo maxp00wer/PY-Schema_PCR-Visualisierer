@@ -19,7 +19,8 @@ export interface PrintedPcrLine {
  * interrupted only by blank, separator or header lines; it is split into prints
  * (see {@link splitPrints}). The ESG branches of all prints are merged with
  * {@link mergePcr}: a new ESG adds a branch, an identical ESG only an
- * occurrence, a differing ESG a conflict.
+ * occurrence, a differing ESG a conflict. The Entscheidungsbaum of each branch
+ * is built afterwards, once per branch of the merged PCR.
  */
 export function groupPcrs(blocks: readonly (readonly PrintedPcrLine[])[]): {
   pcrs: Pcr[]
@@ -34,7 +35,8 @@ export function groupPcrs(blocks: readonly (readonly PrintedPcrLine[])[]): {
     conflicts.push(...merged.conflicts)
   }
 
-  const pcrs = [...byName.values()]
+  // Entscheidungsbaum once per branch of the merged PCR, not per print (CODING_STANDARDS.md).
+  const pcrs = [...byName.values()].map(withCaseTrees)
   return { pcrs, diagnoses: [...pcrs.flatMap(unknownOperations), ...pcrs.flatMap(casesWithoutParent), ...conflicts] }
 }
 
@@ -113,6 +115,7 @@ function lineKey(line: PcrLine): string {
   return line.raw.trimEnd().padEnd(OPS_START).slice(5, OPS_START)
 }
 
+/** PCR of one print, its branches still without Entscheidungsbaum (see {@link withCaseTrees}). */
 function toPcr(lines: readonly PcrLine[]): Pcr {
   const branches = new Map<string, PcrLine[]>()
   for (const line of lines) {
@@ -125,11 +128,16 @@ function toPcr(lines: readonly PcrLine[]): Pcr {
     text: '',
     lines,
     branches: [...branches].map(
-      ([esg, branchLines]): PcrBranch => ({ esg, lines: branchLines, wageTypes: buildCaseTree(branchLines) }),
+      ([esg, branchLines]): PcrBranch => ({ esg, lines: branchLines, wageTypes: [] }),
     ),
     source: lines[0].source,
     occurrences: [lines[0].source],
   }
+}
+
+/** The merged PCR with the Entscheidungsbaum of every branch. */
+function withCaseTrees(pcr: Pcr): Pcr {
+  return { ...pcr, branches: pcr.branches.map((b) => ({ ...b, wageTypes: buildCaseTree(b.lines) })) }
 }
 
 /** Branch content = set of its lines (order and Fundstellen do not matter). */
