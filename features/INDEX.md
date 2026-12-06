@@ -9,7 +9,7 @@ Nächste freie ID: PROJ-10
 | PROJ-1 | RPDASC00-Import: Datei laden (Drag & Drop/Auswahl), Schemen + PCRs parsen, Inhaltsübersicht und Diagnosen (unbekannte Zeilen) | [#1](https://github.com/maxp00wer/PY-Schema_PCR-Visualisierer/issues/1), Bug [#11](https://github.com/maxp00wer/PY-Schema_PCR-Visualisierer/issues/11) |
 | PROJ-2 | Schema-Ablaufdiagramm: Schema als Ablaufdiagramm, Unterschemen und PCR-Aufrufe aufklappbar | [#20](https://github.com/maxp00wer/PY-Schema_PCR-Visualisierer/issues/20) |
 | PROJ-3 | PCR-Detailansicht: Rechenregel lesbar mit ESG-/Lohnarten-Verzweigungen und Operationen | [#44](https://github.com/maxp00wer/PY-Schema_PCR-Visualisierer/issues/44) |
-| PROJ-4 | Querverweise & Suche: Lohnart → Verarbeitungsstellen, Operation → PCRs, Sprung ins Diagramm/Detail |  |
+| PROJ-4 | Querverweise & Suche: Lohnart → Fundstellen, Operation → PCRs, Sprung ins Diagramm/Detail | [#62](https://github.com/maxp00wer/PY-Schema_PCR-Visualisierer/issues/62) |
 | PROJ-5 | Diff zwischen zwei Ständen (Standard vs. Kunde, vor/nach SP) |  |
 | PROJ-6 | Export als Markdown/HTML für Projektdoku und Übergaben |  |
 | PROJ-7 | Stände im Browser speichern und wieder öffnen (IndexedDB) |  |
