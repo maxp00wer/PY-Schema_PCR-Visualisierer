@@ -3,10 +3,11 @@ import type { CaseOperation } from '@/model'
 import { calledPcr, generatedWageType, PCR_CALL_OPERATIONS } from '@/parser'
 import { PcrRef } from './pcr-ref'
 import { usePcrRefs } from './pcr-refs'
+import { WageTypeRef } from './wage-type-ref'
 
 /**
  * One operation of a Fall as a block: name in the operation colour, operand separately in mono. `decision` marks the
- * Entscheidungsoperation (from the model) with ◆. A generated wage type is in the wage-type colour, an unknown
+ * Entscheidungsoperation (from the model) with ◆. A generated wage type is in the wage-type colour (a Verweis on its Fundstellen), an unknown
  * operation shows its raw text in the warning colour with „?“, and `PCY`/`GCY` show only the called PCR as a Verweis
  * (flag and suffix stay in the raw lines).
  */
@@ -45,11 +46,15 @@ function Operand({ operation }: { operation: CaseOperation }) {
   }
   // PCY/GCY without a PCR name: flag and suffix are only shown in the raw lines.
   if (!operation.operand || PCR_CALL_OPERATIONS.has(operation.name)) return null
-  const generated = generatedWageType(operation) !== undefined
+  const generated = generatedWageType(operation)
   return (
     <>
       {' '}
-      <span className={generated ? 'font-medium text-el-wagetype' : undefined}>{operation.operand}</span>
+      {generated !== undefined ? (
+        <WageTypeRef wageType={generated} className="font-medium" />
+      ) : (
+        <span>{operation.operand}</span>
+      )}
     </>
   )
 }

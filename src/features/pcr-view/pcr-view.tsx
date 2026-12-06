@@ -1,9 +1,10 @@
 import { TypeBadge } from '@/components/type-badge'
 import { de } from '@/i18n/de'
-import type { Pcr } from '@/model'
+import { ALL_WAGE_TYPES, type Pcr } from '@/model'
 import { type ArrangedBranch, type ArrangedWageType, arrangePcr, caseKey, childPath } from './arrange'
 import { CaseItem } from './case-item'
 import { Tree, TreeItem } from './tree-item'
+import { WageTypeRef } from './wage-type-ref'
 
 /**
  * PCR-Ansicht: the Entscheidungsbaum of the model as an indented, fully expanded tree – ESG headers, wage-type
@@ -72,7 +73,9 @@ function branchContent(branch: ArrangedBranch, level: number, parent: string) {
       row={
         <>
           <TypeBadge type="wageType" />{' '}
-          <code className="font-mono text-[13px] font-medium text-el-wagetype">{wt.wageType} </code>
+          <code className="font-mono text-[13px] font-medium text-el-wagetype">
+            {wt.wageType === ALL_WAGE_TYPES ? wt.wageType : <WageTypeRef wageType={wt.wageType} />}{' '}
+          </code>
           {wt.others && <span className="text-xs text-muted-foreground">{de.pcrView.otherWageTypes}</span>}
         </>
       }

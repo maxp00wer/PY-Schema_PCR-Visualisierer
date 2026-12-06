@@ -200,8 +200,30 @@ export const de = {
     /** Tooltip of the arrow (▾/▸) of an entry with children. */
     collapse: 'Zuklappen',
     expand: 'Aufklappen',
+    /** Tooltip of a Lohnart that is a Verweis on its Fundstellen. */
+    openWageType: 'Fundstellen der Lohnart zeigen',
     /** Tooltip of a Fall: the Fundstellen of all its lines, one per line. */
     sources: (refs: readonly string[]) => ['Fundstellen:', ...refs].join('\n'),
+  },
+  /** Querverweise in the detail column: Lohnarten-Detailansicht (Fundstellenliste). */
+  xref: {
+    /** Kopfzahlen of a Lohnart. */
+    wageTypeCounts: (processed: number, generated: number) =>
+      `verarbeitet in ${plural(processed, 'PCR', 'PCRs')} · erzeugt in ${plural(generated, 'PCR', 'PCRs')}`,
+    /** Fixed hint: what the Fundstellen of a Lohnart leave out. */
+    wageTypeHint: 'PCRs, die nur nach **** verzweigen, und ADDWT * sind nicht aufgeführt.',
+    /** Abschnitte per Rolle. */
+    processed: 'Verarbeitet',
+    generated: 'Erzeugt',
+    /** Abschnitt without Fundstellen. */
+    none: 'keine',
+    /** Group row: PCR name and number of lines. */
+    group: (pcr: string, n: number) => `PCR ${pcr} (${n})`,
+    /** Zusatz of a muted group. */
+    states: {
+      onlyViaDeactivated: 'nur über deaktivierte Aufrufe',
+      notCalled: 'nicht aufgerufen',
+    },
   },
   theme: {
     toggle: 'Farbmodus wechseln',

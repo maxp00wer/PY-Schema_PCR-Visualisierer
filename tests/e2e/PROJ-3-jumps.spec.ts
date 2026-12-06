@@ -198,8 +198,10 @@ test('„Als Diagramm öffnen“, adding an export and „Neu beginnen“ clear 
   await page.getByRole('button', { name: 'Datei hinzufügen', exact: true }).click()
   await (await chooser).setFiles(fixture('realistic.fixed.txt'))
   await expect(back(page)).toHaveCount(0)
-  await expect(heading(page)).toHaveText('ZB02')
+  // What was shown stays (PROJ-4: an open Lohnart shows the new Stand).
+  await expect(heading(page)).toHaveText('ZB04')
 
+  await showPcr(page, 'ZB02')
   await jumpTwice(page)
   await page.getByRole('button', { name: 'Neu beginnen' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Neu beginnen' }).click()

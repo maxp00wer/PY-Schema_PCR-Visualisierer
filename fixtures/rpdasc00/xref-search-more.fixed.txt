@@ -1,0 +1,5 @@
+07.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZX40 001 PIT   ZXP7 GEN                Hinzugeladen
+ZXP7*/101          ADDWT *
