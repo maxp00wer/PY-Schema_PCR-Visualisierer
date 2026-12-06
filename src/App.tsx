@@ -29,13 +29,14 @@ export default function App() {
   /** Jumps to called PCRs and „Zurück“: only the detail column; every change of the Detailauswahl clears the Verlauf. */
   const detail = useDetailHistory(selection)
   const clearHistory = detail.clear
-  // An import keeps the Detailauswahl but starts a new Verlauf.
+  const restartHistory = detail.restart
+  // An import keeps the Detailauswahl and what the detail column shows, but starts a new Verlauf.
   const addFiles = useCallback(
     (files: readonly File[]) => {
-      clearHistory()
+      restartHistory()
       importFiles(files)
     },
-    [clearHistory, importFiles],
+    [restartHistory, importFiles],
   )
   /** Every change of the Detailauswahl from outside (overview, diagram, export, reset) goes here and clears the Verlauf. */
   const selectDetail = useCallback(

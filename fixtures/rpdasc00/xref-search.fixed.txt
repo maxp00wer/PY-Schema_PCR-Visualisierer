@@ -1,0 +1,97 @@
+06.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZXPN*/101          ADDWT *   ELIMI *
+--------------------------------------------------------------------------------
+
+ZX00 001 COM                           Querverweise Hauptschema
+ZX00 002 COPY  ZX30                *   Deaktiviertes Unterschema
+ZX30 001 COM                           Nur deaktiviert gerufen
+ZX30 002 PIT   ZXP6 GEN                Nur ueber deaktivierte Aufrufe
+ZXP6*/101          ADDWT /101
+ZX00 003 COPY  ZX10                    Bruttofindung aufrufen
+ZX10 001 COM                           Bruttofindung
+ZX10 002 PIT   ZXP1 GEN                Verarbeitet und erzeugt
+ZXP1*****          ADDWT *
+ZXP1*/101          ADDWT *   ADDWT /101
+ZXP1*/102         DAMT?0
+ZXP1*/102*         ADDWT *   ELIMI *    Erste Zeile
+ZXP1*/102*       1 ADDWT /103
+ZXP1*/102<         ADDWT *
+ZX10 003 PIT   ZXP2 GEN                PCY-Kette
+ZXP2*/104          ADDWT *
+ZXP2*/105          ADDWT *
+ZXP2*/106         PADDWT *   PCY ZXP3
+ZXP2*/107          ADDWT *
+ZXP2*/108          ADDWT *
+ZXP2*/109          ADDWT *
+ZXP2*/110          ADDWT *
+ZXP3*****          ELIMI *
+ZXP3*/101         PADDWT *   PCY ZXP4
+ZXP4*****          ELIMI *   ADDWT /101AMT= 1
+ZX10 004 PIT   ZXM1 GEN                Viele Zeilen
+ZXM1*****         DVWTCL 90
+ZXM1*****01        ADDCU 9050ADDCU 9051
+ZXM1*****02        ADDCU 9050ADDCU 9051
+ZXM1*****03        ADDCU 9050ADDCU 9051
+ZXM1*****04        ADDCU 9050ADDCU 9051
+ZXM1*****05        ADDCU 9050ADDCU 9051
+ZXM1*****06        ADDCU 9050ADDCU 9051
+ZXM1*****07        ADDCU 9050ADDCU 9051
+ZXM1*****08        ADDCU 9050ADDCU 9051
+ZXM1*****09        ADDCU 9050ADDCU 9051
+ZXM1*****10        ADDCU 9050ADDCU 9051
+ZXM1*****11        ADDCU 9050ADDCU 9051
+ZXM1*****12        ADDCU 9050ADDCU 9051
+ZXM1*****13        ADDCU 9050ADDCU 9051
+ZXM1*****14        ADDCU 9050ADDCU 9051
+ZXM1*****15        ADDCU 9050ADDCU 9051
+ZXM1*****16        ADDCU 9050ADDCU 9051
+ZXM1*****17        ADDCU 9050ADDCU 9051
+ZXM1*****18        ADDCU 9050ADDCU 9051
+ZXM1*****19        ADDCU 9050ADDCU 9051
+ZXM1*****20        ADDCU 9050ADDCU 9051
+ZXM1*****21        ADDCU 9050ADDCU 9051
+ZXM1*****22        ADDCU 9050ADDCU 9051
+ZXM1*****23        ADDCU 9050ADDCU 9051
+ZXM1*****24        ADDCU 9050ADDCU 9051
+ZXM1*****25        ADDCU 9050ADDCU 9051
+ZX10 005 PIT   ZXM2 GEN                Viele Zeilen
+ZXM2*****         DVWTCL 90
+ZXM2*****01        ADDCU 9051ADDCU 9050
+ZXM2*****02        ADDCU 9051ADDCU 9050
+ZXM2*****03        ADDCU 9051ADDCU 9050
+ZXM2*****04        ADDCU 9051ADDCU 9050
+ZXM2*****05        ADDCU 9051ADDCU 9050
+ZXM2*****06        ADDCU 9051ADDCU 9050
+ZXM2*****07        ADDCU 9051ADDCU 9050
+ZXM2*****08        ADDCU 9051ADDCU 9050
+ZXM2*****09        ADDCU 9051ADDCU 9050
+ZXM2*****10        ADDCU 9051ADDCU 9050
+ZXM2*****11        ADDCU 9051ADDCU 9050
+ZXM2*****12        ADDCU 9051ADDCU 9050
+ZXM2*****13        ADDCU 9051ADDCU 9050
+ZXM2*****14        ADDCU 9051ADDCU 9050
+ZXM2*****15        ADDCU 9051ADDCU 9050
+ZXM2*****16        ADDCU 9051ADDCU 9050
+ZXM2*****17        ADDCU 9051ADDCU 9050
+ZXM2*****18        ADDCU 9051ADDCU 9050
+ZXM2*****19        ADDCU 9051ADDCU 9050
+ZXM2*****20        ADDCU 9051ADDCU 9050
+ZXM2*****21        ADDCU 9051ADDCU 9050
+ZXM2*****22        ADDCU 9051ADDCU 9050
+ZXM2*****23        ADDCU 9051ADDCU 9050
+ZXM2*****24        ADDCU 9051ADDCU 9050
+ZXM2*****25        ADDCU 9051ADDCU 9050
+ZXM2*****26        ADDCU 9051
+ZX10 006 COM                           Ende Bruttofindung
+ZX00 004 COPY  ZX20                    Nettoabrechnung aufrufen
+ZX20 001 COM                           Nettoabrechnung
+ZX20 002 PIT   ZXP5 GEN                Nur alle Lohnarten
+ZXP5*****          ADDWT *   QQQ77     ELIMI *
+ZX00 005 COPY  ZX20                    Nettoabrechnung aufrufen
+ZX20 001 COM                           Nettoabrechnung
+ZX20 002 PIT   ZXP5 GEN                Nur alle Lohnarten
+ZXP5*****          ADDWT *   QQQ77     ELIMI *
+ZX00 006 PIT   ZXPF GEN                Fehlende PCR
+ZX00 007 COM                           Ende

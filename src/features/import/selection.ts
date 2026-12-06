@@ -9,6 +9,8 @@ export type Selection =
   /** Schemazeile: the schema with this line highlighted and scrolled into view. */
   | { readonly kind: 'schema-line'; readonly schema: string; readonly lineNo: string }
   | { readonly kind: 'missing'; readonly objectKind: 'schema' | 'pcr'; readonly name: string }
+  /** Lohnart: its Fundstellen (Lohnarten-Detailansicht). */
+  | { readonly kind: 'wage-type'; readonly name: string }
   /** The diagnoses list in the centre; `index` (into `Stand.diagnoses`) marks one entry. */
   | { readonly kind: 'diagnoses'; readonly index?: number }
 
@@ -24,6 +26,8 @@ export function sameSelection(a: Selection | undefined, b: Selection): boolean {
       return a.kind === 'schema-line' && a.schema === b.schema && a.lineNo === b.lineNo
     case 'missing':
       return a.kind === 'missing' && a.objectKind === b.objectKind && a.name === b.name
+    case 'wage-type':
+      return a.kind === 'wage-type' && a.name === b.name
     case 'diagnoses':
       return a.kind === 'diagnoses' && a.index === b.index
   }

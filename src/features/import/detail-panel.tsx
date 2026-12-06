@@ -1,12 +1,12 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Network } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
 import { ModeToggle, type PcrMode, PcrRefsProvider, PcrView } from '@/features/pcr-view'
 import { de } from '@/i18n/de'
-import { cn } from '@/lib/utils'
 import {
   sameSource,
+  sourceKey,
   type Call,
   type Export,
   type MissingObject,
@@ -16,6 +16,8 @@ import {
   type SourceRef,
   type Stand,
 } from '@/model'
+import { WageTypeDetail } from '@/features/xref/wage-type-detail'
+import { DetailHeader, SourceRow } from './detail-rows'
 import type { Selection } from './selection'
 
 /** What „Als Diagramm öffnen“ makes the new Diagrammwurzel. */
@@ -103,9 +105,12 @@ function DetailContent({
             ((name) =>
               onJump(stand.pcrs.has(name) ? { kind: 'pcr', name } : { kind: 'missing', objectKind: 'pcr', name }))
           }
+          onJumpToWageType={onJump && ((name) => onJump({ kind: 'wage-type', name }))}
         />
       )
   }
+  if (selection?.kind === 'wage-type')
+    return <WageTypeDetail key={`${selection.name}:${navigationCount}`} stand={stand} wageType={selection.name} />
   if (selection?.kind === 'missing') {
     const missing = stand.missing.find((m) => m.kind === selection.objectKind && m.name === selection.name)
     if (missing) return <MissingDetail stand={stand} missing={missing} />
@@ -115,94 +120,6 @@ function DetailContent({
     if (exp) return <ExportDetail exp={exp} />
   }
   return <p className="text-xs text-muted-foreground">{de.shell.emptyDetails}</p>
-}
-
-function Source({ source }: { source: SourceRef }) {
-  return (
-    <span className="ml-auto max-w-full shrink-0 text-right font-mono text-xs [overflow-wrap:anywhere] text-muted-foreground">
-      {de.detail.sourceRef(source.fileName, source.line)}
-    </span>
-  )
-}
-
-/**
- * One line of the detail column: original line in mono (tabs kept), optional tag, Fundstelle. Deactivated lines are muted.
- * A line too long for the column is cut with „…“ so it never runs under the Fundstelle; the tooltip shows the full line
- * (plus `hint`, e.g. the deactivated hint). The raw line keeps a minimum width: if the Fundstelle (long file name) does
- * not fit beside it, the Fundstelle wraps to its own right-aligned line below, and breaks inside itself if it is wider
- * than the column.
- */
-function SourceRow({
-  text,
-  source,
-  deactivated = false,
-  tag,
-  hint,
-  current = false,
-}: {
-  text: string
-  source: SourceRef
-  deactivated?: boolean
-  tag?: string
-  hint?: string
-  /** The highlighted Schemazeile: marked and scrolled into view. */
-  current?: boolean
-}) {
-  const ref = useRef<HTMLLIElement>(null)
-  const line = text.trimEnd()
-  useEffect(() => {
-    if (current) ref.current?.scrollIntoView({ block: 'center' })
-  }, [current])
-  return (
-    <li
-      ref={ref}
-      aria-current={current || undefined}
-      className={cn(
-        'flex flex-wrap items-baseline gap-x-3 py-0.5',
-        deactivated && 'text-muted-foreground',
-        current && '-mx-1 rounded-sm bg-accent px-1 text-accent-foreground',
-      )}
-      title={hint ? `${line}\n${hint}` : line}
-    >
-      <code className="min-w-[min(20ch,100%)] flex-1 truncate font-mono text-[13px] whitespace-pre [tab-size:8]">{line}</code>
-      {tag && <span className="shrink-0 text-xs">{tag}</span>}
-      <Source source={source} />
-    </li>
-  )
-}
-
-const rowKey = (source: SourceRef) => `${source.fileName}:${source.line}`
-
-function DetailHeader({
-  badge,
-  name,
-  text,
-  meta,
-  onOpen,
-}: {
-  badge: ReactNode
-  name: string
-  text: string
-  meta: string
-  /** „Als Diagramm öffnen“ (schema and PCR only, never for a Fehlendes Objekt). */
-  onOpen?: () => void
-}) {
-  return (
-    <div className="flex flex-col gap-1 border-b pb-3">
-      <div className="flex items-center gap-2">
-        {badge}
-        <h2 className="font-mono text-base font-semibold">{name}</h2>
-      </div>
-      {text && <p className="text-sm">{text}</p>}
-      <p className="text-xs text-muted-foreground">{meta}</p>
-      {onOpen && (
-        <Button variant="outline" size="sm" className="mt-1 self-start" onClick={onOpen}>
-          <Network aria-hidden />
-          {de.detail.openAsDiagram}
-        </Button>
-      )}
-    </div>
-  )
 }
 
 function SchemaDetail({
@@ -229,7 +146,7 @@ function SchemaDetail({
       <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
         {schema.lines.map((line) => (
           <SourceRow
-            key={rowKey(line.source)}
+            key={sourceKey(line.source)}
             text={line.raw}
             source={line.source}
             deactivated={line.deactivated}
@@ -252,6 +169,7 @@ function PcrDetail({
   callers,
   onOpen,
   onJump,
+  onJumpToWageType,
 }: {
   pcr: Pcr
   /** Whether a called PCR is missing in the Stand (Verweise in the PCR-Ansicht). */
@@ -260,6 +178,8 @@ function PcrDetail({
   onOpen: () => void
   /** Click on a Verweis to another PCR. */
   onJump?: (name: string) => void
+  /** Click on a Lohnart in the PCR-Ansicht. */
+  onJumpToWageType?: (wageType: string) => void
 }) {
   const [mode, setMode] = useState<PcrMode>('readable')
   const view = useRef<HTMLDivElement>(null)
@@ -284,7 +204,7 @@ function PcrDetail({
           <h3 className="text-xs font-medium text-muted-foreground">{de.detail.calledFrom(caller)}</h3>
           <ul aria-label={de.detail.calledFrom(caller)} className="flex flex-col overflow-auto">
             {callers.map((line) => (
-              <SourceRow key={rowKey(line.source)} text={line.raw} source={line.source} />
+              <SourceRow key={sourceKey(line.source)} text={line.raw} source={line.source} />
             ))}
           </ul>
         </div>
@@ -292,14 +212,14 @@ function PcrDetail({
       <ModeToggle mode={mode} onChange={setMode} />
       {mode === 'readable' ? (
         <div ref={view} className="contents">
-          <PcrRefsProvider value={{ isMissing, onOpen: openRef }}>
+          <PcrRefsProvider value={{ isMissing, onOpen: openRef, onOpenWageType: onJumpToWageType }}>
             <PcrView pcr={pcr} />
           </PcrRefsProvider>
         </div>
       ) : (
         <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
           {pcr.lines.map((line) => (
-            <SourceRow key={rowKey(line.source)} text={line.raw} source={line.source} />
+            <SourceRow key={sourceKey(line.source)} text={line.raw} source={line.source} />
           ))}
         </ul>
       )}
@@ -319,7 +239,7 @@ function MissingDetail({ stand, missing }: { stand: Stand; missing: MissingObjec
       <ul aria-label={de.detail.missing.callers} className="flex flex-col overflow-auto">
         {missing.callers.map((call) => (
           <SourceRow
-            key={rowKey(call.source)}
+            key={sourceKey(call.source)}
             text={callerText(stand, call)}
             source={call.source}
             deactivated={call.deactivated}
