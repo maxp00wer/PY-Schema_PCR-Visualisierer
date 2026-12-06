@@ -1,6 +1,7 @@
 import type { Bracket, Stand } from '@/model'
 import { isSchemaToSchema, schemaLineKey } from './calls'
 import { topN } from './count'
+import { summarize } from './stats'
 
 /**
  * Strukturbilanz, part Schemastruktur (US 1–5 of #34): pure numbers over a Stand for
@@ -65,11 +66,8 @@ function multiCalledSchemas(stand: Stand): MultiCalledSchema[] {
 }
 
 function spread(values: readonly number[]): Spread | undefined {
-  if (values.length === 0) return undefined
-  const sorted = [...values].sort((a, b) => a - b)
-  const mid = sorted.length >> 1
-  const median = sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
-  return { min: sorted[0], median, max: sorted[sorted.length - 1] }
+  const s = summarize(values)
+  return s && { min: s.min, median: s.median, max: s.max }
 }
 
 function bracketDepth(brackets: readonly Bracket[]): number {

@@ -1,0 +1,17 @@
+05.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZTQ0 001 PIT   ZQ01 GEN                Aktiv gerufen
+ZQ01*****          ADDWT1000 ADDWT2000
+ZQ01*1000          ADDWT2000 ELIMI *
+ZQ01*1000        1 ADDWT2000
+ZTQ0 002 PIT   ZQ02 GEN                Aktiv gerufen
+ZQ02*3000          ELIMI *
+ZTQ0 003 ACTIO ZQ03 GEN            *   Deaktiviert gerufen
+ZQ03*2000          SUBWT3001 PCY ZQ04
+ZQ04*****          ADDNA/101 ELIMI *
+ZTQ0 004 COM                           Ende
+ZTQ1 001 COPY  ZTQ2                    Nicht erreichbar, ruft ZTQ2
+ZTQ2 001 COPY  ZTQ1                    Nicht erreichbar
+ZTQ2 002 PIT   ZQ05 GEN                Nicht erreichbar
+ZQ05*4000          ADDWT4001

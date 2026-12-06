@@ -1,0 +1,23 @@
+05.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZTI0 001 PIT   ZI01 GEN                Nur Lohnart ****, nur ESG *
+ZI01*****          ADDWT *   ELIMI *
+ZI01*****        1 ADDWT /101
+ZTI0 002 PIT   ZI02 GEN                Nur Lohnart ****, ESG 1 und 2
+ZI021****          ADDWT *
+--------------------------------------------------------------------------------
+ZI022****
+ZTI0 003 PIT   ZI03 GEN                Mehrere Lohnarten in einem Zweig
+ZI03*/101          ADDWT /201
+ZI03*/102          ADDWT /202 Zweite Lohnart
+ZI03*1000         DAMT?0
+ZI03*1000<         ADDWT 1001
+ZI03*1000*         ELIMI *
+ZTI0 004 PIT   ZI04 GEN                ESG *, Lohnart **** und /101
+ZI04*****          ADDWT *
+ZI04*/101          ADDWT /101
+ZTI0 005 PIT   ZI01 GEN                Erneut gedruckt
+ZI01*****          ADDWT *   ELIMI *
+ZI01*****        1 ADDWT /101
+ZTI0 006 COM                           Ende
