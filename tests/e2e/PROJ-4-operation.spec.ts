@@ -21,7 +21,8 @@ const back = (page: Page) => details(page).getByRole('button', { name: 'Zurück'
 const ref = (page: Page, name: string) => pcrView(page).getByRole('button', { name, exact: true })
 const lines = (page: Page) => details(page).getByRole('list', { name: 'PCR-Zeilen', exact: true })
 /** Group toggles of the list, as their texts in order. */
-const groupNames = (list: Locator) => list.getByRole('button', { name: /^PCR / }).allInnerTexts()
+const groupNames = (list: Locator) =>
+  list.getByRole('button', { name: /^PCR / }).evaluateAll((toggles) => toggles.map((t) => t.getAttribute('aria-label')))
 const group = (list: Locator, pcr: string) => list.getByRole('button', { name: new RegExp(`^PCR ${pcr} `) })
 
 async function showPcr(page: Page, name: string) {

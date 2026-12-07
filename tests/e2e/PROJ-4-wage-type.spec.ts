@@ -21,7 +21,8 @@ const back = (page: Page) => details(page).getByRole('button', { name: 'Zurück'
 const wageTypeRef = (page: Page, name: string) => pcrView(page).getByRole('button', { name, exact: true })
 const section = (page: Page, name: 'Verarbeitet' | 'Erzeugt') => details(page).getByRole('list', { name, exact: true })
 /** Group toggles of a section, as their accessible names in order. */
-const groupNames = (list: Locator) => list.getByRole('button', { name: /^PCR / }).allInnerTexts()
+const groupNames = (list: Locator) =>
+  list.getByRole('button', { name: /^PCR / }).evaluateAll((toggles) => toggles.map((t) => t.getAttribute('aria-label')))
 const group = (list: Locator, pcr: string) => list.getByRole('button', { name: new RegExp(`^PCR ${pcr} `) })
 
 async function showPcr(page: Page, name: string) {

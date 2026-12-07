@@ -1,7 +1,17 @@
+import { useMemo } from 'react'
 import { TypeBadge } from '@/components/type-badge'
 import { de } from '@/i18n/de'
-import { ALL_WAGE_TYPES, type Pcr } from '@/model'
-import { type ArrangedBranch, type ArrangedWageType, arrangePcr, caseKey, childPath } from './arrange'
+import { ALL_WAGE_TYPES, type Pcr, type SourceRef } from '@/model'
+import {
+  type ArrangedBranch,
+  type ArrangedWageType,
+  arrangePcr,
+  caseKey,
+  casePath,
+  esgPath,
+  markedCase,
+  wageTypePath,
+} from './arrange'
 import { CaseItem } from './case-item'
 import { Tree, TreeItem } from './tree-item'
 import { WageTypeRef } from './wage-type-ref'
@@ -10,9 +20,11 @@ import { WageTypeRef } from './wage-type-ref'
  * PCR-Ansicht: the Entscheidungsbaum of the model as an indented, fully expanded tree – ESG headers, wage-type
  * headers and Fälle. Trivial ESG and wage-type levels are hidden with a Kopfhinweis instead. Klappzustand and focus
  * live in `Tree`; a newly shown PCR remounts the view (`key={pcr.name}` on `PcrDetail`) and starts fully expanded.
+ * `marked`: Fundstelle of a line – the Fall it belongs to is marked, expanded up to it, scrolled into view and focused.
  */
-export function PcrView({ pcr }: { pcr: Pcr }) {
-  const arranged = arrangePcr(pcr)
+export function PcrView({ pcr, marked }: { pcr: Pcr; marked?: SourceRef }) {
+  const arranged = useMemo(() => arrangePcr(pcr), [pcr])
+  const mark = useMemo(() => (marked ? markedCase(arranged, marked) : undefined), [arranged, marked])
   const single = arranged.esgLevel ? undefined : arranged.branches[0]
   const hints = single ? [de.pcrView.allEsg, ...(single.wageTypeLevel ? [] : [de.pcrView.allWageTypes])] : []
   return (
@@ -24,7 +36,11 @@ export function PcrView({ pcr }: { pcr: Pcr }) {
           ))}
         </p>
       )}
-      <Tree label={de.pcrView.tree} first={firstPath(arranged.branches, single)} className="flex min-w-0 flex-col text-sm">
+      <Tree
+        label={de.pcrView.tree}
+        first={firstPath(arranged.branches, single)}
+        marked={mark}
+        className="flex min-w-0 flex-col text-sm">
         {single
           ? branchContent(single, 1, '')
           : arranged.branches.map((branch) => (
@@ -50,8 +66,6 @@ export function PcrView({ pcr }: { pcr: Pcr }) {
   )
 }
 
-const esgPath = (branch: ArrangedBranch) => childPath('', `esg:${branch.esg}`)
-const wageTypePath = (parent: string, wt: ArrangedWageType) => childPath(parent, `la:${wt.wageType}`)
 
 /** Path of the first entry of the view (the first tab stop). */
 function firstPath(branches: readonly ArrangedBranch[], single: ArrangedBranch | undefined): string | undefined {
@@ -59,7 +73,7 @@ function firstPath(branches: readonly ArrangedBranch[], single: ArrangedBranch |
   const wt = single.wageTypes[0]
   if (!wt) return undefined
   if (single.wageTypeLevel) return wageTypePath('', wt)
-  return wt.cases[0] && childPath('', caseKey(wt.cases[0]))
+  return wt.cases[0] && casePath('', wt.cases[0])
 }
 
 /** The wage-type headers of a branch, or – with the wage-type level hidden – its cases directly. */
@@ -87,5 +101,5 @@ function branchContent(branch: ArrangedBranch, level: number, parent: string) {
 
 const cases = (wt: ArrangedWageType, level: number, parent: string) =>
   wt.cases.map((pcrCase) => (
-    <CaseItem key={caseKey(pcrCase)} pcrCase={pcrCase} level={level} path={childPath(parent, caseKey(pcrCase))} />
+    <CaseItem key={caseKey(pcrCase)} pcrCase={pcrCase} level={level} path={casePath(parent, pcrCase)} />
   ))

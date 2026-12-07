@@ -100,6 +100,7 @@ function DetailContent({
           pcr={pcr}
           isMissing={(name) => !stand.pcrs.has(name)}
           callers={selection.callers}
+          marked={selection.source}
           onOpen={() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name })}
           onJump={
             onJump &&
@@ -112,9 +113,13 @@ function DetailContent({
       )
   }
   if (selection?.kind === 'wage-type')
-    return <WageTypeDetail key={`${selection.name}:${navigationCount}`} stand={stand} wageType={selection.name} />
+    return (
+      <WageTypeDetail key={`${selection.name}:${navigationCount}`} stand={stand} wageType={selection.name} onJump={onJump} />
+    )
   if (selection?.kind === 'operation')
-    return <OperationDetail key={`${selection.name}:${navigationCount}`} stand={stand} operation={selection.name} />
+    return (
+      <OperationDetail key={`${selection.name}:${navigationCount}`} stand={stand} operation={selection.name} onJump={onJump} />
+    )
   if (selection?.kind === 'missing') {
     const missing = stand.missing.find((m) => m.kind === selection.objectKind && m.name === selection.name)
     if (missing) return <MissingDetail stand={stand} missing={missing} />
@@ -171,6 +176,7 @@ function PcrDetail({
   pcr,
   isMissing,
   callers,
+  marked,
   onOpen,
   onJump,
   onJumpToWageType,
@@ -180,6 +186,8 @@ function PcrDetail({
   /** Whether a called PCR is missing in the Stand (Verweise in the PCR-Ansicht). */
   isMissing: (name: string) => boolean
   callers?: readonly PcrLine[]
+  /** Fundstelle of a line: its Fall is marked in the PCR-Ansicht (shown „Lesbar“ first). */
+  marked?: SourceRef
   onOpen: () => void
   /** Click on a Verweis to another PCR. */
   onJump?: (name: string) => void
@@ -220,7 +228,7 @@ function PcrDetail({
       {mode === 'readable' ? (
         <div ref={view} className="contents">
           <PcrRefsProvider value={{ isMissing, onOpen: openRef, onOpenWageType: onJumpToWageType, onOpenOperation: onJumpToOperation }}>
-            <PcrView pcr={pcr} />
+            <PcrView pcr={pcr} marked={marked} />
           </PcrRefsProvider>
         </div>
       ) : (

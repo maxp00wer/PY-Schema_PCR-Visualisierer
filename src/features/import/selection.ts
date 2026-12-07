@@ -1,11 +1,14 @@
-import type { PcrLine } from '@/model'
+import type { PcrLine, SourceRef } from '@/model'
 
 /** Detailauswahl: what the overview or the diagram selected (drives the detail column; the overview also the centre). */
 export type Selection =
   | { readonly kind: 'export'; readonly index: number }
   | { readonly kind: 'schema'; readonly name: string }
-  /** `callers`: a PCR-Knoten called by a PCR also shows the lines of the calling PCR that call it. */
-  | { readonly kind: 'pcr'; readonly name: string; readonly callers?: readonly PcrLine[] }
+  /**
+   * `callers`: a PCR-Knoten called by a PCR also shows the lines of the calling PCR that call it.
+   * `source`: Fundstelle of a PCR line – the PCR-Ansicht marks the Fall this line belongs to.
+   */
+  | { readonly kind: 'pcr'; readonly name: string; readonly callers?: readonly PcrLine[]; readonly source?: SourceRef }
   /** Schemazeile: the schema with this line highlighted and scrolled into view. */
   | { readonly kind: 'schema-line'; readonly schema: string; readonly lineNo: string }
   | { readonly kind: 'missing'; readonly objectKind: 'schema' | 'pcr'; readonly name: string }

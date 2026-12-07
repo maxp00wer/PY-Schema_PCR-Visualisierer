@@ -205,6 +205,8 @@ export const de = {
     openWageType: 'Fundstellen der Lohnart zeigen',
     /** Tooltip of an Operationsname that is a Verweis on its PCR lines. */
     openOperation: 'PCR-Zeilen mit dieser Operation zeigen',
+    /** Tag of the Fall marked by a jump from a Fundstelle (text next to the highlight, not only colour). */
+    marked: 'Fundstelle',
     /** Tooltip of a Fall: the Fundstellen of all its lines, one per line. */
     sources: (refs: readonly string[]) => ['Fundstellen:', ...refs].join('\n'),
   },
@@ -228,6 +230,13 @@ export const de = {
     none: 'keine',
     /** Group row: PCR name and number of lines. */
     group: (pcr: string, n: number) => `PCR ${pcr} (${n})`,
+    /** Visible parts of the group row around the PCR name (Verweis). */
+    groupPrefix: 'PCR',
+    groupCount: (n: number) => `(${n})`,
+    /** Tooltip of the PCR name of a group. */
+    openPcr: 'PCR zeigen',
+    /** Tooltip of a Fundstelle row. */
+    openHit: 'PCR mit dem Fall dieser Zeile zeigen',
     /** Zusatz of a muted group. */
     states: {
       onlyViaDeactivated: 'nur über deaktivierte Aufrufe',
