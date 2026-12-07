@@ -4,10 +4,17 @@ import { de } from '@/i18n/de'
 import { sameSource, sourceKey, type ObjectKind, type SourceRef, type Stand } from '@/model'
 import { callSites } from './xref'
 
+/** A Schemazeile, addressed by its schema and line number. */
+export interface SchemaLineRef {
+  readonly schema: string
+  readonly lineNo: string
+}
+
 /**
  * Abschnitt „Aufgerufen aus“ of a schema, a PCR or a Fehlendes Objekt: all Aufrufstellen as raw lines with Fundstelle,
  * deactivated ones muted with „deaktiviert“, the ones in `marked` (the current Diagrammzusammenhang) highlighted with a
  * Zusatz. A calling PCR line is a Verweis (jump to the calling PCR with the Fall of the line marked); a Selbstaufruf is not.
+ * A calling Schemazeile is a Verweis too (`onOpenSchemaLine`: its schema as Diagrammwurzel with the line marked).
  * Reads the Stand on every render, so an added export shows at once.
  */
 export function CallSitesSection({
@@ -15,12 +22,15 @@ export function CallSitesSection({
   object,
   marked = [],
   onJump,
+  onOpenSchemaLine,
 }: {
   stand: Stand
   object: { readonly kind: ObjectKind; readonly name: string }
   /** Fundstellen of the Aufrufstellen from the current Diagrammzusammenhang. */
   marked?: readonly SourceRef[]
   onJump?: (target: Selection) => void
+  /** Selection from outside: the schema of a calling Schemazeile becomes Diagrammwurzel, the line is marked. */
+  onOpenSchemaLine?: (line: SchemaLineRef) => void
 }) {
   const { sites, main } = callSites(stand, object)
   const title = de.detail.callSites.title
@@ -45,11 +55,15 @@ export function CallSitesSection({
                 tag={site.deactivated ? de.detail.deactivated : isMarked ? de.detail.callSites.marked : undefined}
                 current={isMarked}
                 onActivate={
-                  onJump && target.kind === 'pcr-line' && !selfCall
-                    ? () => onJump({ kind: 'pcr', name: target.pcr, source: target.source })
-                    : undefined
+                  target.kind === 'schema-line'
+                    ? onOpenSchemaLine && (() => onOpenSchemaLine({ schema: target.schema, lineNo: target.lineNo }))
+                    : onJump && !selfCall
+                      ? () => onJump({ kind: 'pcr', name: target.pcr, source: target.source })
+                      : undefined
                 }
-                activateTitle={de.detail.callSites.openPcrLine}
+                activateTitle={
+                  target.kind === 'schema-line' ? de.detail.callSites.openSchemaLine : de.detail.callSites.openPcrLine
+                }
               />
             )
           })}

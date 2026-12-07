@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { ModeToggle, type PcrMode, PcrRefsProvider, PcrView } from '@/features/pcr-view'
 import { de } from '@/i18n/de'
 import { sourceKey, type Export, type MissingObject, type Pcr, type Schema, type SourceRef, type Stand } from '@/model'
-import { CallSitesSection } from '@/features/xref/call-sites'
+import { CallSitesSection, type SchemaLineRef } from '@/features/xref/call-sites'
 import { OperationDetail } from '@/features/xref/operation-detail'
 import { WageTypeDetail } from '@/features/xref/wage-type-detail'
 import { DetailHeader, SourceRow } from './detail-rows'
@@ -24,6 +24,7 @@ export function DetailPanel({
   navigationCount = 0,
   onOpenAsDiagram,
   onJump,
+  onOpenSchemaLine,
   onBack,
 }: {
   stand: Stand
@@ -33,6 +34,8 @@ export function DetailPanel({
   onOpenAsDiagram: OpenAsDiagram
   /** Jump to a called PCR (or its fehlendes Objekt); not called for a Selbstaufruf. */
   onJump?: (target: Selection) => void
+  /** Click on a calling Schemazeile: its schema becomes Diagrammwurzel with the line marked (from outside). */
+  onOpenSchemaLine?: (line: SchemaLineRef) => void
   onBack?: () => void
 }) {
   return (
@@ -49,6 +52,7 @@ export function DetailPanel({
         navigationCount={navigationCount}
         onOpenAsDiagram={onOpenAsDiagram}
         onJump={onJump}
+        onOpenSchemaLine={onOpenSchemaLine}
       />
     </>
   )
@@ -60,12 +64,14 @@ function DetailContent({
   navigationCount,
   onOpenAsDiagram,
   onJump,
+  onOpenSchemaLine,
 }: {
   stand: Stand
   selection: Selection | undefined
   navigationCount: number
   onOpenAsDiagram: OpenAsDiagram
   onJump?: (target: Selection) => void
+  onOpenSchemaLine?: (line: SchemaLineRef) => void
 }) {
   if (selection?.kind === 'schema' || selection?.kind === 'schema-line') {
     const name = selection.kind === 'schema' ? selection.name : selection.schema
@@ -76,7 +82,7 @@ function DetailContent({
           schema={schema}
           main={stand.mainSchemas.includes(schema.name)}
           lineNo={selection.kind === 'schema-line' ? selection.lineNo : undefined}
-          callSites={<CallSitesSection stand={stand} object={{ kind: 'schema', name: schema.name }} onJump={onJump} />}
+          callSites={<CallSitesSection stand={stand} object={{ kind: 'schema', name: schema.name }} onJump={onJump} onOpenSchemaLine={onOpenSchemaLine} />}
           onOpen={() => onOpenAsDiagram({ kind: 'schema', name: schema.name })}
         />
       )
@@ -96,6 +102,7 @@ function DetailContent({
               object={{ kind: 'pcr', name: pcr.name }}
               marked={selection.callers?.map((line) => line.source)}
               onJump={onJump}
+              onOpenSchemaLine={onOpenSchemaLine}
             />
           }
           marked={selection.source}
@@ -120,7 +127,7 @@ function DetailContent({
     )
   if (selection?.kind === 'missing') {
     const missing = stand.missing.find((m) => m.kind === selection.objectKind && m.name === selection.name)
-    if (missing) return <MissingDetail stand={stand} missing={missing} onJump={onJump} />
+    if (missing) return <MissingDetail stand={stand} missing={missing} onJump={onJump} onOpenSchemaLine={onOpenSchemaLine} />
   }
   if (selection?.kind === 'export') {
     const exp = stand.exports[selection.index]
@@ -236,10 +243,12 @@ function MissingDetail({
   stand,
   missing,
   onJump,
+  onOpenSchemaLine,
 }: {
   stand: Stand
   missing: MissingObject
   onJump?: (target: Selection) => void
+  onOpenSchemaLine?: (line: SchemaLineRef) => void
 }) {
   return (
     <section className="flex min-h-0 flex-col gap-3">
@@ -249,7 +258,7 @@ function MissingDetail({
         text={de.detail.missing.status}
         meta={de.detail.missing.callerCount(missing.callers.length)}
       />
-      <CallSitesSection stand={stand} object={missing} onJump={onJump} />
+      <CallSitesSection stand={stand} object={missing} onJump={onJump} onOpenSchemaLine={onOpenSchemaLine} />
     </section>
   )
 }

@@ -67,6 +67,8 @@ export const de = {
     branches: (n: number) => `${n} Zweige`,
     /** PCR node: number of lines of the calling PCR that call it (shown only if more than one). */
     calls: (n: number) => `${n} Aufrufe`,
+    /** Marker of the Schemazeile a jump from „Aufgerufen aus“ led to (text next to the highlight, not only colour). */
+    marked: 'markiert',
   },
   /** Legende of the diagram (top right, starts collapsed). */
   legend: {
@@ -166,6 +168,8 @@ export const de = {
       marked: 'im Diagramm',
       /** Tooltip of a calling PCR line. */
       openPcrLine: 'Aufrufende PCR mit dem Fall dieser Zeile zeigen',
+      /** Tooltip of a calling Schemazeile. */
+      openSchemaLine: 'Schema als Diagramm öffnen, diese Zeile markiert',
     },
     missing: {
       status: 'Fehlt im Stand',

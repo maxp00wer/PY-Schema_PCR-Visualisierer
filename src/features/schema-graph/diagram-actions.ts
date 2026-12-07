@@ -11,6 +11,8 @@ export interface DiagramActions {
   readonly collapseBelow: (node: DiagramNode) => void
   /** Id of the node Tab leads into the diagram to (roving tab stop). */
   readonly tabStop?: string
+  /** Id of the node of the Markierte Schemazeile (highlighted with a marker). */
+  readonly marked?: string
   /** Tastaturbedienung of a focused node (↑ ↓ ← → Enter). */
   readonly onNodeKeyDown: (node: DiagramNode, event: KeyboardEvent<HTMLElement>) => void
   /** A node got the focus (by keyboard or click): it becomes the tab stop and is scrolled into view. */

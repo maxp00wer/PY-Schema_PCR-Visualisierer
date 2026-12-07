@@ -4,4 +4,4 @@ export { collapseAllBelow, expandOneLevel, NOTHING_EXPANDED, rootKey, toggleExpa
 export { callPathKey } from './flow'
 export { LAYOUT } from './layout'
 export type * from './types'
-export { firstChildNode, nextNode, parentNode, previousNode } from './navigation'
+export { firstChildNode, nextNode, parentNode, previousNode, rootLineNode } from './navigation'

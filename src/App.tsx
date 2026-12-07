@@ -15,6 +15,7 @@ import { useWindowDrop } from '@/features/import/use-window-drop'
 import type { DiagramRoot, ExpansionState } from '@/features/schema-graph'
 import { DiagramView } from '@/features/schema-graph/diagram-view'
 import { useExpansionStates } from '@/features/schema-graph/use-expansion'
+import type { SchemaLineRef } from '@/features/xref/call-sites'
 import { SearchBox } from '@/features/xref/search-box'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
@@ -27,6 +28,11 @@ export default function App() {
   const [selection, setSelection] = useState<Selection>()
   /** Entry the overview opens its group for (set by „Als Diagramm öffnen“). */
   const [reveal, setReveal] = useState<Selection>()
+  /**
+   * Markierte Schemazeile of the Diagrammwurzel (set by a click on a calling Schemazeile); a new object on every
+   * click, so the diagram centres it again. Every other change of the Detailauswahl from outside drops it.
+   */
+  const [markedLine, setMarkedLine] = useState<SchemaLineRef>()
   /** Changes with „Neu beginnen“: a new (empty) Suchfeld. */
   const [searchKey, setSearchKey] = useState(0)
   /** Jumps to called PCRs and „Zurück“: only the detail column; every change of the Detailauswahl clears the Verlauf. */
@@ -46,6 +52,7 @@ export default function App() {
     (next: Selection | undefined) => {
       clearHistory()
       setSelection(next)
+      setMarkedLine(undefined)
     },
     [clearHistory],
   )
@@ -79,6 +86,14 @@ export default function App() {
     setRoot(next)
     selectDetail(opened)
     setReveal(opened)
+  }
+
+  // A calling Schemazeile (from outside, ADR 0004): its schema becomes the root like „Als Diagramm öffnen“, the
+  // Detailauswahl is the Schemazeile and the diagram marks its node.
+  const openSchemaLine = (line: SchemaLineRef) => {
+    openAsDiagram({ kind: 'schema', name: line.schema })
+    setSelection({ kind: 'schema-line', schema: line.schema, lineNo: line.lineNo })
+    setMarkedLine({ ...line })
   }
 
   // Suche (from outside): a schema or PCR is opened like „Als Diagramm öffnen“; Lohnart, Operation and
@@ -145,6 +160,7 @@ export default function App() {
               expanded={expansionOf(root)}
               onExpansionChange={changeExpansion}
               onSelect={selectDetail}
+              marked={root.kind === 'schema' && markedLine?.schema === root.name ? markedLine : undefined}
             />
           ) : (
             <p className="max-w-md text-center text-sm text-muted-foreground">{de.diagramPlaceholder}</p>
@@ -158,6 +174,7 @@ export default function App() {
             navigationCount={detail.navigationCount}
             onOpenAsDiagram={openAsDiagram}
             onJump={detail.jump}
+            onOpenSchemaLine={openSchemaLine}
             onBack={detail.canGoBack ? detail.back : undefined}
           />
         </aside>
