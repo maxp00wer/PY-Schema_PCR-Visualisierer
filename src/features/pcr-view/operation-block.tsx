@@ -18,15 +18,18 @@ export function OperationBlock({ operation, decision = false }: { operation: Cas
       {operation.known ? (
         <>
           <span className="font-medium text-el-operation">
-            {decision && <span title={de.pcrView.decision}>◆</span>}
-            <OperationRef operation={operation.name}>{operation.name}</OperationRef>
+            <OperationRef operation={operation.name}>
+              {decision && <span title={de.pcrView.decision}>◆</span>}
+              {operation.name}
+            </OperationRef>
           </span>
           <Operand operation={operation} />
         </>
       ) : (
         <span title={de.pcrView.unknownOperation} className="font-medium text-warning">
-          {decision && <span title={de.pcrView.decision}>◆</span>}
-          <OperationRef operation={operation.name}>?{operation.raw.trim()}</OperationRef>
+          <OperationRef operation={operation.name}>
+            {decision && <span title={de.pcrView.decision}>◆</span>}?{operation.raw.trim()}
+          </OperationRef>
         </span>
       )}
       {/* Separates the blocks in the text of the row (its accessible name); not rendered in the flex box. */}{' '}
