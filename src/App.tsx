@@ -99,8 +99,13 @@ export default function App() {
   // Suche (from outside): a schema or PCR is opened like „Als Diagramm öffnen“; Lohnart, Operation and
   // Fehlendes Objekt only change the Detailauswahl, the Diagrammwurzel stays.
   const selectFound = (found: Selection) => {
-    if (found.kind === 'schema' || found.kind === 'pcr') openAsDiagram({ kind: found.kind, name: found.name })
-    else selectDetail(found)
+    if (found.kind === 'schema' || found.kind === 'pcr') {
+      openAsDiagram({ kind: found.kind, name: found.name })
+      return
+    }
+    selectDetail(found)
+    // A Fehlendes Objekt is an overview entry too: its group opens and the entry is marked.
+    if (found.kind === 'missing') setReveal(found)
   }
 
   // The overview marks the schema of a calling Schemazeile, as after „Als Diagramm öffnen“.

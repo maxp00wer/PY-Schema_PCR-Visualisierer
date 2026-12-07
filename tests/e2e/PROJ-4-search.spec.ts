@@ -145,7 +145,7 @@ test('a schema or PCR hit becomes Diagrammwurzel and is marked in the overview; 
   await expect(back(page)).toHaveCount(0)
 })
 
-test('a Lohnart or Operation hit only changes the detail column; a missing object shows its detail', async ({ page }) => {
+test('a Lohnart or Operation hit only changes the detail column; a missing object shows its detail and is marked in the overview', async ({ page }) => {
   await load(page)
   const diagramGroups = await diagram(page).getByRole('group').allInnerTexts()
 
@@ -166,6 +166,9 @@ test('a Lohnart or Operation hit only changes the detail column; a missing objec
   await expect(heading(page)).toHaveText('ZXPF')
   await expect(details(page)).toContainText('Fehlt im Stand')
   expect(await diagram(page).getByRole('group').allInnerTexts()).toEqual(diagramGroups)
+  // The overview opens its group „Fehlend“ and marks the entry, as for schema and PCR hits.
+  await expect(overview(page).getByRole('treeitem', { name: /^Fehlend/ })).toHaveAttribute('aria-expanded', 'true')
+  await expect(overview(page).getByRole('treeitem', { selected: true })).toHaveAccessibleName(/ZXPF/)
 })
 
 test('„Neu beginnen“ empties and disables the search', async ({ page }) => {
