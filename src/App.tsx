@@ -103,6 +103,10 @@ export default function App() {
     else selectDetail(found)
   }
 
+  // The overview marks the schema of a calling Schemazeile, as after „Als Diagramm öffnen“.
+  const overviewSelection: Selection | undefined =
+    markedLine && selection?.kind === 'schema-line' ? { kind: 'schema', name: selection.schema } : selection
+
   return (
     <div className="flex h-screen flex-col">
       <header className="relative flex h-12 shrink-0 items-center gap-3 border-b px-3 sm:px-4">
@@ -137,7 +141,7 @@ export default function App() {
           {empty ? (
             <p className="text-xs text-muted-foreground">{de.shell.emptyNavigation}</p>
           ) : (
-            <OverviewTree stand={stand} selection={selection} onSelect={select} reveal={reveal} />
+            <OverviewTree stand={stand} selection={overviewSelection} onSelect={select} reveal={reveal} />
           )}
         </aside>
 

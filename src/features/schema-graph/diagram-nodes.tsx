@@ -118,8 +118,13 @@ export function ProcessNode({ data }: NodeProps<DiagramFlowNode>) {
   )
 }
 
+/** Symbol plus text „markiert“ of the Markierte Schemazeile. */
+export function MarkedMarker() {
+  return <Marker icon={MapPin} text={de.diagramView.marked} className="font-medium text-primary" />
+}
+
 /** Highlight of the Markierte Schemazeile (with the marker „markiert“, not only colour). */
-const MARKED = 'border-2 border-primary bg-accent text-accent-foreground'
+export const MARKED = 'border-2 border-primary bg-accent text-accent-foreground'
 
 /** Accessible name and tooltip of a node, with „markiert“ for the Markierte Schemazeile. */
 const markedLabel = (label: string, marked: boolean) => (marked ? `${label}\n${de.diagramView.marked}` : label)
@@ -156,7 +161,7 @@ function LineContent({ node, icon, marked = false }: { node: DiagramNode; icon?:
           </>
         )}
       </code>
-      {marked && <Marker icon={MapPin} text={de.diagramView.marked} className="font-medium text-primary" />}
+      {marked && <MarkedMarker />}
       <StatusMarkers flags={node.flags} />
       <NodeActions node={node} />
     </>

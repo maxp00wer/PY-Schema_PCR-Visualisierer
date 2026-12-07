@@ -84,6 +84,7 @@ export const de = {
     missing: 'Objekt fehlt im Stand, nicht aufklappbar',
     unclosed: 'Klammer ohne Ende, reicht bis zum Schemaende',
     recursive: 'steht schon im Aufrufpfad, nicht aufklappbar',
+    marked: 'Schemazeile, zu der ein Klick unter „Aufgerufen aus“ gesprungen ist',
     /** Examples and explanations of the structures. */
     frame: 'Rahmen',
     frameHint: 'BLOCK BEG … END',
