@@ -243,6 +243,25 @@ export const de = {
       notCalled: 'nicht aufgerufen',
     },
   },
+  /** Suche in der Kopfzeile: Schemen, PCRs, Lohnarten and Operationen by name (schemas also by Kurztext). */
+  search: {
+    label: 'Suche',
+    placeholder: 'Suchen … ( / oder Strg+K )',
+    /** Lupen-Schaltfläche in a narrow window. */
+    open: 'Suche öffnen',
+    results: 'Suchtreffer',
+    groups: {
+      schemas: 'Schemen',
+      pcrs: 'PCRs',
+      wageTypes: 'Lohnarten',
+      operations: 'Operationen',
+    },
+    /** Kennzeichen of a Fehlendes Objekt. */
+    missing: 'fehlt',
+    /** Shows the whole group. */
+    more: (n: number) => `+ ${n} weitere`,
+    none: 'Keine Treffer',
+  },
   theme: {
     toggle: 'Farbmodus wechseln',
     light: 'Hell',
