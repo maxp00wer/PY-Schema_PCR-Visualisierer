@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand } from '@/model'
 import { addExport, type ExportFile } from '@/parser'
 import { fixture } from '@/test/fixture'
-import { wageTypeHits, type HitList } from './xref'
+import { operationHits, wageTypeHits, type HitList } from './xref'
 
 function standOf(...files: ExportFile[]): Stand {
   let stand = emptyStand()
@@ -72,5 +72,47 @@ describe('wageTypeHits: Fundstellenliste of a Lohnart', () => {
   it('is empty for a wage type that is not in the Stand', () => {
     const hits = wageTypeHits(base(), 'Q999')
     expect([hits.processed.groups, hits.generated.groups, hits.expanded]).toEqual([[], [], true])
+  })
+})
+
+describe('operationHits: Fundstellenliste of an Operation', () => {
+  it('groups the lines per PCR: active in Stand order, then „nur über deaktivierte Aufrufe“, then „nicht aufgerufen“', () => {
+    const hits = operationHits(base(), 'ADDWT')
+    expect(groups(hits.list)).toEqual([
+      ['ZXP1', 'active', [15, 16, 18, 19, 20]],
+      ['ZXP2', 'active', [22, 23, 24, 25, 26, 27, 28]],
+      ['ZXP3', 'active', [30]],
+      ['ZXP4', 'active', [31]],
+      ['ZXP5', 'active', [91]],
+      ['ZXP6', 'onlyViaDeactivated', [11]],
+      ['ZXPN', 'notCalled', [4]],
+    ])
+  })
+
+  it('counts PCRs and lines (Kopfzahlen)', () => {
+    const hits = operationHits(base(), 'ADDWT')
+    expect([hits.list.pcrCount, hits.list.lineCount]).toEqual([7, 17])
+  })
+
+  it('starts expanded with at most 50 lines, collapsed with more', () => {
+    expect(operationHits(base(), 'ADDWT').expanded).toBe(true)
+    const many = operationHits(base(), 'ADDCU')
+    expect([many.list.pcrCount, many.list.lineCount, many.expanded]).toEqual([2, 51, false])
+  })
+
+  it('marks an unknown operation (key = raw text), a known one not', () => {
+    const unknown = operationHits(base(), 'QQQ77')
+    expect([unknown.unknown, groups(unknown.list)]).toEqual([true, [['ZXP5', 'active', [91]]]])
+    expect(operationHits(base(), 'ELIMI').unknown).toBe(false)
+  })
+
+  it('shows the new lines after adding an export', () => {
+    const stand = standOf(fixture('xref-search.fixed.txt'), fixture('xref-search-more.fixed.txt'))
+    expect(operationHits(stand, 'ADDWT').list.groups.map((g) => g.pcr)).toContain('ZXP7')
+  })
+
+  it('is empty for an operation that is not in the Stand', () => {
+    const hits = operationHits(base(), 'ZZZZZ')
+    expect([hits.list.groups, hits.list.lineCount, hits.expanded]).toEqual([[], 0, true])
   })
 })

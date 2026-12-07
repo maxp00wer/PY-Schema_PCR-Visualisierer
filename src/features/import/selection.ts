@@ -11,6 +11,8 @@ export type Selection =
   | { readonly kind: 'missing'; readonly objectKind: 'schema' | 'pcr'; readonly name: string }
   /** Lohnart: its Fundstellen (Lohnarten-Detailansicht). */
   | { readonly kind: 'wage-type'; readonly name: string }
+  /** Operation (raw text for an unknown one): its PCR lines (Operations-Detailansicht). */
+  | { readonly kind: 'operation'; readonly name: string }
   /** The diagnoses list in the centre; `index` (into `Stand.diagnoses`) marks one entry. */
   | { readonly kind: 'diagnoses'; readonly index?: number }
 
@@ -28,6 +30,8 @@ export function sameSelection(a: Selection | undefined, b: Selection): boolean {
       return a.kind === 'missing' && a.objectKind === b.objectKind && a.name === b.name
     case 'wage-type':
       return a.kind === 'wage-type' && a.name === b.name
+    case 'operation':
+      return a.kind === 'operation' && a.name === b.name
     case 'diagnoses':
       return a.kind === 'diagnoses' && a.index === b.index
   }

@@ -128,6 +128,7 @@ export const de = {
     pcr: { short: 'PCR', long: 'PCR' },
     function: { short: 'FKT', long: 'Funktion' },
     wageType: { short: 'LA', long: 'Lohnart' },
+    operation: { short: 'OP', long: 'Operation' },
   },
   diagnosisKinds: {
     'unknown-line': 'Unbekannte Zeile',
@@ -202,14 +203,22 @@ export const de = {
     expand: 'Aufklappen',
     /** Tooltip of a Lohnart that is a Verweis on its Fundstellen. */
     openWageType: 'Fundstellen der Lohnart zeigen',
+    /** Tooltip of an Operationsname that is a Verweis on its PCR lines. */
+    openOperation: 'PCR-Zeilen mit dieser Operation zeigen',
     /** Tooltip of a Fall: the Fundstellen of all its lines, one per line. */
     sources: (refs: readonly string[]) => ['Fundstellen:', ...refs].join('\n'),
   },
-  /** Querverweise in the detail column: Lohnarten-Detailansicht (Fundstellenliste). */
+  /** Querverweise in the detail column: Lohnarten- and Operations-Detailansicht (Fundstellenliste). */
   xref: {
     /** Kopfzahlen of a Lohnart. */
     wageTypeCounts: (processed: number, generated: number) =>
       `verarbeitet in ${plural(processed, 'PCR', 'PCRs')} · erzeugt in ${plural(generated, 'PCR', 'PCRs')}`,
+    /** Kopfzahlen of an Operation. */
+    operationCounts: (pcrs: number, lines: number) => `in ${plural(pcrs, 'PCR', 'PCRs')}, ${plural(lines, 'Zeile', 'Zeilen')}`,
+    /** Zusatz of an Operation the Schema-Lupe does not know. */
+    unknownOperation: 'unbekannte Operation',
+    /** Abschnitt of the Operations-Detailansicht. */
+    operationLines: 'PCR-Zeilen',
     /** Fixed hint: what the Fundstellen of a Lohnart leave out. */
     wageTypeHint: 'PCRs, die nur nach **** verzweigen, und ADDWT * sind nicht aufgeführt.',
     /** Abschnitte per Rolle. */

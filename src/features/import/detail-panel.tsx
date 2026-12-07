@@ -16,6 +16,7 @@ import {
   type SourceRef,
   type Stand,
 } from '@/model'
+import { OperationDetail } from '@/features/xref/operation-detail'
 import { WageTypeDetail } from '@/features/xref/wage-type-detail'
 import { DetailHeader, SourceRow } from './detail-rows'
 import type { Selection } from './selection'
@@ -106,11 +107,14 @@ function DetailContent({
               onJump(stand.pcrs.has(name) ? { kind: 'pcr', name } : { kind: 'missing', objectKind: 'pcr', name }))
           }
           onJumpToWageType={onJump && ((name) => onJump({ kind: 'wage-type', name }))}
+          onJumpToOperation={onJump && ((name) => onJump({ kind: 'operation', name }))}
         />
       )
   }
   if (selection?.kind === 'wage-type')
     return <WageTypeDetail key={`${selection.name}:${navigationCount}`} stand={stand} wageType={selection.name} />
+  if (selection?.kind === 'operation')
+    return <OperationDetail key={`${selection.name}:${navigationCount}`} stand={stand} operation={selection.name} />
   if (selection?.kind === 'missing') {
     const missing = stand.missing.find((m) => m.kind === selection.objectKind && m.name === selection.name)
     if (missing) return <MissingDetail stand={stand} missing={missing} />
@@ -170,6 +174,7 @@ function PcrDetail({
   onOpen,
   onJump,
   onJumpToWageType,
+  onJumpToOperation,
 }: {
   pcr: Pcr
   /** Whether a called PCR is missing in the Stand (Verweise in the PCR-Ansicht). */
@@ -180,6 +185,8 @@ function PcrDetail({
   onJump?: (name: string) => void
   /** Click on a Lohnart in the PCR-Ansicht. */
   onJumpToWageType?: (wageType: string) => void
+  /** Click on an Operationsname in the PCR-Ansicht. */
+  onJumpToOperation?: (operation: string) => void
 }) {
   const [mode, setMode] = useState<PcrMode>('readable')
   const view = useRef<HTMLDivElement>(null)
@@ -212,7 +219,7 @@ function PcrDetail({
       <ModeToggle mode={mode} onChange={setMode} />
       {mode === 'readable' ? (
         <div ref={view} className="contents">
-          <PcrRefsProvider value={{ isMissing, onOpen: openRef, onOpenWageType: onJumpToWageType }}>
+          <PcrRefsProvider value={{ isMissing, onOpen: openRef, onOpenWageType: onJumpToWageType, onOpenOperation: onJumpToOperation }}>
             <PcrView pcr={pcr} />
           </PcrRefsProvider>
         </div>

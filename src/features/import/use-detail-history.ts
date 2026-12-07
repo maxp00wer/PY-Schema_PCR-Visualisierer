@@ -18,12 +18,12 @@ export function useDetailHistory(selection: Selection | undefined) {
   const [jumped, setJumped] = useState<Jumped>()
   const shown = jumped?.current ?? selection
 
-  /** Shows `target` and puts what was shown onto the Verlauf; the Lohnart already shown adds no entry. */
+  /** Shows `target` and puts what was shown onto the Verlauf; the Lohnart or Operation already shown adds no entry. */
   const jump = useCallback(
     (target: Selection) =>
       setJumped((prev) => {
         const from = prev?.current ?? selection
-        if (from === undefined || (target.kind === 'wage-type' && sameSelection(from, target))) return prev
+        if (from === undefined || ((target.kind === 'wage-type' || target.kind === 'operation') && sameSelection(from, target))) return prev
         return { current: target, history: [...(prev?.history ?? []), from], navigationCount: (prev?.navigationCount ?? 0) + 1 }
       }),
     [selection],

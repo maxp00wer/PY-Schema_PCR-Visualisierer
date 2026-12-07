@@ -3,10 +3,11 @@ import type { CaseOperation } from '@/model'
 import { calledPcr, generatedWageType, PCR_CALL_OPERATIONS } from '@/parser'
 import { PcrRef } from './pcr-ref'
 import { usePcrRefs } from './pcr-refs'
+import { OperationRef } from './operation-ref'
 import { WageTypeRef } from './wage-type-ref'
 
 /**
- * One operation of a Fall as a block: name in the operation colour, operand separately in mono. `decision` marks the
+ * One operation of a Fall as a block: name in the operation colour (a Verweis on its PCR lines), operand separately in mono. `decision` marks the
  * Entscheidungsoperation (from the model) with ◆. A generated wage type is in the wage-type colour (a Verweis on its Fundstellen), an unknown
  * operation shows its raw text in the warning colour with „?“, and `PCY`/`GCY` show only the called PCR as a Verweis
  * (flag and suffix stay in the raw lines).
@@ -18,13 +19,14 @@ export function OperationBlock({ operation, decision = false }: { operation: Cas
         <>
           <span className="font-medium text-el-operation">
             {decision && <span title={de.pcrView.decision}>◆</span>}
-            {operation.name}
+            <OperationRef operation={operation.name}>{operation.name}</OperationRef>
           </span>
           <Operand operation={operation} />
         </>
       ) : (
         <span title={de.pcrView.unknownOperation} className="font-medium text-warning">
-          {decision && <span title={de.pcrView.decision}>◆</span>}?{operation.raw.trim()}
+          {decision && <span title={de.pcrView.decision}>◆</span>}
+          <OperationRef operation={operation.name}>?{operation.raw.trim()}</OperationRef>
         </span>
       )}
       {/* Separates the blocks in the text of the row (its accessible name); not rendered in the flex box. */}{' '}

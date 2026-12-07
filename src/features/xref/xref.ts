@@ -69,3 +69,19 @@ export function hitList(stand: Stand, hits: readonly XrefHit[]): HitList {
   )
   return { groups, pcrCount: groups.length, lineCount: hits.length }
 }
+
+/** Fundstellenliste of an Operation: its PCR lines grouped per PCR. */
+export interface OperationHits {
+  readonly list: HitList
+  /** Startzustand of all groups: expanded with at most `EXPANDED_LIMIT` lines. */
+  readonly expanded: boolean
+  /** The Schema-Lupe does not know the operation (its key in the index is the raw text). */
+  readonly unknown: boolean
+}
+
+export function operationHits(stand: Stand, operation: string): OperationHits {
+  const hits = stand.index.operations.get(operation) ?? []
+  const list = hitList(stand, hits)
+  const unknown = hits.some((hit) => hit.line.operations.some((o) => !o.known && o.name === operation))
+  return { list, expanded: list.lineCount <= EXPANDED_LIMIT, unknown }
+}
