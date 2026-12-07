@@ -15,6 +15,7 @@ import { useWindowDrop } from '@/features/import/use-window-drop'
 import type { DiagramRoot, ExpansionState } from '@/features/schema-graph'
 import { DiagramView } from '@/features/schema-graph/diagram-view'
 import { useExpansionStates } from '@/features/schema-graph/use-expansion'
+import { SearchBox } from '@/features/xref/search-box'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import { isEmptyStand } from '@/model'
@@ -26,6 +27,8 @@ export default function App() {
   const [selection, setSelection] = useState<Selection>()
   /** Entry the overview opens its group for (set by „Als Diagramm öffnen“). */
   const [reveal, setReveal] = useState<Selection>()
+  /** Changes with „Neu beginnen“: a new (empty) Suchfeld. */
+  const [searchKey, setSearchKey] = useState(0)
   /** Jumps to called PCRs and „Zurück“: only the detail column; every change of the Detailauswahl clears the Verlauf. */
   const detail = useDetailHistory(selection)
   const clearHistory = detail.clear
@@ -78,12 +81,22 @@ export default function App() {
     setReveal(opened)
   }
 
+  // Suche (from outside): a schema or PCR is opened like „Als Diagramm öffnen“; Lohnart, Operation and
+  // Fehlendes Objekt only change the Detailauswahl, the Diagrammwurzel stays.
+  const selectFound = (found: Selection) => {
+    if (found.kind === 'schema' || found.kind === 'pcr') openAsDiagram({ kind: found.kind, name: found.name })
+    else selectDetail(found)
+  }
+
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b px-3 sm:px-4">
-        <h1 className="text-base font-semibold text-primary">{de.app.name}</h1>
-        <span className="hidden text-xs text-muted-foreground md:inline">{de.app.tagline}</span>
-        <div className="ml-auto flex items-center gap-2">
+      <header className="relative flex h-12 shrink-0 items-center gap-3 border-b px-3 sm:px-4">
+        <h1 className="shrink-0 text-base font-semibold text-primary">{de.app.name}</h1>
+        <span className="hidden shrink-0 text-xs text-muted-foreground xl:inline">{de.app.tagline}</span>
+        <div className="flex min-w-0 flex-1 justify-end sm:justify-center">
+          <SearchBox key={searchKey} stand={stand} disabled={empty} onSelect={selectFound} />
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
           <FilePickerButton variant="outline" size="sm" onFiles={addFiles}>
             <Plus aria-hidden />
             <span className="sr-only sm:not-sr-only">{de.header.addFiles}</span>
@@ -94,6 +107,7 @@ export default function App() {
                 setRoot(undefined)
                 selectDetail(undefined)
                 setReveal(undefined)
+                setSearchKey((key) => key + 1)
                 clearExpansion()
                 reset()
               }}

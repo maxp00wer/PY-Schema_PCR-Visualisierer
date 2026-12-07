@@ -1,0 +1,14 @@
+06.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZY00 001 COM                           Rangfolge der Suche
+ZY00 002 COPY  ZQ01                    Nur Text
+ZQ01 001 COM                           Text nennt ZY10
+ZY00 003 COPY  ZZY1                    Name enthaelt
+ZZY1 001 PIT   ZZYP GEN                Name enthaelt
+ZZYP*****          QADDWT    ADDWT *
+ZY00 004 COPY  ZY10                    Name beginnt
+ZY10 001 PIT   ZYP1 GEN                Name beginnt
+ZYP1*****          ADDWTE****
+ZY10 002 PIT   ZYP  GEN                Genauer Name
+ZYP *****          ADDWT *
