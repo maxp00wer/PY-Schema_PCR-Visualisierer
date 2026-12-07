@@ -1,3 +1,5 @@
+import type { BadgeType } from '@/components/type-badge'
+import type { Selection } from '@/features/import/selection'
 import { sameSource, type ObjectKind, type SourceRef, type Stand, type XrefHit } from '@/model'
 
 /**
@@ -126,4 +128,97 @@ export function callSites(stand: Stand, object: { readonly kind: ObjectKind; rea
     }
   })
   return { sites, main: object.kind === 'schema' && stand.mainSchemas.includes(object.name) }
+}
+
+/** Gruppen of the Suche, in their fixed order. */
+export const SEARCH_GROUPS = ['schemas', 'pcrs', 'wageTypes', 'operations'] as const
+export type SearchGroupId = (typeof SEARCH_GROUPS)[number]
+
+/** A group shows at most this many hits unless shown in full („+ N weitere“). */
+export const SEARCH_LIMIT = 8
+
+/** Suchtreffer: an object of the Stand whose name (or, for a schema, Kurztext) contains the Suchtext. */
+export interface SearchHit {
+  readonly kind: 'schema' | 'pcr' | 'wage-type' | 'operation'
+  readonly badge: BadgeType
+  /** SAP identifier (raw text for an unknown operation). */
+  readonly name: string
+  /** Kurztext of a schema, else empty. */
+  readonly text: string
+  /** Fehlendes Objekt (called, but in no export). */
+  readonly missing: boolean
+  /** Detailauswahl the hit triggers. */
+  readonly selection: Selection
+}
+
+export interface SearchGroup {
+  readonly id: SearchGroupId
+  /** The first `SEARCH_LIMIT` hits (all of them for a group shown in full), best first. */
+  readonly hits: readonly SearchHit[]
+  readonly total: number
+}
+
+/**
+ * Suche: hits per group in fixed order (empty groups left out). Case-insensitive substring match on the name,
+ * for schemas also on the Kurztext. Rank: exact name, name starts with, name contains, only Kurztext;
+ * ties keep the order of the Stand. An empty Suchtext finds nothing.
+ */
+export function search(stand: Stand, text: string, showAll: ReadonlySet<SearchGroupId> = new Set()): SearchGroup[] {
+  const query = text.trim().toUpperCase()
+  if (query === '') return []
+  const candidates = searchCandidates(stand)
+  return SEARCH_GROUPS.flatMap((id) => {
+    const ranked = candidates[id]
+      .map((hit, index) => ({ hit, index, rank: rankOf(hit, query) }))
+      .filter((entry) => entry.rank !== undefined)
+      .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0) || a.index - b.index)
+      .map((entry) => entry.hit)
+    if (ranked.length === 0) return []
+    const hits = showAll.has(id) ? ranked : ranked.slice(0, SEARCH_LIMIT)
+    return [{ id, hits, total: ranked.length }]
+  })
+}
+
+/** 0 exact name, 1 name starts with, 2 name contains, 3 only the Kurztext contains; undefined: no hit. */
+function rankOf(hit: SearchHit, query: string): number | undefined {
+  const name = hit.name.toUpperCase()
+  if (name === query) return 0
+  if (name.startsWith(query)) return 1
+  if (name.includes(query)) return 2
+  if (hit.text.toUpperCase().includes(query)) return 3
+  return undefined
+}
+
+/** All searchable objects per group in Stand order (cached per Stand: typing does not rebuild them). */
+const candidateCache = new WeakMap<Stand, Record<SearchGroupId, SearchHit[]>>()
+
+function searchCandidates(stand: Stand): Record<SearchGroupId, SearchHit[]> {
+  const cached = candidateCache.get(stand)
+  if (cached) return cached
+  const main = new Set(stand.mainSchemas)
+  const hit = (kind: SearchHit['kind'], badge: BadgeType, name: string, selection: Selection, text = ''): SearchHit => ({
+    kind,
+    badge,
+    name,
+    text,
+    missing: selection.kind === 'missing',
+    selection,
+  })
+  const missing = (kind: 'schema' | 'pcr') =>
+    stand.missing
+      .filter((m) => m.kind === kind)
+      .map((m) => hit(kind, kind === 'pcr' ? 'pcr' : 'subSchema', m.name, { kind: 'missing', objectKind: kind, name: m.name }))
+  const candidates: Record<SearchGroupId, SearchHit[]> = {
+    schemas: [
+      ...[...stand.schemas.values()].map((schema) =>
+        hit('schema', main.has(schema.name) ? 'schema' : 'subSchema', schema.name, { kind: 'schema', name: schema.name }, schema.text),
+      ),
+      ...missing('schema'),
+    ],
+    pcrs: [...[...stand.pcrs.keys()].map((name) => hit('pcr', 'pcr', name, { kind: 'pcr', name })), ...missing('pcr')],
+    wageTypes: [...stand.index.wageTypes.keys()].map((name) => hit('wage-type', 'wageType', name, { kind: 'wage-type', name })),
+    operations: [...stand.index.operations.keys()].map((name) => hit('operation', 'operation', name, { kind: 'operation', name })),
+  }
+  candidateCache.set(stand, candidates)
+  return candidates
 }

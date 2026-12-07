@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand } from '@/model'
 import { addExport, type ExportFile } from '@/parser'
 import { fixture } from '@/test/fixture'
-import { callSites, operationHits, wageTypeHits, type CallSites, type HitList } from './xref'
+import { callSites, operationHits, search, wageTypeHits, type CallSites, type HitList } from './xref'
 
 function standOf(...files: ExportFile[]): Stand {
   let stand = emptyStand()
@@ -172,5 +172,114 @@ describe('callSites: Aufrufstellen of a schema, a PCR or a Fehlendes Objekt', ()
 
   it('does not mix up a schema and a PCR of the same name', () => {
     expect(callSites(base(), { kind: 'schema', name: 'ZXP4' }).sites).toEqual([])
+  })
+})
+
+describe('search: Treffergruppen of the Suche', () => {
+  const rank = () => standOf(fixture('xref-search-rank.fixed.txt'))
+  /** Groups as `[id, names, total]`. */
+  const found = (stand: Stand, text: string) => search(stand, text).map((g) => [g.id, g.hits.map((h) => h.name), g.total])
+  const names = (stand: Stand, text: string, id: string) =>
+    search(stand, text)
+      .find((g) => g.id === id)
+      ?.hits.map((h) => h.name)
+
+  it('ranks exact name, then name starts with, then name contains (ignoring case)', () => {
+    expect(names(rank(), 'zyp', 'pcrs')).toEqual(['ZYP', 'ZYP1', 'ZZYP'])
+    expect(names(rank(), 'addwt', 'operations')).toEqual(['ADDWT', 'ADDWTE', 'QADDWT'])
+  })
+
+  it('finds schemas by their Kurztext, ranked after every name match', () => {
+    expect(names(rank(), 'zy1', 'schemas')).toEqual(['ZY10', 'ZZY1', 'ZQ01'])
+    expect(names(rank(), 'ZY10', 'schemas')).toEqual(['ZY10', 'ZQ01'])
+    expect(found(base(), 'brutto')).toEqual([['schemas', ['ZX10'], 1]])
+  })
+
+  it('keeps the order of the Stand within one rank', () => {
+    expect(names(base(), 'zx', 'schemas')).toEqual(['ZX00', 'ZX30', 'ZX10', 'ZX20'])
+  })
+
+  it('finds a Lohnart without its slash and ignores surrounding spaces', () => {
+    expect(found(base(), '  101 ')).toEqual([['wageTypes', ['/101'], 1]])
+  })
+
+  it('returns the first 8 hits of a group and its total; all of them for a group shown in full', () => {
+    expect(found(base(), '/1')).toEqual([
+      ['wageTypes', ['/101', '/102', '/103', '/104', '/105', '/106', '/107', '/108'], 10],
+    ])
+    const all = search(base(), '/1', new Set(['wageTypes']))
+    expect(all.map((g) => [g.hits.length, g.total])).toEqual([[10, 10]])
+  })
+
+  it('returns the groups in fixed order Schemen, PCRs, Lohnarten, Operationen, leaving out empty ones', () => {
+    expect(search(base(), '1').map((g) => g.id)).toEqual(['schemas', 'pcrs', 'wageTypes'])
+    expect(search(base(), 'a').map((g) => g.id)).toEqual(['schemas', 'operations'])
+  })
+
+  it('carries type, badge, name, text and the Detailauswahl it triggers', () => {
+    const [schemas, pcrs, wageTypes] = search(base(), '1')
+    expect(schemas.hits[0]).toEqual({
+      kind: 'schema',
+      badge: 'subSchema',
+      name: 'ZX10',
+      text: 'Bruttofindung',
+      missing: false,
+      selection: { kind: 'schema', name: 'ZX10' },
+    })
+    expect(pcrs.hits[0]).toMatchObject({ kind: 'pcr', badge: 'pcr', name: 'ZXP1', selection: { kind: 'pcr', name: 'ZXP1' } })
+    expect(wageTypes.hits[0]).toEqual({
+      kind: 'wage-type',
+      badge: 'wageType',
+      name: '/101',
+      text: '',
+      missing: false,
+      selection: { kind: 'wage-type', name: '/101' },
+    })
+    expect(search(base(), 'zx00')[0].hits[0]).toMatchObject({ badge: 'schema', text: 'Querverweise Hauptschema' })
+  })
+
+  it('finds a Fehlendes Objekt with „fehlt“, after the PCRs of the Stand', () => {
+    expect(names(base(), 'zxp', 'pcrs')?.slice(-2)).toEqual(['ZXP5', 'ZXPF'])
+    expect(search(base(), 'zxpf')).toEqual([
+      {
+        id: 'pcrs',
+        total: 1,
+        hits: [
+          {
+            kind: 'pcr',
+            badge: 'pcr',
+            name: 'ZXPF',
+            text: '',
+            missing: true,
+            selection: { kind: 'missing', objectKind: 'pcr', name: 'ZXPF' },
+          },
+        ],
+      },
+    ])
+  })
+
+  it('finds an unknown operation by its raw text', () => {
+    expect(search(base(), 'qqq')).toEqual([
+      {
+        id: 'operations',
+        total: 1,
+        hits: [
+          {
+            kind: 'operation',
+            badge: 'operation',
+            name: 'QQQ77',
+            text: '',
+            missing: false,
+            selection: { kind: 'operation', name: 'QQQ77' },
+          },
+        ],
+      },
+    ])
+  })
+
+  it('finds nothing for an empty text or only spaces', () => {
+    expect(search(base(), '')).toEqual([])
+    expect(search(base(), '   ')).toEqual([])
+    expect(search(base(), 'nichtda')).toEqual([])
   })
 })
