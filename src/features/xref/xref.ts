@@ -57,10 +57,11 @@ export function hitList(stand: Stand, hits: readonly XrefHit[]): HitList {
     else byPcr.set(hit.pcr, [hit])
   }
   const standOrder = new Map([...stand.pcrs.keys()].map((name, index) => [name, index]))
+  const called = (pcr: string) => (stand.index.calls.get(pcr) ?? []).some((call) => call.to.kind === 'pcr')
   const groups = [...byPcr].map(
     ([pcr, list]): HitGroup => ({
       pcr,
-      state: !stand.index.calls.has(pcr) ? 'notCalled' : list[0].onlyViaDeactivated ? 'onlyViaDeactivated' : 'active',
+      state: !called(pcr) ? 'notCalled' : list[0].onlyViaDeactivated ? 'onlyViaDeactivated' : 'active',
       hits: list,
     }),
   )

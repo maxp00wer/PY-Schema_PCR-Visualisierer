@@ -111,6 +111,12 @@ describe('operationHits: Fundstellenliste of an Operation', () => {
     expect(operationHits(stand, 'ADDWT').list.groups.map((g) => g.pcr)).toContain('ZXP7')
   })
 
+  it('keeps a PCR „nicht aufgerufen“ when only a schema with the same name is called', () => {
+    const stand = standOf(fixture('xref-name-clash.fixed.txt'))
+    expect(callSites(stand, { kind: 'schema', name: 'ZXPN' }).sites).toHaveLength(1)
+    expect(groups(operationHits(stand, 'ADDWT').list)).toEqual([['ZXPN', 'notCalled', [4]]])
+  })
+
   it('is empty for an operation that is not in the Stand', () => {
     const hits = operationHits(base(), 'ZZZZZ')
     expect([hits.list.groups, hits.list.lineCount, hits.expanded]).toEqual([[], 0, true])

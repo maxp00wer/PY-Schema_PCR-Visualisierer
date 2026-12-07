@@ -1,0 +1,9 @@
+06.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZXPN*/101          ADDWT *   ELIMI *
+--------------------------------------------------------------------------------
+
+ZXC0 001 COM                           Schema und PCR gleichnamig
+ZXC0 002 COPY  ZXPN                    Fehlendes Schema heisst wie PCR
+ZXC0 003 COM                           Ende
