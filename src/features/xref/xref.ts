@@ -1,4 +1,4 @@
-import type { Stand, XrefHit } from '@/model'
+import { sameSource, type ObjectKind, type SourceRef, type Stand, type XrefHit } from '@/model'
 
 /**
  * Baustein „Querverweise“: queries over the Stand for the detail column (no React, like the overview groups).
@@ -84,4 +84,46 @@ export function operationHits(stand: Stand, operation: string): OperationHits {
   const list = hitList(stand, hits)
   const unknown = hits.some((hit) => hit.line.operations.some((o) => !o.known && o.name === operation))
   return { list, expanded: list.lineCount <= EXPANDED_LIMIT, unknown }
+}
+
+/** Where a click on an Aufrufstelle leads: the calling Schemazeile, or the calling PCR line (its PCR with the Fall marked). */
+export type CallSiteTarget =
+  | { readonly kind: 'schema-line'; readonly schema: string; readonly lineNo: string }
+  | { readonly kind: 'pcr-line'; readonly pcr: string; readonly source: SourceRef }
+
+/** Aufrufstelle: the calling Schemazeile or PCR line of one call. */
+export interface CallSite {
+  /** Raw text of the calling line (the caller's name if the line is not in the Stand). */
+  readonly text: string
+  readonly source: SourceRef
+  readonly deactivated: boolean
+  readonly target: CallSiteTarget
+}
+
+export interface CallSites {
+  /** All calls on the object, in Stand order. */
+  readonly sites: readonly CallSite[]
+  /** The object is a Hauptschema (a schema no Schemazeile calls). */
+  readonly main: boolean
+}
+
+/** Aufrufstellen of a schema, a PCR or a Fehlendes Objekt (from the Querverweis-Index). */
+export function callSites(stand: Stand, object: { readonly kind: ObjectKind; readonly name: string }): CallSites {
+  const calls = (stand.index.calls.get(object.name) ?? []).filter((call) => call.to.kind === object.kind)
+  const sites = calls.map((call): CallSite => {
+    const from = call.from
+    const owner = from.kind === 'pcr-line' ? stand.pcrs.get(from.pcr) : stand.schemas.get(from.schema)
+    const lines: readonly { raw: string; source: SourceRef }[] = owner?.lines ?? []
+    const line = lines.find((l) => sameSource(l.source, call.source))
+    return {
+      text: line?.raw ?? (from.kind === 'pcr-line' ? from.pcr : `${from.schema} ${from.lineNo}`),
+      source: call.source,
+      deactivated: call.deactivated,
+      target:
+        from.kind === 'pcr-line'
+          ? { kind: 'pcr-line', pcr: from.pcr, source: call.source }
+          : { kind: 'schema-line', schema: from.schema, lineNo: from.lineNo },
+    }
+  })
+  return { sites, main: object.kind === 'schema' && stand.mainSchemas.includes(object.name) }
 }

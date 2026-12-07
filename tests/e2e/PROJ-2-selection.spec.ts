@@ -70,10 +70,14 @@ test('a PCR node shows the PCR and the calling lines of the parent PCR with Fund
 
   await node(page, /^ZDP3/).click()
   await expect(details(page).getByRole('heading', { name: 'ZDP3' })).toBeVisible()
-  const callers = details(page).getByRole('list', { name: 'Aufgerufen aus ZDP2' })
-  await expect(callers.getByRole('listitem')).toHaveCount(2)
-  await expect(callers.getByRole('listitem').first()).toContainText('PCY ZDP3')
-  await expect(callers.getByRole('listitem').first()).toContainText('diagram.fixed.txt:')
+  // The lines of the calling PCR ZDP2 are marked in „Aufgerufen aus“ (as text, not only colour).
+  const callers = details(page)
+    .getByRole('list', { name: 'Aufgerufen aus', exact: true })
+    .getByRole('listitem')
+    .filter({ hasText: 'im Diagramm' })
+  await expect(callers).toHaveCount(2)
+  await expect(callers.first()).toContainText('PCY ZDP3')
+  await expect(callers.first()).toContainText('diagram.fixed.txt:')
   // The diagram root stays ZDP2.
   await expect(node(page, /^ZDP2/)).toBeVisible()
 })

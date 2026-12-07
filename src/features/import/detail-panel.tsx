@@ -1,21 +1,11 @@
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
 import { ModeToggle, type PcrMode, PcrRefsProvider, PcrView } from '@/features/pcr-view'
 import { de } from '@/i18n/de'
-import {
-  sameSource,
-  sourceKey,
-  type Call,
-  type Export,
-  type MissingObject,
-  type Pcr,
-  type PcrLine,
-  type Schema,
-  type SourceRef,
-  type Stand,
-} from '@/model'
+import { sourceKey, type Export, type MissingObject, type Pcr, type Schema, type SourceRef, type Stand } from '@/model'
+import { CallSitesSection } from '@/features/xref/call-sites'
 import { OperationDetail } from '@/features/xref/operation-detail'
 import { WageTypeDetail } from '@/features/xref/wage-type-detail'
 import { DetailHeader, SourceRow } from './detail-rows'
@@ -86,6 +76,7 @@ function DetailContent({
           schema={schema}
           main={stand.mainSchemas.includes(schema.name)}
           lineNo={selection.kind === 'schema-line' ? selection.lineNo : undefined}
+          callSites={<CallSitesSection stand={stand} object={{ kind: 'schema', name: schema.name }} onJump={onJump} />}
           onOpen={() => onOpenAsDiagram({ kind: 'schema', name: schema.name })}
         />
       )
@@ -99,7 +90,14 @@ function DetailContent({
           key={`${pcr.name}:${navigationCount}`}
           pcr={pcr}
           isMissing={(name) => !stand.pcrs.has(name)}
-          callers={selection.callers}
+          callSites={
+            <CallSitesSection
+              stand={stand}
+              object={{ kind: 'pcr', name: pcr.name }}
+              marked={selection.callers?.map((line) => line.source)}
+              onJump={onJump}
+            />
+          }
           marked={selection.source}
           onOpen={() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name })}
           onJump={
@@ -122,7 +120,7 @@ function DetailContent({
     )
   if (selection?.kind === 'missing') {
     const missing = stand.missing.find((m) => m.kind === selection.objectKind && m.name === selection.name)
-    if (missing) return <MissingDetail stand={stand} missing={missing} />
+    if (missing) return <MissingDetail stand={stand} missing={missing} onJump={onJump} />
   }
   if (selection?.kind === 'export') {
     const exp = stand.exports[selection.index]
@@ -135,12 +133,15 @@ function SchemaDetail({
   schema,
   main,
   lineNo,
+  callSites,
   onOpen,
 }: {
   schema: Schema
   main: boolean
   /** Schemazeile to highlight. */
   lineNo?: string
+  /** Abschnitt „Aufgerufen aus“, above the lines. */
+  callSites: ReactNode
   onOpen: () => void
 }) {
   return (
@@ -152,6 +153,7 @@ function SchemaDetail({
         meta={de.detail.occurrences(schema.occurrences.length)}
         onOpen={onOpen}
       />
+      {callSites}
       <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
         {schema.lines.map((line) => (
           <SourceRow
@@ -168,14 +170,11 @@ function SchemaDetail({
   )
 }
 
-/**
- * PCR detail: header, „aufgerufen aus“ (both modes) and the PCR-Ansicht or – after „Rohzeilen“ – the raw lines.
- * `callers`: for a PCR-Knoten called by a PCR, the lines of the calling PCR that call it.
- */
+/** PCR detail: header, „Aufgerufen aus“ (both modes) and the PCR-Ansicht or – after „Rohzeilen“ – the raw lines. */
 function PcrDetail({
   pcr,
   isMissing,
-  callers,
+  callSites,
   marked,
   onOpen,
   onJump,
@@ -185,7 +184,8 @@ function PcrDetail({
   pcr: Pcr
   /** Whether a called PCR is missing in the Stand (Verweise in the PCR-Ansicht). */
   isMissing: (name: string) => boolean
-  callers?: readonly PcrLine[]
+  /** Abschnitt „Aufgerufen aus“ (Aufrufstellen of the current Diagrammzusammenhang marked). */
+  callSites: ReactNode
   /** Fundstelle of a line: its Fall is marked in the PCR-Ansicht (shown „Lesbar“ first). */
   marked?: SourceRef
   onOpen: () => void
@@ -198,7 +198,6 @@ function PcrDetail({
 }) {
   const [mode, setMode] = useState<PcrMode>('readable')
   const view = useRef<HTMLDivElement>(null)
-  const caller = callers?.[0]?.pcr
   // Selbstaufruf: no jump, only back to the start of the PCR-Ansicht (its first entry gets the focus).
   const openRef = (name: string) => {
     if (name !== pcr.name) return onJump?.(name)
@@ -214,16 +213,7 @@ function PcrDetail({
         meta={de.detail.occurrences(pcr.occurrences.length)}
         onOpen={onOpen}
       />
-      {caller && callers && (
-        <div className="flex flex-col gap-1 border-b pb-3">
-          <h3 className="text-xs font-medium text-muted-foreground">{de.detail.calledFrom(caller)}</h3>
-          <ul aria-label={de.detail.calledFrom(caller)} className="flex flex-col overflow-auto">
-            {callers.map((line) => (
-              <SourceRow key={sourceKey(line.source)} text={line.raw} source={line.source} />
-            ))}
-          </ul>
-        </div>
-      )}
+      {callSites}
       <ModeToggle mode={mode} onChange={setMode} />
       {mode === 'readable' ? (
         <div ref={view} className="contents">
@@ -242,7 +232,15 @@ function PcrDetail({
   )
 }
 
-function MissingDetail({ stand, missing }: { stand: Stand; missing: MissingObject }) {
+function MissingDetail({
+  stand,
+  missing,
+  onJump,
+}: {
+  stand: Stand
+  missing: MissingObject
+  onJump?: (target: Selection) => void
+}) {
   return (
     <section className="flex min-h-0 flex-col gap-3">
       <DetailHeader
@@ -251,28 +249,9 @@ function MissingDetail({ stand, missing }: { stand: Stand; missing: MissingObjec
         text={de.detail.missing.status}
         meta={de.detail.missing.callerCount(missing.callers.length)}
       />
-      <ul aria-label={de.detail.missing.callers} className="flex flex-col overflow-auto">
-        {missing.callers.map((call) => (
-          <SourceRow
-            key={sourceKey(call.source)}
-            text={callerText(stand, call)}
-            source={call.source}
-            deactivated={call.deactivated}
-            tag={call.deactivated ? de.detail.deactivated : undefined}
-          />
-        ))}
-      </ul>
+      <CallSitesSection stand={stand} object={missing} onJump={onJump} />
     </section>
   )
-}
-
-/** Calling line as printed in the detail column: its raw line (schema or PCR line), else the caller's name. */
-function callerText(stand: Stand, call: Call): string {
-  const owner = call.from.kind === 'pcr-line' ? stand.pcrs.get(call.from.pcr) : stand.schemas.get(call.from.schema)
-  const lines: readonly { raw: string; source: SourceRef }[] = owner?.lines ?? []
-  const line = lines.find((l) => sameSource(l.source, call.source))
-  if (line) return line.raw
-  return call.from.kind === 'pcr-line' ? call.from.pcr : `${call.from.schema} ${call.from.lineNo}`
 }
 
 function ExportDetail({ exp }: { exp: Export }) {

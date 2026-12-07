@@ -24,7 +24,7 @@ test('missing PCRs appear in the group Fehlend and a click shows their callers w
   await expect(missing.getByRole('treeitem', { name: /ZP63/ })).toContainText('PCR')
 
   const details = page.getByRole('complementary', { name: 'Details' })
-  const callers = details.getByRole('list', { name: 'Aufrufer' }).getByRole('listitem')
+  const callers = details.getByRole('list', { name: 'Aufgerufen aus' }).getByRole('listitem')
 
   // Called from schema lines via PIT, one of them deactivated.
   await missing.getByRole('treeitem', { name: /ZP69/ }).click()

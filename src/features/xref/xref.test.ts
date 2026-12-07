@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand } from '@/model'
 import { addExport, type ExportFile } from '@/parser'
 import { fixture } from '@/test/fixture'
-import { operationHits, wageTypeHits, type HitList } from './xref'
+import { callSites, operationHits, wageTypeHits, type CallSites, type HitList } from './xref'
 
 function standOf(...files: ExportFile[]): Stand {
   let stand = emptyStand()
@@ -114,5 +114,63 @@ describe('operationHits: Fundstellenliste of an Operation', () => {
   it('is empty for an operation that is not in the Stand', () => {
     const hits = operationHits(base(), 'ZZZZZ')
     expect([hits.list.groups, hits.list.lineCount, hits.expanded]).toEqual([[], 0, true])
+  })
+})
+
+/** Aufrufstellen as `[raw line, line number, deactivated, target]`. */
+const sites = (result: CallSites) =>
+  result.sites.map((s) => [
+    s.text,
+    s.source.line,
+    s.deactivated,
+    s.target.kind === 'schema-line' ? `${s.target.schema} ${s.target.lineNo}` : `${s.target.pcr}@${s.target.source.line}`,
+  ])
+
+describe('callSites: Aufrufstellen of a schema, a PCR or a Fehlendes Objekt', () => {
+  it('lists both Aufrufstellen of a sub-schema called twice, in Stand order, with the calling Schemazeile as target', () => {
+    const result = callSites(base(), { kind: 'schema', name: 'ZX20' })
+    expect(result.main).toBe(false)
+    expect(sites(result)).toEqual([
+      ['ZX00 004 COPY  ZX20                    Nettoabrechnung aufrufen', 88, false, 'ZX00 004'],
+      ['ZX00 005 COPY  ZX20                    Nettoabrechnung aufrufen', 92, false, 'ZX00 005'],
+    ])
+  })
+
+  it('marks a deactivated Aufrufstelle', () => {
+    expect(sites(callSites(base(), { kind: 'schema', name: 'ZX30' }))).toEqual([
+      ['ZX00 002 COPY  ZX30                *   Deaktiviertes Unterschema', 8, true, 'ZX00 002'],
+    ])
+  })
+
+  it('marks a Hauptschema, which has no Aufrufstelle', () => {
+    const result = callSites(base(), { kind: 'schema', name: 'ZX00' })
+    expect([result.main, result.sites]).toEqual([true, []])
+  })
+
+  it('lists a PCR called from a PCR line with the calling PCR line as target', () => {
+    const result = callSites(base(), { kind: 'pcr', name: 'ZXP4' })
+    expect(result.main).toBe(false)
+    expect(sites(result)).toEqual([['ZXP3*/101         PADDWT *   PCY ZXP4', 30, false, 'ZXP3@30']])
+  })
+
+  it('lists a PCR called from a Schemazeile', () => {
+    expect(sites(callSites(base(), { kind: 'pcr', name: 'ZXP1' }))).toEqual([
+      ['ZX10 002 PIT   ZXP1 GEN                Verarbeitet und erzeugt', 14, false, 'ZX10 002'],
+    ])
+  })
+
+  it('is empty for a PCR without Aufrufstelle in the Stand', () => {
+    const result = callSites(base(), { kind: 'pcr', name: 'ZXPN' })
+    expect([result.main, result.sites]).toEqual([false, []])
+  })
+
+  it('lists the Aufrufstellen of a Fehlendes Objekt', () => {
+    expect(sites(callSites(base(), { kind: 'pcr', name: 'ZXPF' }))).toEqual([
+      ['ZX00 006 PIT   ZXPF GEN                Fehlende PCR', 96, false, 'ZX00 006'],
+    ])
+  })
+
+  it('does not mix up a schema and a PCR of the same name', () => {
+    expect(callSites(base(), { kind: 'schema', name: 'ZXP4' }).sites).toEqual([])
   })
 })

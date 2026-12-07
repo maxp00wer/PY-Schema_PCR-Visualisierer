@@ -157,11 +157,18 @@ export const de = {
     openAsDiagram: 'Als Diagramm öffnen',
     /** Takes back the last jump to a called PCR (only shown while there is a Verlauf). */
     back: 'Zurück',
-    /** PCR-Knoten called by a PCR: the lines of the calling PCR that call it. */
-    calledFrom: (pcr: string) => `Aufgerufen aus ${pcr}`,
+    /** Abschnitt „Aufgerufen aus“ of a schema, a PCR or a Fehlendes Objekt: its Aufrufstellen. */
+    callSites: {
+      title: 'Aufgerufen aus',
+      none: 'Keine Aufrufstelle im Stand',
+      main: 'Hauptschema, wird nicht aufgerufen',
+      /** Zusatz of an Aufrufstelle from the current Diagrammzusammenhang (lines of the calling PCR at a PCR-Knoten). */
+      marked: 'im Diagramm',
+      /** Tooltip of a calling PCR line. */
+      openPcrLine: 'Aufrufende PCR mit dem Fall dieser Zeile zeigen',
+    },
     missing: {
       status: 'Fehlt im Stand',
-      callers: 'Aufrufer',
       callerCount: (n: number) => plural(n, 'Aufrufer', 'Aufrufer'),
     },
     export: {

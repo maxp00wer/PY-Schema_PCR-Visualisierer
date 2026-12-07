@@ -130,7 +130,7 @@ test('clicking a missing object shows its callers with Fundstelle', async ({ pag
   const details = page.getByRole('complementary', { name: 'Details' })
   await expect(details.getByRole('heading', { name: 'ZT29' })).toBeVisible()
   await expect(details.getByText('Fehlt im Stand')).toBeVisible()
-  const callers = details.getByRole('list', { name: 'Aufrufer' }).getByRole('listitem')
+  const callers = details.getByRole('list', { name: 'Aufgerufen aus' }).getByRole('listitem')
   await expect(callers).toHaveCount(2)
   await expect(callers.nth(0)).toContainText(/ZT20\s+002\s+COPY\s+ZT29/)
   await expect(callers.nth(0)).toContainText('missing-schema.fixed.txt:5')
