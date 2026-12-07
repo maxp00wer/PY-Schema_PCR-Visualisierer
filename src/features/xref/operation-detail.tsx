@@ -9,7 +9,7 @@ import { operationHits } from './xref'
 
 /**
  * Operations-Detailansicht: Badge OP, name, „in X PCRs, Y Zeilen“ (plus „unbekannte Operation“) and the PCR lines with
- * the operation, grouped per PCR. All groups start expanded or collapsed together (50-Zeilen-Regel); collapsed groups
+ * the operation, grouped per PCR. All groups start expanded or collapsed together (50-Zeilen-Regel, decided when the list opens); collapsed groups
  * render no rows. Reads the Stand on every render, so an added export shows at once.
  */
 export function OperationDetail({
@@ -23,8 +23,8 @@ export function OperationDetail({
   onJump?: (target: Selection) => void
 }) {
   const hits = operationHits(stand, operation)
-  /** Groups (PCR names) the user toggled away from the Startzustand. */
-  const [toggled, toggle] = useToggledGroups()
+  /** Open state of the groups (PCR names): Startzustand from when the list opened, plus the user's toggles. */
+  const [isOpen, toggle] = useToggledGroups(hits.expanded)
   return (
     <section className="flex min-h-0 flex-col gap-3">
       <DetailHeader
@@ -36,9 +36,9 @@ export function OperationDetail({
       <HitSection
         title={de.xref.operationLines}
         list={hits.list}
-        isOpen={(group) => hits.expanded !== toggled.has(group.pcr)}
+        isOpen={(group) => isOpen(group.pcr)}
         onJump={onJump}
-      onToggle={(group) => toggle(group.pcr)}
+        onToggle={(group) => toggle(group.pcr)}
       />
     </section>
   )

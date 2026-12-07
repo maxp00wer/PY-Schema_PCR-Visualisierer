@@ -150,6 +150,27 @@ test('groups toggle by mouse and keyboard; more than 50 lines start collapsed, a
   await expect(group(section(page, 'Erzeugt'), 'ZXM2')).toHaveAttribute('aria-expanded', 'true')
 })
 
+test('the Startzustand stays when an added export pushes the open list over 50 lines; user toggles keep their meaning', async ({
+  page,
+}) => {
+  await load(page)
+  await openWageType(page, 'ZXM1', '9050')
+  const generated = section(page, 'Erzeugt')
+  await expect(group(generated, 'ZXM1')).toHaveAttribute('aria-expanded', 'true')
+  await group(generated, 'ZXM1').click()
+  await expect(group(generated, 'ZXM1')).toHaveAttribute('aria-expanded', 'false')
+
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Datei hinzufügen', exact: true }).click()
+  await (await chooser).setFiles(fixture('xref-search-limit.fixed.txt'))
+  await expect(group(generated, 'ZXP8')).toBeVisible()
+  await expect(heading(page)).toHaveText('9050')
+  // 51 lines now, but the list opened with 50: still expanded, the user's collapsed group stays collapsed.
+  await expect(group(generated, 'ZXM1')).toHaveAttribute('aria-expanded', 'false')
+  await expect(group(generated, 'ZXM2')).toHaveAttribute('aria-expanded', 'true')
+  await expect(group(generated, 'ZXP8')).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('adding an export updates the open Lohnarten list', async ({ page }) => {
   await load(page)
   await openWageType(page, 'ZXP1', '/101')

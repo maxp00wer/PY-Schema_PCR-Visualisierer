@@ -12,7 +12,7 @@ type Role = 'processed' | 'generated'
 
 /**
  * Lohnarten-Detailansicht: Badge LA, Kopfzahlen, the fixed hint on `****`/`ADDWT *` and the Fundstellen per Rolle,
- * grouped per PCR. All groups start expanded or collapsed together (50-Zeilen-Regel); collapsed groups render no rows.
+ * grouped per PCR. All groups start expanded or collapsed together (50-Zeilen-Regel, decided when the list opens); collapsed groups render no rows.
  * Reads the Stand on every render, so an added export shows at once.
  */
 export function WageTypeDetail({
@@ -26,13 +26,13 @@ export function WageTypeDetail({
   onJump?: (target: Selection) => void
 }) {
   const hits = wageTypeHits(stand, wageType)
-  /** Groups (`role:pcr`) the user toggled away from the Startzustand. */
-  const [toggled, toggle] = useToggledGroups()
+  /** Open state of the groups (`role:pcr`): Startzustand from when the list opened, plus the user's toggles. */
+  const [isOpen, toggle] = useToggledGroups(hits.expanded)
   const section = (role: Role, list: HitList) => (
     <HitSection
       title={de.xref[role]}
       list={list}
-      isOpen={(group) => hits.expanded !== toggled.has(`${role}:${group.pcr}`)}
+      isOpen={(group) => isOpen(`${role}:${group.pcr}`)}
       onJump={onJump}
       onToggle={(group) => toggle(`${role}:${group.pcr}`)}
     />
