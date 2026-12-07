@@ -62,16 +62,16 @@ export function Tree({
   const list = useRef<HTMLUListElement>(null)
   const markedPath = marked?.path
 
-  // A newly marked Fall: expand its ancestors and give it the tab stop; once rendered, scroll it into view and focus it.
-  useEffect(() => {
-    if (!marked) return
-    setCollapsedSet((current) =>
-      marked.ancestors.some((path) => current.has(path))
-        ? new Set([...current].filter((path) => !marked.ancestors.includes(path)))
-        : current,
-    )
-    setFocused(marked.path)
-  }, [marked])
+  // A newly marked Fall (on mount via the initial state): expand its ancestors and give it the tab stop – adjusted
+  // during render; once rendered, the effect below scrolls it into view and focuses it.
+  const [appliedMark, setAppliedMark] = useState(marked)
+  if (marked !== appliedMark) {
+    setAppliedMark(marked)
+    if (marked) {
+      setCollapsedSet((current) => new Set([...current].filter((path) => !marked.ancestors.includes(path))))
+      setFocused(marked.path)
+    }
+  }
   useEffect(() => {
     if (markedPath === undefined) return
     const entry = [...(list.current?.querySelectorAll<HTMLElement>(TREEITEM) ?? [])].find(
