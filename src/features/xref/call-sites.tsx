@@ -13,7 +13,8 @@ export interface SchemaLineRef {
 /**
  * Abschnitt „Aufgerufen aus“ of a schema, a PCR or a Fehlendes Objekt: all Aufrufstellen as raw lines with Fundstelle,
  * deactivated ones muted with „deaktiviert“, the ones in `marked` (the current Diagrammzusammenhang) highlighted with a
- * Zusatz. A calling PCR line is a Verweis (jump to the calling PCR with the Fall of the line marked); a Selbstaufruf is not.
+ * Zusatz (both as text when a marked one is deactivated). A calling PCR line is a Verweis (jump to the calling PCR with
+ * the Fall of the line marked); a Selbstaufruf is not.
  * A calling Schemazeile is a Verweis too (`onOpenSchemaLine`: its schema as Diagrammwurzel with the line marked).
  * Reads the Stand on every render, so an added export shows at once.
  */
@@ -52,7 +53,11 @@ export function CallSitesSection({
                 source={site.source}
                 deactivated={site.deactivated}
                 hint={site.deactivated ? de.detail.deactivated : undefined}
-                tag={site.deactivated ? de.detail.deactivated : isMarked ? de.detail.callSites.marked : undefined}
+                tag={
+                  [site.deactivated && de.detail.deactivated, isMarked && de.detail.callSites.marked]
+                    .filter(Boolean)
+                    .join(' · ') || undefined
+                }
                 current={isMarked}
                 onActivate={
                   target.kind === 'schema-line'
