@@ -1,5 +1,6 @@
 import { TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { LinkButton } from '@/components/link-button'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import { type PcrRefs, PcrRefsContext } from './pcr-refs'
@@ -15,18 +16,14 @@ export function PcrRefsProvider({ value, children }: { value: PcrRefs; children:
  */
 export function PcrRef({ name, missing = false, onClick }: { name: string; missing?: boolean; onClick?: () => void }) {
   return (
-    <button
-      type="button"
+    <LinkButton
       onClick={onClick}
       title={missing ? de.pcrView.missingPcr : undefined}
-      className={cn(
-        'inline-flex items-baseline gap-0.5 rounded-sm font-mono font-semibold underline decoration-dotted underline-offset-2 outline-none hover:decoration-solid focus-visible:ring-2 focus-visible:ring-ring',
-        missing ? 'text-warning' : 'text-el-pcr',
-      )}
+      className={cn('inline-flex items-baseline gap-0.5 font-semibold', missing ? 'text-warning' : 'text-el-pcr')}
     >
       {missing && <TriangleAlert aria-hidden className="size-3 self-center" />}
       {name}
       {missing && <span className="sr-only"> {de.pcrView.missingMarker}</span>}
-    </button>
+    </LinkButton>
   )
 }

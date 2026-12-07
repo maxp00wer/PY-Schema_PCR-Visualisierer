@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react'
+import { LinkButton } from '@/components/link-button'
 import { SourceRow } from '@/features/import/detail-rows'
 import type { Selection } from '@/features/import/selection'
 import { de } from '@/i18n/de'
@@ -82,14 +83,13 @@ function HitGroupItem({
             </span>
           </button>
           {onJump ? (
-            <button
-              type="button"
+            <LinkButton
               title={de.xref.openPcr}
               onClick={() => onJump({ kind: 'pcr', name: group.pcr })}
-              className="rounded-sm font-mono text-[13px] font-medium underline decoration-dotted underline-offset-2 outline-none hover:decoration-solid focus-visible:ring-2 focus-visible:ring-ring"
+              className="text-[13px] font-medium"
             >
               {group.pcr}
-            </button>
+            </LinkButton>
           ) : (
             <span className="font-mono text-[13px] font-medium">{group.pcr}</span>
           )}

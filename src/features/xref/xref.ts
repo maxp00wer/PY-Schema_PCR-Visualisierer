@@ -115,18 +115,21 @@ export function callSites(stand: Stand, object: { readonly kind: ObjectKind; rea
   const calls = (stand.index.calls.get(object.name) ?? []).filter((call) => call.to.kind === object.kind)
   const sites = calls.map((call): CallSite => {
     const from = call.from
-    const owner = from.kind === 'pcr-line' ? stand.pcrs.get(from.pcr) : stand.schemas.get(from.schema)
+    const { owner, fallback, target } =
+      from.kind === 'pcr-line'
+        ? {
+            owner: stand.pcrs.get(from.pcr),
+            fallback: from.pcr,
+            target: { kind: 'pcr-line', pcr: from.pcr, source: call.source } as const,
+          }
+        : {
+            owner: stand.schemas.get(from.schema),
+            fallback: `${from.schema} ${from.lineNo}`,
+            target: { kind: 'schema-line', schema: from.schema, lineNo: from.lineNo } as const,
+          }
     const lines: readonly { raw: string; source: SourceRef }[] = owner?.lines ?? []
     const line = lines.find((l) => sameSource(l.source, call.source))
-    return {
-      text: line?.raw ?? (from.kind === 'pcr-line' ? from.pcr : `${from.schema} ${from.lineNo}`),
-      source: call.source,
-      deactivated: call.deactivated,
-      target:
-        from.kind === 'pcr-line'
-          ? { kind: 'pcr-line', pcr: from.pcr, source: call.source }
-          : { kind: 'schema-line', schema: from.schema, lineNo: from.lineNo },
-    }
+    return { text: line?.raw ?? fallback, source: call.source, deactivated: call.deactivated, target }
   })
   return { sites, main: object.kind === 'schema' && stand.mainSchemas.includes(object.name) }
 }

@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -45,7 +45,7 @@ export function SearchBox({ stand, disabled, onSelect }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const id = useId()
   const listId = `${id}-list`
-  const optionId = (index: number) => `${id}-option-${index}`
+  const optionId = useCallback((index: number) => `${id}-option-${index}`, [id])
 
   const groups = useMemo(() => search(stand, text, showAll), [stand, text, showAll])
   const options: Option[] = groups.flatMap((g) => [
@@ -76,8 +76,8 @@ export function SearchBox({ stand, disabled, onSelect }: Props) {
   }, [focusRequest])
 
   useEffect(() => {
-    if (popupOpen && current >= 0) document.getElementById(`${id}-option-${current}`)?.scrollIntoView({ block: 'nearest' })
-  }, [id, popupOpen, current])
+    if (popupOpen && current >= 0) document.getElementById(optionId(current))?.scrollIntoView({ block: 'nearest' })
+  }, [optionId, popupOpen, current])
 
   const close = () => {
     setListOpen(false)

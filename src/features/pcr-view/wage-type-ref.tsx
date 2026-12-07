@@ -1,3 +1,4 @@
+import { LinkButton } from '@/components/link-button'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import { usePcrRefs } from './pcr-refs'
@@ -10,16 +11,12 @@ export function WageTypeRef({ wageType, className }: { wageType: string; classNa
   const { onOpenWageType } = usePcrRefs()
   if (!onOpenWageType) return <span className={cn('text-el-wagetype', className)}>{wageType}</span>
   return (
-    <button
-      type="button"
+    <LinkButton
       title={de.pcrView.openWageType}
       onClick={() => onOpenWageType(wageType)}
-      className={cn(
-        'rounded-sm font-mono text-el-wagetype underline decoration-dotted underline-offset-2 outline-none hover:decoration-solid focus-visible:ring-2 focus-visible:ring-ring',
-        className,
-      )}
+      className={cn('text-el-wagetype', className)}
     >
       {wageType}
-    </button>
+    </LinkButton>
   )
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { LinkButton } from '@/components/link-button'
 import { de } from '@/i18n/de'
 import { usePcrRefs } from './pcr-refs'
 
@@ -11,13 +12,8 @@ export function OperationRef({ operation, children }: { operation: string; child
   const { onOpenOperation } = usePcrRefs()
   if (!onOpenOperation) return <>{children}</>
   return (
-    <button
-      type="button"
-      title={de.pcrView.openOperation}
-      onClick={() => onOpenOperation(operation)}
-      className="rounded-sm font-mono underline decoration-dotted underline-offset-2 outline-none hover:decoration-solid focus-visible:ring-2 focus-visible:ring-ring"
-    >
+    <LinkButton title={de.pcrView.openOperation} onClick={() => onOpenOperation(operation)}>
       {children}
-    </button>
+    </LinkButton>
   )
 }
