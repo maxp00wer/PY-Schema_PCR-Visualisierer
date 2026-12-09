@@ -1,21 +1,14 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Network } from 'lucide-react'
+import { type ReactNode, useRef, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
 import { ModeToggle, type PcrMode, PcrRefsProvider, PcrView } from '@/features/pcr-view'
 import { de } from '@/i18n/de'
-import { cn } from '@/lib/utils'
-import {
-  sameSource,
-  type Call,
-  type Export,
-  type MissingObject,
-  type Pcr,
-  type PcrLine,
-  type Schema,
-  type SourceRef,
-  type Stand,
-} from '@/model'
+import { sourceKey, type Export, type MissingObject, type Pcr, type Schema, type SourceRef, type Stand } from '@/model'
+import { CallSitesSection, type SchemaLineRef } from '@/features/xref/call-sites'
+import { OperationDetail } from '@/features/xref/operation-detail'
+import { WageTypeDetail } from '@/features/xref/wage-type-detail'
+import { DetailHeader, SourceRow } from './detail-rows'
 import type { Selection } from './selection'
 
 /** What „Als Diagramm öffnen“ makes the new Diagrammwurzel. */
@@ -31,6 +24,7 @@ export function DetailPanel({
   navigationCount = 0,
   onOpenAsDiagram,
   onJump,
+  onOpenSchemaLine,
   onBack,
 }: {
   stand: Stand
@@ -40,6 +34,8 @@ export function DetailPanel({
   onOpenAsDiagram: OpenAsDiagram
   /** Jump to a called PCR (or its fehlendes Objekt); not called for a Selbstaufruf. */
   onJump?: (target: Selection) => void
+  /** Click on a calling Schemazeile: its schema becomes Diagrammwurzel with the line marked (from outside). */
+  onOpenSchemaLine?: (line: SchemaLineRef) => void
   onBack?: () => void
 }) {
   return (
@@ -56,6 +52,7 @@ export function DetailPanel({
         navigationCount={navigationCount}
         onOpenAsDiagram={onOpenAsDiagram}
         onJump={onJump}
+        onOpenSchemaLine={onOpenSchemaLine}
       />
     </>
   )
@@ -67,12 +64,14 @@ function DetailContent({
   navigationCount,
   onOpenAsDiagram,
   onJump,
+  onOpenSchemaLine,
 }: {
   stand: Stand
   selection: Selection | undefined
   navigationCount: number
   onOpenAsDiagram: OpenAsDiagram
   onJump?: (target: Selection) => void
+  onOpenSchemaLine?: (line: SchemaLineRef) => void
 }) {
   if (selection?.kind === 'schema' || selection?.kind === 'schema-line') {
     const name = selection.kind === 'schema' ? selection.name : selection.schema
@@ -83,6 +82,7 @@ function DetailContent({
           schema={schema}
           main={stand.mainSchemas.includes(schema.name)}
           lineNo={selection.kind === 'schema-line' ? selection.lineNo : undefined}
+          callSites={<CallSitesSection stand={stand} object={{ kind: 'schema', name: schema.name }} onJump={onJump} onOpenSchemaLine={onOpenSchemaLine} />}
           onOpen={() => onOpenAsDiagram({ kind: 'schema', name: schema.name })}
         />
       )
@@ -96,19 +96,38 @@ function DetailContent({
           key={`${pcr.name}:${navigationCount}`}
           pcr={pcr}
           isMissing={(name) => !stand.pcrs.has(name)}
-          callers={selection.callers}
+          callSites={
+            <CallSitesSection
+              stand={stand}
+              object={{ kind: 'pcr', name: pcr.name }}
+              marked={selection.callers?.map((line) => line.source)}
+              onJump={onJump}
+              onOpenSchemaLine={onOpenSchemaLine}
+            />
+          }
+          marked={selection.source}
           onOpen={() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name })}
           onJump={
             onJump &&
             ((name) =>
               onJump(stand.pcrs.has(name) ? { kind: 'pcr', name } : { kind: 'missing', objectKind: 'pcr', name }))
           }
+          onJumpToWageType={onJump && ((name) => onJump({ kind: 'wage-type', name }))}
+          onJumpToOperation={onJump && ((name) => onJump({ kind: 'operation', name }))}
         />
       )
   }
+  if (selection?.kind === 'wage-type')
+    return (
+      <WageTypeDetail key={`${selection.name}:${navigationCount}`} stand={stand} wageType={selection.name} onJump={onJump} />
+    )
+  if (selection?.kind === 'operation')
+    return (
+      <OperationDetail key={`${selection.name}:${navigationCount}`} stand={stand} operation={selection.name} onJump={onJump} />
+    )
   if (selection?.kind === 'missing') {
     const missing = stand.missing.find((m) => m.kind === selection.objectKind && m.name === selection.name)
-    if (missing) return <MissingDetail stand={stand} missing={missing} />
+    if (missing) return <MissingDetail stand={stand} missing={missing} onJump={onJump} onOpenSchemaLine={onOpenSchemaLine} />
   }
   if (selection?.kind === 'export') {
     const exp = stand.exports[selection.index]
@@ -117,104 +136,19 @@ function DetailContent({
   return <p className="text-xs text-muted-foreground">{de.shell.emptyDetails}</p>
 }
 
-function Source({ source }: { source: SourceRef }) {
-  return (
-    <span className="ml-auto max-w-full shrink-0 text-right font-mono text-xs [overflow-wrap:anywhere] text-muted-foreground">
-      {de.detail.sourceRef(source.fileName, source.line)}
-    </span>
-  )
-}
-
-/**
- * One line of the detail column: original line in mono (tabs kept), optional tag, Fundstelle. Deactivated lines are muted.
- * A line too long for the column is cut with „…“ so it never runs under the Fundstelle; the tooltip shows the full line
- * (plus `hint`, e.g. the deactivated hint). The raw line keeps a minimum width: if the Fundstelle (long file name) does
- * not fit beside it, the Fundstelle wraps to its own right-aligned line below, and breaks inside itself if it is wider
- * than the column.
- */
-function SourceRow({
-  text,
-  source,
-  deactivated = false,
-  tag,
-  hint,
-  current = false,
-}: {
-  text: string
-  source: SourceRef
-  deactivated?: boolean
-  tag?: string
-  hint?: string
-  /** The highlighted Schemazeile: marked and scrolled into view. */
-  current?: boolean
-}) {
-  const ref = useRef<HTMLLIElement>(null)
-  const line = text.trimEnd()
-  useEffect(() => {
-    if (current) ref.current?.scrollIntoView({ block: 'center' })
-  }, [current])
-  return (
-    <li
-      ref={ref}
-      aria-current={current || undefined}
-      className={cn(
-        'flex flex-wrap items-baseline gap-x-3 py-0.5',
-        deactivated && 'text-muted-foreground',
-        current && '-mx-1 rounded-sm bg-accent px-1 text-accent-foreground',
-      )}
-      title={hint ? `${line}\n${hint}` : line}
-    >
-      <code className="min-w-[min(20ch,100%)] flex-1 truncate font-mono text-[13px] whitespace-pre [tab-size:8]">{line}</code>
-      {tag && <span className="shrink-0 text-xs">{tag}</span>}
-      <Source source={source} />
-    </li>
-  )
-}
-
-const rowKey = (source: SourceRef) => `${source.fileName}:${source.line}`
-
-function DetailHeader({
-  badge,
-  name,
-  text,
-  meta,
-  onOpen,
-}: {
-  badge: ReactNode
-  name: string
-  text: string
-  meta: string
-  /** „Als Diagramm öffnen“ (schema and PCR only, never for a Fehlendes Objekt). */
-  onOpen?: () => void
-}) {
-  return (
-    <div className="flex flex-col gap-1 border-b pb-3">
-      <div className="flex items-center gap-2">
-        {badge}
-        <h2 className="font-mono text-base font-semibold">{name}</h2>
-      </div>
-      {text && <p className="text-sm">{text}</p>}
-      <p className="text-xs text-muted-foreground">{meta}</p>
-      {onOpen && (
-        <Button variant="outline" size="sm" className="mt-1 self-start" onClick={onOpen}>
-          <Network aria-hidden />
-          {de.detail.openAsDiagram}
-        </Button>
-      )}
-    </div>
-  )
-}
-
 function SchemaDetail({
   schema,
   main,
   lineNo,
+  callSites,
   onOpen,
 }: {
   schema: Schema
   main: boolean
   /** Schemazeile to highlight. */
   lineNo?: string
+  /** Abschnitt „Aufgerufen aus“, above the lines. */
+  callSites: ReactNode
   onOpen: () => void
 }) {
   return (
@@ -226,10 +160,11 @@ function SchemaDetail({
         meta={de.detail.occurrences(schema.occurrences.length)}
         onOpen={onOpen}
       />
+      {callSites}
       <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
         {schema.lines.map((line) => (
           <SourceRow
-            key={rowKey(line.source)}
+            key={sourceKey(line.source)}
             text={line.raw}
             source={line.source}
             deactivated={line.deactivated}
@@ -242,28 +177,34 @@ function SchemaDetail({
   )
 }
 
-/**
- * PCR detail: header, „aufgerufen aus“ (both modes) and the PCR-Ansicht or – after „Rohzeilen“ – the raw lines.
- * `callers`: for a PCR-Knoten called by a PCR, the lines of the calling PCR that call it.
- */
+/** PCR detail: header, „Aufgerufen aus“ (both modes) and the PCR-Ansicht or – after „Rohzeilen“ – the raw lines. */
 function PcrDetail({
   pcr,
   isMissing,
-  callers,
+  callSites,
+  marked,
   onOpen,
   onJump,
+  onJumpToWageType,
+  onJumpToOperation,
 }: {
   pcr: Pcr
   /** Whether a called PCR is missing in the Stand (Verweise in the PCR-Ansicht). */
   isMissing: (name: string) => boolean
-  callers?: readonly PcrLine[]
+  /** Abschnitt „Aufgerufen aus“ (Aufrufstellen of the current Diagrammzusammenhang marked). */
+  callSites: ReactNode
+  /** Fundstelle of a line: its Fall is marked in the PCR-Ansicht (shown „Lesbar“ first). */
+  marked?: SourceRef
   onOpen: () => void
   /** Click on a Verweis to another PCR. */
   onJump?: (name: string) => void
+  /** Click on a Lohnart in the PCR-Ansicht. */
+  onJumpToWageType?: (wageType: string) => void
+  /** Click on an Operationsname in the PCR-Ansicht. */
+  onJumpToOperation?: (operation: string) => void
 }) {
   const [mode, setMode] = useState<PcrMode>('readable')
   const view = useRef<HTMLDivElement>(null)
-  const caller = callers?.[0]?.pcr
   // Selbstaufruf: no jump, only back to the start of the PCR-Ansicht (its first entry gets the focus).
   const openRef = (name: string) => {
     if (name !== pcr.name) return onJump?.(name)
@@ -279,27 +220,18 @@ function PcrDetail({
         meta={de.detail.occurrences(pcr.occurrences.length)}
         onOpen={onOpen}
       />
-      {caller && callers && (
-        <div className="flex flex-col gap-1 border-b pb-3">
-          <h3 className="text-xs font-medium text-muted-foreground">{de.detail.calledFrom(caller)}</h3>
-          <ul aria-label={de.detail.calledFrom(caller)} className="flex flex-col overflow-auto">
-            {callers.map((line) => (
-              <SourceRow key={rowKey(line.source)} text={line.raw} source={line.source} />
-            ))}
-          </ul>
-        </div>
-      )}
+      {callSites}
       <ModeToggle mode={mode} onChange={setMode} />
       {mode === 'readable' ? (
         <div ref={view} className="contents">
-          <PcrRefsProvider value={{ isMissing, onOpen: openRef }}>
-            <PcrView pcr={pcr} />
+          <PcrRefsProvider value={{ isMissing, onOpen: openRef, onOpenWageType: onJumpToWageType, onOpenOperation: onJumpToOperation }}>
+            <PcrView pcr={pcr} marked={marked} />
           </PcrRefsProvider>
         </div>
       ) : (
         <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
           {pcr.lines.map((line) => (
-            <SourceRow key={rowKey(line.source)} text={line.raw} source={line.source} />
+            <SourceRow key={sourceKey(line.source)} text={line.raw} source={line.source} />
           ))}
         </ul>
       )}
@@ -307,7 +239,17 @@ function PcrDetail({
   )
 }
 
-function MissingDetail({ stand, missing }: { stand: Stand; missing: MissingObject }) {
+function MissingDetail({
+  stand,
+  missing,
+  onJump,
+  onOpenSchemaLine,
+}: {
+  stand: Stand
+  missing: MissingObject
+  onJump?: (target: Selection) => void
+  onOpenSchemaLine?: (line: SchemaLineRef) => void
+}) {
   return (
     <section className="flex min-h-0 flex-col gap-3">
       <DetailHeader
@@ -316,28 +258,9 @@ function MissingDetail({ stand, missing }: { stand: Stand; missing: MissingObjec
         text={de.detail.missing.status}
         meta={de.detail.missing.callerCount(missing.callers.length)}
       />
-      <ul aria-label={de.detail.missing.callers} className="flex flex-col overflow-auto">
-        {missing.callers.map((call) => (
-          <SourceRow
-            key={rowKey(call.source)}
-            text={callerText(stand, call)}
-            source={call.source}
-            deactivated={call.deactivated}
-            tag={call.deactivated ? de.detail.deactivated : undefined}
-          />
-        ))}
-      </ul>
+      <CallSitesSection stand={stand} object={missing} onJump={onJump} onOpenSchemaLine={onOpenSchemaLine} />
     </section>
   )
-}
-
-/** Calling line as printed in the detail column: its raw line (schema or PCR line), else the caller's name. */
-function callerText(stand: Stand, call: Call): string {
-  const owner = call.from.kind === 'pcr-line' ? stand.pcrs.get(call.from.pcr) : stand.schemas.get(call.from.schema)
-  const lines: readonly { raw: string; source: SourceRef }[] = owner?.lines ?? []
-  const line = lines.find((l) => sameSource(l.source, call.source))
-  if (line) return line.raw
-  return call.from.kind === 'pcr-line' ? call.from.pcr : `${call.from.schema} ${call.from.lineNo}`
 }
 
 function ExportDetail({ exp }: { exp: Export }) {

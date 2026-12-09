@@ -5,7 +5,7 @@ import { type BadgeType, TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
-import { StatusMarkers, UnclosedMarker } from './diagram-nodes'
+import { MARKED, MarkedMarker, StatusMarkers, UnclosedMarker } from './diagram-nodes'
 
 const BADGES: readonly [BadgeType, string][] = [
   ['schema', de.legend.mainSchema],
@@ -77,6 +77,10 @@ export function DiagramLegend() {
           <Item example={<Sample />}>
             <StatusMarkers flags={{ recursive: true }} />
             <Hint>{de.legend.recursive}</Hint>
+          </Item>
+          <Item example={<Sample className={MARKED} />}>
+            <MarkedMarker />
+            <Hint>{de.legend.marked}</Hint>
           </Item>
           <Item example={<Sample className="h-5 rounded-md border-border bg-transparent" />}>
             {de.legend.frame}

@@ -51,3 +51,14 @@ export function firstChildNode(diagram: Diagram, id: string): DiagramNode | unde
   const next = nextNode(diagram, id)
   return next && parentNode(diagram, next.id)?.id === id ? next : undefined
 }
+
+/**
+ * The node showing line `lineNo` of the root schema (Markierte Schemazeile), or none in a PCR-Aufrufbaum or for an
+ * unknown line. Lines of the root schema are always visible, so nothing has to be expanded.
+ */
+export function rootLineNode(diagram: Diagram, lineNo: string): DiagramNode | undefined {
+  if (diagram.root.kind !== 'schema') return undefined
+  return diagram.nodes.find(
+    (n) => n.path.length === 0 && n.kind !== 'schema' && n.lines.some((line) => line.lineNo === lineNo),
+  )
+}

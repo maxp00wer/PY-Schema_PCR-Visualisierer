@@ -1,0 +1,5 @@
+07.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZX50 001 PIT   ZXP8 GEN                Hinzugeladen ueber die Grenze
+ZXP8*****          ADDCU 9050

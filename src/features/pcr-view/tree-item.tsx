@@ -1,5 +1,14 @@
-import { ChevronRight } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, createContext, useContext, useId, useState } from 'react'
+import { ChevronRight, MapPin } from 'lucide-react'
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 
@@ -10,6 +19,8 @@ import { cn } from '@/lib/utils'
 interface TreeState {
   /** Entry holding the single tab stop (`undefined` = the first entry). */
   readonly tabStop: string | undefined
+  /** Path of the marked Fall (Fundstelle of a jump), if any. */
+  readonly marked: string | undefined
   readonly isCollapsed: (path: string) => boolean
   readonly setCollapsed: (path: string, collapsed: boolean) => void
   readonly setFocused: (path: string) => void
@@ -18,6 +29,12 @@ interface TreeState {
 const TreeContext = createContext<TreeState | undefined>(undefined)
 
 const TREEITEM = '[role="treeitem"]'
+
+/** The Fall marked by a Fundstelle: its path and the paths of the entries above it. */
+export interface TreeMark {
+  readonly path: string
+  readonly ancestors: readonly string[]
+}
 
 /**
  * The `role="tree"` list of a PCR-Ansicht with its Klappzustand (nothing collapsed at first, nothing persisted)
@@ -28,17 +45,41 @@ const TREEITEM = '[role="treeitem"]'
 export function Tree({
   label,
   first,
+  marked,
   className,
   children,
 }: {
   label: string
   /** Path of the first entry: the tab stop until another entry got the focus. */
   first: string | undefined
+  /** Marked Fall: its ancestors are expanded, it is scrolled into view and gets the focus (and the tab stop). */
+  marked?: TreeMark
   className?: string
   children: ReactNode
 }) {
   const [collapsed, setCollapsedSet] = useState<ReadonlySet<string>>(new Set())
-  const [focused, setFocused] = useState<string>()
+  const [focused, setFocused] = useState<string | undefined>(marked?.path)
+  const list = useRef<HTMLUListElement>(null)
+  const markedPath = marked?.path
+
+  // A newly marked Fall (on mount via the initial state): expand its ancestors and give it the tab stop – adjusted
+  // during render; once rendered, the effect below scrolls it into view and focuses it.
+  const [appliedMark, setAppliedMark] = useState(marked)
+  if (marked !== appliedMark) {
+    setAppliedMark(marked)
+    if (marked) {
+      setCollapsedSet((current) => new Set([...current].filter((path) => !marked.ancestors.includes(path))))
+      setFocused(marked.path)
+    }
+  }
+  useEffect(() => {
+    if (markedPath === undefined) return
+    const entry = [...(list.current?.querySelectorAll<HTMLElement>(TREEITEM) ?? [])].find(
+      (item) => item.dataset.path === markedPath,
+    )
+    entry?.querySelector(':scope > [data-row]')?.scrollIntoView?.({ block: 'center' })
+    entry?.focus({ preventScroll: true })
+  }, [markedPath])
 
   const isCollapsed = (path: string) => collapsed.has(path)
   const setCollapsed = (path: string, value: boolean) => {
@@ -90,8 +131,8 @@ export function Tree({
   }
 
   return (
-    <TreeContext.Provider value={{ tabStop: focused ?? first, isCollapsed, setCollapsed, setFocused }}>
-      <ul role="tree" aria-label={label} className={className} onKeyDown={onKeyDown}>
+    <TreeContext.Provider value={{ tabStop: focused ?? first, marked: markedPath, isCollapsed, setCollapsed, setFocused }}>
+      <ul ref={list} role="tree" aria-label={label} className={className} onKeyDown={onKeyDown}>
         {children}
       </ul>
     </TreeContext.Provider>
@@ -126,12 +167,13 @@ export function TreeItem({
   const expandable = Boolean(children) && (!Array.isArray(children) || children.length > 0)
   const open = expandable && !tree?.isCollapsed(path)
   const arrowTitle = open ? de.pcrView.collapse : de.pcrView.expand
+  const marked = tree?.marked === path
   return (
     <li
       role="treeitem"
       aria-level={level}
       aria-labelledby={id}
-      aria-selected={false}
+      aria-selected={marked}
       aria-expanded={expandable ? open : undefined}
       data-path={path}
       tabIndex={tree?.tabStop === path ? 0 : -1}
@@ -146,7 +188,11 @@ export function TreeItem({
         id={id}
         data-row
         title={title}
-        className={cn('flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 rounded-sm py-0.5', className)}
+        className={cn(
+          'flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 rounded-sm py-0.5',
+          marked && '-mx-1 bg-accent px-1 text-accent-foreground',
+          className,
+        )}
       >
         {expandable ? (
           <span
@@ -161,6 +207,12 @@ export function TreeItem({
           <span aria-hidden className="-mr-1 size-4 shrink-0" />
         )}
         {row}
+        {marked && (
+          <span className="inline-flex shrink-0 items-center gap-0.5 self-center text-xs font-medium">
+            <MapPin aria-hidden className="size-3" />
+            {de.pcrView.marked}
+          </span>
+        )}
       </div>
       {open && (
         <ul role="group" className="ml-1 border-l pl-2.5">

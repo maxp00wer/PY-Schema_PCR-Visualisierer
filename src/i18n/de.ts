@@ -67,6 +67,8 @@ export const de = {
     branches: (n: number) => `${n} Zweige`,
     /** PCR node: number of lines of the calling PCR that call it (shown only if more than one). */
     calls: (n: number) => `${n} Aufrufe`,
+    /** Marker of the Schemazeile a jump from „Aufgerufen aus“ led to (text next to the highlight, not only colour). */
+    marked: 'markiert',
   },
   /** Legende of the diagram (top right, starts collapsed). */
   legend: {
@@ -82,6 +84,7 @@ export const de = {
     missing: 'Objekt fehlt im Stand, nicht aufklappbar',
     unclosed: 'Klammer ohne Ende, reicht bis zum Schemaende',
     recursive: 'steht schon im Aufrufpfad, nicht aufklappbar',
+    marked: 'Schemazeile, zu der ein Klick unter „Aufgerufen aus“ gesprungen ist',
     /** Examples and explanations of the structures. */
     frame: 'Rahmen',
     frameHint: 'BLOCK BEG … END',
@@ -128,6 +131,7 @@ export const de = {
     pcr: { short: 'PCR', long: 'PCR' },
     function: { short: 'FKT', long: 'Funktion' },
     wageType: { short: 'LA', long: 'Lohnart' },
+    operation: { short: 'OP', long: 'Operation' },
   },
   diagnosisKinds: {
     'unknown-line': 'Unbekannte Zeile',
@@ -156,11 +160,20 @@ export const de = {
     openAsDiagram: 'Als Diagramm öffnen',
     /** Takes back the last jump to a called PCR (only shown while there is a Verlauf). */
     back: 'Zurück',
-    /** PCR-Knoten called by a PCR: the lines of the calling PCR that call it. */
-    calledFrom: (pcr: string) => `Aufgerufen aus ${pcr}`,
+    /** Abschnitt „Aufgerufen aus“ of a schema, a PCR or a Fehlendes Objekt: its Aufrufstellen. */
+    callSites: {
+      title: 'Aufgerufen aus',
+      none: 'Keine Aufrufstelle im Stand',
+      main: 'Hauptschema, wird nicht aufgerufen',
+      /** Zusatz of an Aufrufstelle from the current Diagrammzusammenhang (lines of the calling PCR at a PCR-Knoten). */
+      marked: 'im Diagramm',
+      /** Tooltip of a calling PCR line. */
+      openPcrLine: 'Aufrufende PCR mit dem Fall dieser Zeile zeigen',
+      /** Tooltip of a calling Schemazeile. */
+      openSchemaLine: 'Schema als Diagramm öffnen, diese Zeile markiert',
+    },
     missing: {
       status: 'Fehlt im Stand',
-      callers: 'Aufrufer',
       callerCount: (n: number) => plural(n, 'Aufrufer', 'Aufrufer'),
     },
     export: {
@@ -200,8 +213,66 @@ export const de = {
     /** Tooltip of the arrow (▾/▸) of an entry with children. */
     collapse: 'Zuklappen',
     expand: 'Aufklappen',
+    /** Tooltip of a Lohnart that is a Verweis on its Fundstellen. */
+    openWageType: 'Fundstellen der Lohnart zeigen',
+    /** Tooltip of an Operationsname that is a Verweis on its PCR lines. */
+    openOperation: 'PCR-Zeilen mit dieser Operation zeigen',
+    /** Tag of the Fall marked by a jump from a Fundstelle (text next to the highlight, not only colour). */
+    marked: 'Fundstelle',
     /** Tooltip of a Fall: the Fundstellen of all its lines, one per line. */
     sources: (refs: readonly string[]) => ['Fundstellen:', ...refs].join('\n'),
+  },
+  /** Querverweise in the detail column: Lohnarten- and Operations-Detailansicht (Fundstellenliste). */
+  xref: {
+    /** Kopfzahlen of a Lohnart. */
+    wageTypeCounts: (processed: number, generated: number) =>
+      `verarbeitet in ${plural(processed, 'PCR', 'PCRs')} · erzeugt in ${plural(generated, 'PCR', 'PCRs')}`,
+    /** Kopfzahlen of an Operation. */
+    operationCounts: (pcrs: number, lines: number) => `in ${plural(pcrs, 'PCR', 'PCRs')}, ${plural(lines, 'Zeile', 'Zeilen')}`,
+    /** Zusatz of an Operation the Schema-Lupe does not know. */
+    unknownOperation: 'unbekannte Operation',
+    /** Abschnitt of the Operations-Detailansicht. */
+    operationLines: 'PCR-Zeilen',
+    /** Fixed hint: what the Fundstellen of a Lohnart leave out. */
+    wageTypeHint: 'PCRs, die nur nach **** verzweigen, und ADDWT * sind nicht aufgeführt.',
+    /** Abschnitte per Rolle. */
+    processed: 'Verarbeitet',
+    generated: 'Erzeugt',
+    /** Abschnitt without Fundstellen. */
+    none: 'keine',
+    /** Group row: PCR name and number of lines. */
+    group: (pcr: string, n: number) => `PCR ${pcr} (${n})`,
+    /** Visible parts of the group row around the PCR name (Verweis). */
+    groupPrefix: 'PCR',
+    groupCount: (n: number) => `(${n})`,
+    /** Tooltip of the PCR name of a group. */
+    openPcr: 'PCR zeigen',
+    /** Tooltip of a Fundstelle row. */
+    openHit: 'PCR mit dem Fall dieser Zeile zeigen',
+    /** Zusatz of a muted group. */
+    states: {
+      onlyViaDeactivated: 'nur über deaktivierte Aufrufe',
+      notCalled: 'nicht aufgerufen',
+    },
+  },
+  /** Suche in der Kopfzeile: Schemen, PCRs, Lohnarten and Operationen by name (schemas also by Kurztext). */
+  search: {
+    label: 'Suche',
+    placeholder: 'Suchen … ( / oder Strg+K )',
+    /** Lupen-Schaltfläche in a narrow window. */
+    open: 'Suche öffnen',
+    results: 'Suchtreffer',
+    groups: {
+      schemas: 'Schemen',
+      pcrs: 'PCRs',
+      wageTypes: 'Lohnarten',
+      operations: 'Operationen',
+    },
+    /** Kennzeichen of a Fehlendes Objekt. */
+    missing: 'fehlt',
+    /** Shows the whole group. */
+    more: (n: number) => `+ ${n} weitere`,
+    none: 'Keine Treffer',
   },
   theme: {
     toggle: 'Farbmodus wechseln',

@@ -21,7 +21,7 @@ import {
   SchemaNode,
 } from './diagram-nodes'
 import { toFlowEdges, toFlowNodes } from './flow-nodes'
-import { firstChildNode, nextNode, parentNode, previousNode } from './navigation'
+import { firstChildNode, nextNode, parentNode, previousNode, rootLineNode } from './navigation'
 import { selectionOf } from './node-selection'
 import type { Diagram, DiagramNode, DiagramRoot, ExpansionState } from './types'
 
@@ -55,6 +55,11 @@ interface DiagramViewProps {
   readonly onExpansionChange: (update: (state: ExpansionState) => ExpansionState) => void
   /** Sets the Detailauswahl for a clicked node; the diagram itself does not change. */
   readonly onSelect: (selection: Selection) => void
+  /**
+   * Markierte Schemazeile of the root schema: its node is highlighted, centred (keeping the zoom if it fits) and the
+   * tab stop. A new object centres it again.
+   */
+  readonly marked?: { readonly lineNo: string }
 }
 
 /**
@@ -74,10 +79,11 @@ export function DiagramView({ root, ...props }: DiagramViewProps) {
   )
 }
 
-function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect }: DiagramViewProps) {
+function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect, marked }: DiagramViewProps) {
   const diagram = useMemo(() => buildDiagram(stand, root, expanded), [stand, root, expanded])
   const { nodes, edges } = useFlowElements(stand, diagram)
-  const keyboard = useKeyboardFocus(diagram)
+  const markedId = marked ? rootLineNode(diagram, marked.lineNo)?.id : undefined
+  const keyboard = useKeyboardFocus(diagram, marked, markedId)
 
   // The handlers read the latest diagram and callbacks from a ref, so the actions (and with them
   // every rendered node) only change with the tab stop, not with each Klappzustand.
@@ -95,6 +101,7 @@ function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect }: D
       },
       collapseBelow: (node) => latest.current.onExpansionChange((state) => collapseAllBelow(state, node)),
       tabStop: keyboard.tabStop,
+      marked: markedId,
       onNodeFocus: (node) => latest.current.keyboard.onNodeFocus(node),
       onNodeKeyDown: (node: DiagramNode, event: KeyboardEvent<HTMLElement>) => {
         const { diagram, stand, keyboard, onExpansionChange, onSelect } = latest.current
@@ -120,8 +127,16 @@ function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect }: D
         handler()
       },
     }),
-    [keyboard.tabStop],
+    [keyboard.tabStop, markedId],
   )
+
+  // A (new) Markierte Schemazeile is centred once; later Klappzustände and clicks leave the view alone.
+  const centre = keyboard.centre
+  useEffect(() => {
+    if (!marked) return
+    const node = rootLineNode(latest.current.diagram, marked.lineNo)
+    if (node) centre(node)
+  }, [marked, centre])
 
   return (
     <DiagramActionsContext value={actions}>
@@ -190,10 +205,15 @@ interface FlowElements {
 /**
  * Keyboard focus of the diagram: one node is the tab stop (the last focused one, else the
  * first), moving the focus scrolls the node into view first. Only nodes in view are rendered,
- * so the focus is set once the node exists.
+ * so the focus is set once the node exists. A (new) Markierte Schemazeile becomes the tab stop.
  */
-function useKeyboardFocus(diagram: Diagram) {
-  const [focused, setFocused] = useState<string>()
+function useKeyboardFocus(diagram: Diagram, marked: object | undefined, markedId: string | undefined) {
+  const [focused, setFocused] = useState(markedId)
+  const [markedFor, setMarkedFor] = useState(marked)
+  if (marked !== markedFor) {
+    setMarkedFor(marked)
+    if (markedId !== undefined) setFocused(markedId)
+  }
   const [pending, setPending] = useState<string>()
   const container = useRef<HTMLDivElement>(null)
   const { getViewport, setViewport } = useReactFlow()
@@ -215,6 +235,25 @@ function useKeyboardFocus(diagram: Diagram) {
       const dx = shift(node.x * zoom + x, node.width * zoom, view.width)
       const dy = shift(node.y * zoom + y, node.height * zoom, view.height)
       if (dx !== 0 || dy !== 0) void setViewport({ x: x + dx, y: y + dy, zoom })
+    },
+    [getViewport, setViewport],
+  )
+
+  /** Pans the node into the centre of the view; zooms out only if it does not fit at the current zoom. */
+  const centre = useCallback(
+    (node: DiagramNode) => {
+      const view = container.current?.getBoundingClientRect()
+      if (!view) return
+      const fit = Math.min(
+        (view.width - 2 * REVEAL_MARGIN) / node.width,
+        (view.height - 2 * REVEAL_MARGIN) / node.height,
+      )
+      const zoom = Math.min(getViewport().zoom, fit)
+      void setViewport({
+        x: view.width / 2 - (node.x + node.width / 2) * zoom,
+        y: view.height / 2 - (node.y + node.height / 2) * zoom,
+        zoom,
+      })
     },
     [getViewport, setViewport],
   )
@@ -258,8 +297,8 @@ function useKeyboardFocus(diagram: Diagram) {
   }, [pending, diagram])
 
   return useMemo(
-    () => ({ container, tabStop, onNodeFocus, moveTo }),
-    [tabStop, onNodeFocus, moveTo],
+    () => ({ container, tabStop, onNodeFocus, moveTo, centre }),
+    [tabStop, onNodeFocus, moveTo, centre],
   )
 }
 

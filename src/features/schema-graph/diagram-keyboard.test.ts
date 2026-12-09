@@ -8,6 +8,7 @@ import {
   expandOneLevel,
   firstChildNode,
   nextNode,
+  rootLineNode,
   parentNode,
   previousNode,
   type Diagram,
@@ -186,5 +187,19 @@ describe('„alles darunter zuklappen“', () => {
     const root: DiagramRoot = { kind: 'pcr', name: 'ZDP2' }
     const diagram = expandAll(stand, root, 'ZDP3')
     expect(collapseAllBelow(new Set([find(diagram, 'ZDP3').expansionKey!]), diagram.nodes[0])).toEqual(new Set())
+  })
+})
+
+describe('Markierte Schemazeile: der Knoten einer Zeile der Diagrammwurzel', () => {
+  it('finds the node of a line of the root schema, not the same line number in an expanded sub-schema', () => {
+    const diagram = expandAll(diagramStand(), ZD00, 'ZD00 005')
+    expect(nameOf(rootLineNode(diagram, '002'))).toBe('ZD00 001')
+    expect(nameOf(rootLineNode(diagram, '007'))).toBe('ZD00 007')
+    expect(nameOf(rootLineNode(diagram, '012'))).toBe('ZD00 012')
+  })
+
+  it('finds nothing for an unknown line or in a PCR-Aufrufbaum', () => {
+    expect(rootLineNode(buildDiagram(diagramStand(), ZD00), '999')).toBeUndefined()
+    expect(rootLineNode(buildDiagram(diagramStand(), { kind: 'pcr', name: 'ZDP2' }), '001')).toBeUndefined()
   })
 })

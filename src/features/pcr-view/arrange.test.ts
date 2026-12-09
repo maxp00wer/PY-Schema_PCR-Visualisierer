@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Pcr, PcrBranch, PcrCase, PcrWageType } from '@/model'
-import { arrangePcr, orderedSubCases } from './arrange'
+import { emptyStand, type Pcr, type PcrBranch, type PcrCase, type PcrWageType } from '@/model'
+import { addExport } from '@/parser'
+import { fixture } from '@/test/fixture'
+import { arrangePcr, markedCase, orderedSubCases } from './arrange'
 
 /** A case with the given variable key (Ergebnis = its last result) and sub-cases. */
 function aCase(variableKey: string, subCases: PcrCase[] = [], withoutParent = false): PcrCase {
@@ -62,5 +64,37 @@ describe('orderedSubCases: Unterfälle as shown', () => {
   it('puts a sub-case with Ergebnis `*` last even if it is a Fall ohne Elternfall', () => {
     const parent = aCase('', [aCase('1 *', [], true), aCase('2')])
     expect(orderedSubCases(parent).map((c) => c.variableKey)).toEqual(['2', '1 *'])
+  })
+})
+
+describe('markedCase: the Fall of a Fundstelle in the PCR-Ansicht', () => {
+  const pcrOf = (name: string) => {
+    const result = addExport(emptyStand(), fixture('xref-search.fixed.txt'))
+    if (result.status !== 'accepted') throw new Error(result.reason)
+    const found = result.stand.pcrs.get(name)
+    if (!found) throw new Error(name)
+    return found
+  }
+  const at = (line: number) => ({ fileName: 'xref-search.fixed.txt', line })
+
+  it('finds the Fall whose lines contain the Fundstelle, with the entries above it', () => {
+    const marked = markedCase(arrangePcr(pcrOf('ZXP3')), at(30))
+    expect(marked?.pcrCase.lines.map((l) => l.source.line)).toEqual([30])
+    // Wage-type header /101 (the ESG level is hidden).
+    expect(marked?.ancestors).toHaveLength(1)
+  })
+
+  it('marks the Fall a Folgezeile belongs to, with all its ancestors', () => {
+    const marked = markedCase(arrangePcr(pcrOf('ZXP1')), at(19))
+    expect(marked?.pcrCase.result).toBe('*')
+    expect(marked?.pcrCase.lines.map((l) => l.source.line)).toEqual([18, 19])
+    // Wage-type header /102 and the case of the wage type.
+    expect(marked?.ancestors).toHaveLength(2)
+    expect(marked?.ancestors.every((path) => marked.path.startsWith(`${path}/`))).toBe(true)
+  })
+
+  it('finds nothing for a line of another PCR or another file', () => {
+    expect(markedCase(arrangePcr(pcrOf('ZXP1')), at(30))).toBeUndefined()
+    expect(markedCase(arrangePcr(pcrOf('ZXP1')), { fileName: 'other.txt', line: 19 })).toBeUndefined()
   })
 })

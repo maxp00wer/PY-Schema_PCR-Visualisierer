@@ -1,4 +1,4 @@
-import { ALL_WAGE_TYPES, type Pcr, type PcrCase } from '@/model'
+import { ALL_WAGE_TYPES, type Pcr, type PcrCase, type SourceRef, sameSource } from '@/model'
 
 /**
  * Ordering and hiding rules of the PCR-Ansicht (the model keeps print order, ADR 0001):
@@ -61,3 +61,40 @@ export function orderedSubCases(pcrCase: PcrCase): readonly PcrCase[] {
 
 /** Path of a child entry of the PCR-Ansicht below `parent` (unique within one view; `''` = top level). */
 export const childPath = (parent: string, key: string | number) => `${parent}/${key}`
+
+export const esgPath = (branch: ArrangedBranch) => childPath('', `esg:${branch.esg}`)
+export const wageTypePath = (parent: string, wt: ArrangedWageType) => childPath(parent, `la:${wt.wageType}`)
+export const casePath = (parent: string, pcrCase: PcrCase) => childPath(parent, caseKey(pcrCase))
+
+/** The Fall marked by a Fundstelle: its path in the PCR-Ansicht and the paths of all entries above it (outermost first). */
+export interface MarkedCase {
+  readonly pcrCase: PcrCase
+  readonly path: string
+  readonly ancestors: readonly string[]
+}
+
+/**
+ * The Fall whose lines (Folgezeilen included) contain the Fundstelle `source`, with the paths the PCR-Ansicht gives it
+ * and its ancestors; `undefined` if no Fall of the PCR has this line.
+ */
+export function markedCase(arranged: ArrangedPcr, source: SourceRef): MarkedCase | undefined {
+  const inCases = (cases: readonly PcrCase[], parent: string, ancestors: readonly string[]): MarkedCase | undefined => {
+    for (const pcrCase of cases) {
+      const path = casePath(parent, pcrCase)
+      if (pcrCase.lines.some((line) => sameSource(line.source, source))) return { pcrCase, path, ancestors }
+      const found = inCases(pcrCase.subCases, path, [...ancestors, path])
+      if (found) return found
+    }
+    return undefined
+  }
+  for (const branch of arranged.branches) {
+    const branchParent = arranged.esgLevel ? esgPath(branch) : ''
+    const branchAncestors = arranged.esgLevel ? [branchParent] : []
+    for (const wt of branch.wageTypes) {
+      const parent = branch.wageTypeLevel ? wageTypePath(branchParent, wt) : branchParent
+      const found = inCases(wt.cases, parent, branch.wageTypeLevel ? [...branchAncestors, parent] : branchAncestors)
+      if (found) return found
+    }
+  }
+  return undefined
+}

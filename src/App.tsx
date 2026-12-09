@@ -15,6 +15,8 @@ import { useWindowDrop } from '@/features/import/use-window-drop'
 import type { DiagramRoot, ExpansionState } from '@/features/schema-graph'
 import { DiagramView } from '@/features/schema-graph/diagram-view'
 import { useExpansionStates } from '@/features/schema-graph/use-expansion'
+import type { SchemaLineRef } from '@/features/xref/call-sites'
+import { SearchBox } from '@/features/xref/search-box'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import { isEmptyStand } from '@/model'
@@ -26,22 +28,31 @@ export default function App() {
   const [selection, setSelection] = useState<Selection>()
   /** Entry the overview opens its group for (set by „Als Diagramm öffnen“). */
   const [reveal, setReveal] = useState<Selection>()
+  /**
+   * Markierte Schemazeile of the Diagrammwurzel (set by a click on a calling Schemazeile); a new object on every
+   * click, so the diagram centres it again. Every other change of the Detailauswahl from outside drops it.
+   */
+  const [markedLine, setMarkedLine] = useState<SchemaLineRef>()
+  /** Changes with „Neu beginnen“: a new (empty) Suchfeld. */
+  const [searchKey, setSearchKey] = useState(0)
   /** Jumps to called PCRs and „Zurück“: only the detail column; every change of the Detailauswahl clears the Verlauf. */
   const detail = useDetailHistory(selection)
   const clearHistory = detail.clear
-  // An import keeps the Detailauswahl but starts a new Verlauf.
+  const restartHistory = detail.restart
+  // An import keeps the Detailauswahl and what the detail column shows, but starts a new Verlauf.
   const addFiles = useCallback(
     (files: readonly File[]) => {
-      clearHistory()
+      restartHistory()
       importFiles(files)
     },
-    [clearHistory, importFiles],
+    [restartHistory, importFiles],
   )
   /** Every change of the Detailauswahl from outside (overview, diagram, export, reset) goes here and clears the Verlauf. */
   const selectDetail = useCallback(
     (next: Selection | undefined) => {
       clearHistory()
       setSelection(next)
+      setMarkedLine(undefined)
     },
     [clearHistory],
   )
@@ -77,12 +88,39 @@ export default function App() {
     setReveal(opened)
   }
 
+  // A calling Schemazeile (from outside, ADR 0004): its schema becomes the root like „Als Diagramm öffnen“, the
+  // Detailauswahl is the Schemazeile and the diagram marks its node.
+  const openSchemaLine = (line: SchemaLineRef) => {
+    openAsDiagram({ kind: 'schema', name: line.schema })
+    setSelection({ kind: 'schema-line', schema: line.schema, lineNo: line.lineNo })
+    setMarkedLine({ ...line })
+  }
+
+  // Suche (from outside): a schema or PCR is opened like „Als Diagramm öffnen“; Lohnart, Operation and
+  // Fehlendes Objekt only change the Detailauswahl, the Diagrammwurzel stays.
+  const selectFound = (found: Selection) => {
+    if (found.kind === 'schema' || found.kind === 'pcr') {
+      openAsDiagram({ kind: found.kind, name: found.name })
+      return
+    }
+    selectDetail(found)
+    // A Fehlendes Objekt is an overview entry too: its group opens and the entry is marked.
+    if (found.kind === 'missing') setReveal(found)
+  }
+
+  // The overview marks the schema of a calling Schemazeile, as after „Als Diagramm öffnen“.
+  const overviewSelection: Selection | undefined =
+    markedLine && selection?.kind === 'schema-line' ? { kind: 'schema', name: selection.schema } : selection
+
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b px-3 sm:px-4">
-        <h1 className="text-base font-semibold text-primary">{de.app.name}</h1>
-        <span className="hidden text-xs text-muted-foreground md:inline">{de.app.tagline}</span>
-        <div className="ml-auto flex items-center gap-2">
+      <header className="relative flex h-12 shrink-0 items-center gap-3 border-b px-3 sm:px-4">
+        <h1 className="shrink-0 text-base font-semibold text-primary">{de.app.name}</h1>
+        <span className="hidden shrink-0 text-xs text-muted-foreground xl:inline">{de.app.tagline}</span>
+        <div className="flex min-w-0 flex-1 justify-end sm:justify-center">
+          <SearchBox key={searchKey} stand={stand} disabled={empty} onSelect={selectFound} />
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
           <FilePickerButton variant="outline" size="sm" onFiles={addFiles}>
             <Plus aria-hidden />
             <span className="sr-only sm:not-sr-only">{de.header.addFiles}</span>
@@ -93,6 +131,7 @@ export default function App() {
                 setRoot(undefined)
                 selectDetail(undefined)
                 setReveal(undefined)
+                setSearchKey((key) => key + 1)
                 clearExpansion()
                 reset()
               }}
@@ -107,7 +146,7 @@ export default function App() {
           {empty ? (
             <p className="text-xs text-muted-foreground">{de.shell.emptyNavigation}</p>
           ) : (
-            <OverviewTree stand={stand} selection={selection} onSelect={select} reveal={reveal} />
+            <OverviewTree stand={stand} selection={overviewSelection} onSelect={select} reveal={reveal} />
           )}
         </aside>
 
@@ -130,6 +169,7 @@ export default function App() {
               expanded={expansionOf(root)}
               onExpansionChange={changeExpansion}
               onSelect={selectDetail}
+              marked={root.kind === 'schema' && markedLine?.schema === root.name ? markedLine : undefined}
             />
           ) : (
             <p className="max-w-md text-center text-sm text-muted-foreground">{de.diagramPlaceholder}</p>
@@ -143,6 +183,7 @@ export default function App() {
             navigationCount={detail.navigationCount}
             onOpenAsDiagram={openAsDiagram}
             onJump={detail.jump}
+            onOpenSchemaLine={openSchemaLine}
             onBack={detail.canGoBack ? detail.back : undefined}
           />
         </aside>

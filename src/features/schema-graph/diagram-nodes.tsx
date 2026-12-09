@@ -1,5 +1,5 @@
 import { BaseEdge, Handle, Position, type EdgeProps, type NodeProps } from '@xyflow/react'
-import { Ban, ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, CircleOff, Diamond, Repeat, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Ban, ChevronDown, MapPin, ChevronRight, ChevronsDown, ChevronsUp, CircleOff, Diamond, Repeat, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
@@ -94,12 +94,14 @@ export function PcrNode({ data }: NodeProps<DiagramFlowNode>) {
 export function ProcessNode({ data }: NodeProps<DiagramFlowNode>) {
   const { node } = data
   const focus = useNodeFocus(node)
-  const label = nodeLabel(node, '')
+  const marked = useDiagramActions().marked === node.id
+  const label = markedLabel(nodeLabel(node, ''), marked)
   return (
     <div
       role="group"
       aria-label={label}
       title={label}
+      aria-current={marked || undefined}
       {...focus}
       className={cn(
         NODE_FOCUS_RING,
@@ -107,13 +109,25 @@ export function ProcessNode({ data }: NodeProps<DiagramFlowNode>) {
         node.flags.deactivated && 'border-dashed text-muted-foreground',
         node.flags.missing && 'border-warning',
         dimmed(node),
+        marked && MARKED,
       )}
     >
-      <LineContent node={node} />
+      <LineContent node={node} marked={marked} />
       <Handles />
     </div>
   )
 }
+
+/** Symbol plus text „markiert“ of the Markierte Schemazeile. */
+export function MarkedMarker() {
+  return <Marker icon={MapPin} text={de.diagramView.marked} className="font-medium text-primary" />
+}
+
+/** Highlight of the Markierte Schemazeile (with the marker „markiert“, not only colour). */
+export const MARKED = 'border-2 border-primary bg-accent text-accent-foreground'
+
+/** Accessible name and tooltip of a node, with „markiert“ for the Markierte Schemazeile. */
+const markedLabel = (label: string, marked: boolean) => (marked ? `${label}\n${de.diagramView.marked}` : label)
 
 /** Gedämpft below a deactivated call. */
 const dimmed = (node: { readonly flags: DiagramNode['flags'] }) =>
@@ -122,9 +136,9 @@ const dimmed = (node: { readonly flags: DiagramNode['flags'] }) =>
 /**
  * Content of a process or decision node: Aufklapp-Pfeil (only if expandable; the slot is
  * kept so the lines stay aligned), badge of the call target, the line with the target
- * highlighted in its type colour, markers for missing and recursive calls.
+ * highlighted in its type colour, markers for „markiert“, missing and recursive calls.
  */
-function LineContent({ node, icon }: { node: DiagramNode; icon?: ReactNode }) {
+function LineContent({ node, icon, marked = false }: { node: DiagramNode; icon?: ReactNode; marked?: boolean }) {
   const target = callTarget(node)
   const text = lineLabel(node.lines[0])
   // The target is printed in the parameters, after line number and function.
@@ -147,6 +161,7 @@ function LineContent({ node, icon }: { node: DiagramNode; icon?: ReactNode }) {
           </>
         )}
       </code>
+      {marked && <MarkedMarker />}
       <StatusMarkers flags={node.flags} />
       <NodeActions node={node} />
     </>
@@ -278,13 +293,15 @@ export function CommentNode({ data }: NodeProps<DiagramFlowNode>) {
 export function DecisionNode({ data }: NodeProps<DiagramFlowNode>) {
   const { node } = data
   const focus = useNodeFocus(node)
-  const label = nodeLabel(node, '')
+  const marked = useDiagramActions().marked === node.id
+  const label = markedLabel(nodeLabel(node, ''), marked)
   const unclosed = node.flags.unclosed
   return (
     <div
       role="group"
       aria-label={label}
       title={label}
+      aria-current={marked || undefined}
       {...focus}
       className={cn(
         NODE_FOCUS_RING,
@@ -293,9 +310,14 @@ export function DecisionNode({ data }: NodeProps<DiagramFlowNode>) {
         (unclosed || node.flags.missing) && 'border-warning',
         unclosed && 'border-dashed',
         dimmed(node),
+        marked && MARKED,
       )}
     >
-      <LineContent node={node} icon={<Diamond aria-hidden className="size-3.5 shrink-0 text-el-function" />} />
+      <LineContent
+        node={node}
+        marked={marked}
+        icon={<Diamond aria-hidden className="size-3.5 shrink-0 text-el-function" />}
+      />
       {unclosed && <UnclosedMarker className="ml-auto" />}
       <Handle type="target" position={Position.Top} isConnectable={false} className="invisible" />
       <Handle type="source" position={Position.Bottom} isConnectable={false} className="invisible" />

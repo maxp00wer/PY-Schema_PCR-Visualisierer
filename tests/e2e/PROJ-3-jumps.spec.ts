@@ -136,18 +136,22 @@ test('jumps change neither the Diagrammwurzel nor the selection in the overview'
   expect(await diagram(page).getByRole('group').allInnerTexts()).toEqual(groups)
 })
 
-test('a jumped-to PCR does not show the „aufgerufen aus“ of the previous selection', async ({ page }) => {
+test('a jumped-to PCR does not mark the Aufrufstellen of the previous selection', async ({ page }) => {
   await load(page)
   await diagram(page).getByRole('group', { name: /^002 PIT/ }).getByRole('button', { name: /aufklappen/ }).click()
   await diagram(page).getByRole('group', { name: /^ZB02/ }).click()
   await expect(heading(page)).toHaveText('ZB02')
-  await expect(details(page).getByRole('heading', { name: 'Aufgerufen aus ZB01' })).toBeVisible()
+  const callSites = details(page).getByRole('list', { name: 'Aufgerufen aus', exact: true })
+  const markedSites = callSites.getByRole('listitem').filter({ hasText: 'im Diagramm' })
+  await expect(markedSites).not.toHaveCount(0)
 
   await ref(page, 'ZB03').click()
   await expect(heading(page)).toHaveText('ZB03')
-  await expect(details(page).getByRole('heading', { name: /Aufgerufen aus/ })).toHaveCount(0)
+  await expect(callSites).toBeVisible()
+  await expect(markedSites).toHaveCount(0)
   await back(page).click()
-  await expect(details(page).getByRole('heading', { name: 'Aufgerufen aus ZB01' })).toBeVisible()
+  await expect(heading(page)).toHaveText('ZB02')
+  await expect(markedSites).not.toHaveCount(0)
 })
 
 async function jumpTwice(page: Page) {
@@ -198,8 +202,10 @@ test('„Als Diagramm öffnen“, adding an export and „Neu beginnen“ clear 
   await page.getByRole('button', { name: 'Datei hinzufügen', exact: true }).click()
   await (await chooser).setFiles(fixture('realistic.fixed.txt'))
   await expect(back(page)).toHaveCount(0)
-  await expect(heading(page)).toHaveText('ZB02')
+  // What was shown stays (PROJ-4: an open Lohnart shows the new Stand).
+  await expect(heading(page)).toHaveText('ZB04')
 
+  await showPcr(page, 'ZB02')
   await jumpTwice(page)
   await page.getByRole('button', { name: 'Neu beginnen' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Neu beginnen' }).click()

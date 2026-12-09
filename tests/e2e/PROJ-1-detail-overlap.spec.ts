@@ -124,14 +124,14 @@ async function checkAllLists(page: Page, fileName: string, viewport?: { width: n
   await expect(diagram(page)).toBeVisible()
   await diagram(page).getByRole('group', { name: /^ZP61/ }).first().click()
   await expect(details(page).getByRole('heading', { name: 'ZP61' })).toBeVisible()
-  await expectRowLayout(details(page).getByRole('list', { name: 'Aufgerufen aus ZP60' }), fileName)
+  await expectRowLayout(details(page).getByRole('list', { name: 'Aufgerufen aus' }), fileName)
 
   // Missing object: callers from schema lines (one deactivated, with tag) and from a PCR line.
   await expandGroup(page, 'Fehlend')
   for (const name of [/ZP68/, /ZP69/]) {
     await groupItem(page, name).first().click()
     await expect(details(page).getByText('Fehlt im Stand')).toBeVisible()
-    await expectRowLayout(details(page).getByRole('list', { name: 'Aufrufer' }), fileName)
+    await expectRowLayout(details(page).getByRole('list', { name: 'Aufgerufen aus' }), fileName)
   }
 }
 
