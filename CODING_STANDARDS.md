@@ -7,3 +7,7 @@ Regeln für das Review (`/code-review`). Jede Regel braucht ein Urteil; was sich
 **Ableitungen einmal je Objekt, nicht je Druck.** RPDASC00 druckt ein Unterschema oder eine PCR bei jedem Aufruf neu: Im echten D000 stehen 122.574 gedruckte PCR-Zeilen für 7.677 eindeutige. Alles, was aus einem Objekt abgeleitet wird (Entscheidungsbaum, Klammern, Querverweis-Index, Aufrufe), entsteht einmal auf dem zusammengeführten Objekt bzw. Stand. Prüfen: Läuft die neue Ableitung in einer Funktion, die je gedrucktem Block aufgerufen wird, und wird das Ergebnis beim Zusammenführen wieder verworfen?
 
 **Leistung an echten Mengen messen.** Ein neuer oder geänderter Importschritt nennt im PR die Zeit von `npm run accept:real` für D000 vorher und nachher. Der synthetische Leistungstest bildet die Nachdrucke nicht vollständig ab.
+
+## Abnahme mit echten Daten (`scripts/accept-real-ui/`)
+
+**Neue Ansicht, neuer Eintrag im Plan.** Eine Ansicht kommt neu hinzu oder zeigt künftig andere Inhalte, zum Beispiel eine neue Detailansicht, ein neuer Abschnitt der Detailspalte oder eine neue Darstellung im Diagramm. Dann ergänzt derselbe PR `planViews` in `scripts/accept-real-ui/plan.ts` um diese Ansicht. Gezeigt wird das Objekt, das sie im Export am stärksten belastet, etwa das mit den meisten Zeilen oder Fundstellen. Sonst prüft `npm run accept:real:ui` die neue Ansicht nicht mit echten Exporten. Prüfen: Rendert der Diff eine neue Ansicht, und fehlt ihr ein Eintrag in `planViews`?
