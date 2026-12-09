@@ -3,8 +3,8 @@
  *
  * Lädt jede Datei in `fixtures/private/` (gitignored, nie committen) einzeln in die laufende
  * App und macht Screenshots fester Ansichten, je hell und dunkel in 1440 und 375 px Breite.
- * Welche Schema/PCR eine Ansicht zeigt, kommt aus dem Stand des Imports (plan.ts); angesteuert
- * wird über die Oberfläche. Die Bilder landen in `accept-screenshots/` (gitignored), die Pfade
+ * Welches Objekt eine Ansicht zeigt, kommt aus dem Stand des Imports (plan.ts); angesteuert
+ * wird über die Oberfläche (Übersicht oder Suche). Die Bilder landen in `accept-screenshots/` (gitignored), die Pfade
  * stehen am Ende des Laufs. Nach jedem Bild sucht die Überlauf- und Überlagerungserkennung (layout.ts)
  * nach Text, der über seinen Platz läuft; Treffer werden aufgelistet, lassen den Lauf aber nicht
  * scheitern. Die Bilder bewertet der Mensch.
@@ -12,7 +12,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
 import { privateExports, SCREENSHOT_DIR } from '../paths'
@@ -20,6 +20,7 @@ import { findLayoutProblems, summarizeLayoutProblems } from './layout'
 import { planViews, screenshotFile, THEMES, VIEW_LABELS, WIDTHS, type ViewId, type ViewPlan } from './plan'
 import {
   choose,
+  chooseHit,
   details,
   diagnosesList,
   diagram,
@@ -65,6 +66,11 @@ async function show(page: Page, plan: ViewPlan): Promise<Locator> {
       await choose(page, 'PCRs', plan.pcr)
       await expectReadable(page)
       return details(page)
+    case 'operation-pcrs': {
+      const column = await chooseHit(page, 'Operationen', plan.operation)
+      await expect(column.getByTitle('Operation', { exact: true })).toHaveText('OP')
+      return column
+    }
   }
 }
 

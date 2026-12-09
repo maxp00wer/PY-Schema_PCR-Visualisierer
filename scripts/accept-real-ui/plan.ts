@@ -15,6 +15,7 @@ export type ViewId =
   | 'pcr-call-tree'
   | 'diagnoses'
   | 'pcr-esg-branches'
+  | 'operation-pcrs'
 
 /** How a view is called in the console output and in screenshot file names (German, like the UI). */
 export const VIEW_LABELS: Record<ViewId, string> = {
@@ -25,6 +26,7 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   'pcr-call-tree': 'pcr-aufrufbaum',
   diagnoses: 'diagnosen',
   'pcr-esg-branches': 'pcr-esg-zweige',
+  'operation-pcrs': 'operation-pcrs',
 }
 
 export type ViewPlan =
@@ -32,6 +34,7 @@ export type ViewPlan =
   | { readonly view: 'main-schema-expanded' | 'schema-details'; readonly schema: string }
   | { readonly view: 'pcr-details' | 'pcr-call-tree' | 'pcr-esg-branches'; readonly pcr: string }
   | { readonly view: 'diagnoses' }
+  | { readonly view: 'operation-pcrs'; readonly operation: string }
   | { readonly view: ViewId; readonly skipped: string }
 
 export const THEMES: readonly Theme[] = ['light', 'dark']
@@ -64,12 +67,13 @@ function isHigher(a: Score, b: Score): boolean {
 }
 
 /**
- * The seven views of an export, in the order they are taken: Start nach dem Import, erstes
+ * The views of an export, in the order they are taken: Start nach dem Import, erstes
  * Hauptschema eine Ebene aufgeklappt, Detailspalte des Schemas mit den meisten Zeilen,
  * Detailspalte der PCR mit den meisten Zeilen, PCR-Aufrufbaum der PCR mit den meisten
  * PCR-Aufrufen, Diagnosen, Detailspalte der PCR mit den meisten ESG-Zweigen (only PCRs with at
  * least two count; ties: most lines, then order of the Stand; may be the same PCR as
- * „pcr-details“). A view the export has nothing for is skipped with a reason.
+ * „pcr-details“), Operations-Detail der Operation in den meisten PCRs (Querverweis-Index; ties:
+ * most lines, then order of the index). A view the export has nothing for is skipped with a reason.
  */
 export function planViews(stand: Stand): ViewPlan[] {
   const main = stand.mainSchemas.at(0)
@@ -80,6 +84,10 @@ export function planViews(stand: Stand): ViewPlan[] {
   const branched = firstWithHighestScore(stand.pcrs.values(), (p) =>
     p.branches.length >= 2 ? [p.branches.length, p.lines.length] : [0, 0],
   )?.name
+  const operation = firstWithHighestScore(stand.index.operations, ([, hits]) => [
+    new Set(hits.map((hit) => hit.pcr)).size,
+    hits.length,
+  ])?.[0]
 
   return [
     { view: 'start' },
@@ -91,6 +99,9 @@ export function planViews(stand: Stand): ViewPlan[] {
     branched
       ? { view: 'pcr-esg-branches', pcr: branched }
       : { view: 'pcr-esg-branches', skipped: 'keine PCR mit mehreren ESG-Zweigen' },
+    operation
+      ? { view: 'operation-pcrs', operation }
+      : { view: 'operation-pcrs', skipped: 'keine Operation im Export' },
   ]
 }
 
