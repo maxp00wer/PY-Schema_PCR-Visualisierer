@@ -30,6 +30,7 @@ import {
   loadExport,
   main,
   search,
+  SEARCH_GROUP_OF,
   setTheme,
   showDiagnoses,
   waitForToasts,
@@ -80,7 +81,7 @@ async function show(page: Page, plan: ViewPlan): Promise<Locator> {
       return column
     }
     case 'called-from': {
-      const column = await chooseHit(page, plan.kind === 'schema' ? 'Schemen' : 'PCRs', plan.name)
+      const column = await chooseHit(page, SEARCH_GROUP_OF[plan.kind], plan.name)
       const heading = column.getByRole('heading', { name: 'Aufgerufen aus', level: 3 })
       await expect(column.getByRole('list', { name: 'Aufgerufen aus' })).toBeVisible()
       await heading.scrollIntoViewIfNeeded()

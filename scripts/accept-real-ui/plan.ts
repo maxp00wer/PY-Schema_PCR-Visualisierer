@@ -85,9 +85,10 @@ function isHigher(a: Score, b: Score): boolean {
  * „pcr-details“), Lohnarten-Detail der Lohnart mit den meisten Fundstellen (Querverweis-Index; ties:
  * order of the index), Operations-Detail der Operation in den meisten PCRs (Querverweis-Index; ties:
  * most lines, then order of the index), „Aufgerufen aus“ of the schema, PCR or Fehlendes Objekt
- * with the most direct call sites (Querverweis-Index; ties: order of the index), offene Trefferliste
- * der Suche nach dem Namen der Operation (last, the open search would cover the views after it). A
- * view the export has nothing for is skipped with a reason.
+ * with the most direct call sites (Querverweis-Index; ties: order of the index, a schema and a PCR
+ * of the same name by their first call site), offene Trefferliste der Suche nach dem Namen der
+ * Operation (last, the open search would cover the views after it). A view the export has nothing
+ * for is skipped with a reason.
  */
 export function planViews(stand: Stand): ViewPlan[] {
   const main = stand.mainSchemas.at(0)
@@ -128,12 +129,16 @@ export function planViews(stand: Stand): ViewPlan[] {
   ]
 }
 
-/** Every called schema and PCR with its number of direct call sites, in the order of the index. */
+/**
+ * Every called schema and PCR with its number of direct call sites, in the order of the index.
+ * The index is keyed by name only: a schema and a PCR of the same name come in the order of
+ * their first call site.
+ */
 function* calledObjects(stand: Stand) {
   for (const [name, hits] of stand.index.calls)
-    for (const kind of ['schema', 'pcr'] as const) {
+    for (const kind of new Set(hits.map((hit) => hit.to.kind))) {
       const calls = hits.filter((hit) => hit.to.kind === kind)
-      if (calls.length > 0) yield { kind, name, missing: calls[0].missing, calls: calls.length }
+      yield { kind, name, missing: calls[0].missing, calls: calls.length }
     }
 }
 

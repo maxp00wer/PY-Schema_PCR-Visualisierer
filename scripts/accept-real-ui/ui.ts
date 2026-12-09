@@ -66,10 +66,26 @@ export async function choose(page: Page, group: 'Exporte' | 'Schemen' | 'PCRs', 
 }
 
 /** Gruppe der Suchtrefferliste, as the hit list names it. */
-export type SearchGroup = 'Schemen' | 'PCRs' | 'Lohnarten' | 'Operationen'
+export type SearchGroupLabel = 'Schemen' | 'PCRs' | 'Lohnarten' | 'Operationen'
 
-export const searchBox = (page: Page) => page.getByRole('banner').getByRole('combobox', { name: 'Suche' })
-export const searchResults = (page: Page) => page.getByRole('listbox', { name: 'Suchtreffer' })
+/**
+ * The Gruppe of the hit list a schema or PCR is in, by its `ObjectKind` (spelled out: the e2e
+ * tests import this file without the `@/` alias).
+ */
+export const SEARCH_GROUP_OF: Record<'schema' | 'pcr', SearchGroupLabel> = { schema: 'Schemen', pcr: 'PCRs' }
+
+const searchBox = (page: Page) => page.getByRole('banner').getByRole('combobox', { name: 'Suche' })
+const searchResults = (page: Page) => page.getByRole('listbox', { name: 'Suchtreffer' })
+
+/**
+ * Accessible name of the hit of exactly this name: the hit list labels a hit „badge name text“.
+ * The accessible name has its white space collapsed and trimmed, so the name (raw text for an
+ * unknown operation) is matched the same way; regex special characters count literally.
+ */
+export function hitOptionName(name: string): RegExp {
+  const words = name.trim().split(/\s+/).map(escape)
+  return new RegExp(`^\\S+ ${words.join(' ')}( |$)`)
+}
 
 /**
  * Opens the search as a person does (Strg+K; below 640 px the Lupe „Suche öffnen“), types the
@@ -97,10 +113,10 @@ export async function closeSearch(page: Page) {
  * Searches the name and chooses its hit in the group (the hit list labels a hit „badge name
  * text“; the exact name ranks first). Returns the Detailspalte, which then shows the object.
  */
-export async function chooseHit(page: Page, group: SearchGroup, name: string) {
+export async function chooseHit(page: Page, group: SearchGroupLabel, name: string) {
   const hit = (await search(page, name))
     .getByRole('group', { name: group, exact: true })
-    .getByRole('option', { name: new RegExp(`^\\S+ ${escape(name)}( |$)`) })
+    .getByRole('option', { name: hitOptionName(name) })
     .first()
   await hit.click()
   await expect(searchResults(page)).toHaveCount(0)
