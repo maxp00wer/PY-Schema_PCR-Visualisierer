@@ -17,7 +17,7 @@ export type ViewId =
   | 'pcr-esg-branches'
   | 'wage-type-hits'
   | 'operation-pcrs'
-  | 'aufgerufen-aus'
+  | 'called-from'
 
 /** How a view is called in the console output and in screenshot file names (German, like the UI). */
 export const VIEW_LABELS: Record<ViewId, string> = {
@@ -30,7 +30,7 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   'pcr-esg-branches': 'pcr-esg-zweige',
   'wage-type-hits': 'lohnart-fundstellen',
   'operation-pcrs': 'operation-pcrs',
-  'aufgerufen-aus': 'aufgerufen-aus',
+  'called-from': 'aufgerufen-aus',
 }
 
 export type ViewPlan =
@@ -41,7 +41,7 @@ export type ViewPlan =
   | { readonly view: 'wage-type-hits'; readonly wageType: string }
   | { readonly view: 'operation-pcrs'; readonly operation: string }
   /** Schema or PCR whose „Aufgerufen aus“ is shown; `missing`: a Fehlendes Objekt. */
-  | { readonly view: 'aufgerufen-aus'; readonly kind: ObjectKind; readonly name: string; readonly missing: boolean }
+  | { readonly view: 'called-from'; readonly kind: ObjectKind; readonly name: string; readonly missing: boolean }
   | { readonly view: ViewId; readonly skipped: string }
 
 export const THEMES: readonly Theme[] = ['light', 'dark']
@@ -118,8 +118,8 @@ export function planViews(stand: Stand): ViewPlan[] {
       ? { view: 'operation-pcrs', operation }
       : { view: 'operation-pcrs', skipped: 'keine Operation im Export' },
     called
-      ? { view: 'aufgerufen-aus', kind: called.kind, name: called.name, missing: called.missing }
-      : { view: 'aufgerufen-aus', skipped: 'kein Aufruf im Export' },
+      ? { view: 'called-from', kind: called.kind, name: called.name, missing: called.missing }
+      : { view: 'called-from', skipped: 'kein Aufruf im Export' },
   ]
 }
 

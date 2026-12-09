@@ -38,7 +38,7 @@ describe('planViews', () => {
       // diagram has no Lohnart in the index; its pick is tested with xref-search below.
       { view: 'wage-type-hits', skipped: 'keine Lohnart im Export' },
       { view: 'operation-pcrs', operation: 'ADDWT' },
-      { view: 'aufgerufen-aus', kind: 'pcr', name: 'ZDP5', missing: false },
+      { view: 'called-from', kind: 'pcr', name: 'ZDP5', missing: false },
     ])
   })
 
@@ -59,7 +59,7 @@ describe('planViews', () => {
       { view: 'pcr-esg-branches', skipped: 'keine PCR mit mehreren ESG-Zweigen' },
       { view: 'wage-type-hits', skipped: 'keine Lohnart im Export' },
       { view: 'operation-pcrs', skipped: 'keine Operation im Export' },
-      { view: 'aufgerufen-aus', skipped: 'kein Aufruf im Export' },
+      { view: 'called-from', skipped: 'kein Aufruf im Export' },
     ])
   })
 
@@ -144,13 +144,13 @@ describe('planViews', () => {
     expect(operationView(order)).toEqual({ view: 'operation-pcrs', operation: 'ELIMI' })
   })
 
-  const calledFromView = (stand: ReturnType<typeof exportOf>) => planViews(stand).find((p) => p.view === 'aufgerufen-aus')
+  const calledFromView = (stand: ReturnType<typeof exportOf>) => planViews(stand).find((p) => p.view === 'called-from')
 
   test('the object with the most direct call sites gets „Aufgerufen aus“, also a Fehlendes Objekt', () => {
     // xref-search: only ZX20 (a schema) is called twice.
-    expect(calledFromView(fixture('xref-search.fixed.txt'))).toEqual({ view: 'aufgerufen-aus', kind: 'schema', name: 'ZX20', missing: false })
+    expect(calledFromView(fixture('xref-search.fixed.txt'))).toEqual({ view: 'called-from', kind: 'schema', name: 'ZX20', missing: false })
     // pcr-calls: ZP69 is called twice and is in no export.
-    expect(calledFromView(fixture('pcr-calls.fixed.txt'))).toEqual({ view: 'aufgerufen-aus', kind: 'pcr', name: 'ZP69', missing: true })
+    expect(calledFromView(fixture('pcr-calls.fixed.txt'))).toEqual({ view: 'called-from', kind: 'pcr', name: 'ZP69', missing: true })
   })
 
   test('on equal call sites the object that comes first in the index wins', () => {
@@ -160,7 +160,7 @@ describe('planViews', () => {
       'ZTT0 003 PIT   ZT01 GEN                ZT01 zweimal',
       'ZTT0 004 PIT   ZT02 GEN                ZT02 zweimal',
     )
-    expect(calledFromView(stand)).toEqual({ view: 'aufgerufen-aus', kind: 'pcr', name: 'ZT02', missing: true })
+    expect(calledFromView(stand)).toEqual({ view: 'called-from', kind: 'pcr', name: 'ZT02', missing: true })
   })
 })
 
@@ -177,6 +177,6 @@ describe('screenshotFile', () => {
     expect(screenshotFile('D000.txt', 'pcr-esg-branches', 'dark', 375)).toBe('D000__pcr-esg-zweige__dunkel__375px.png')
     expect(screenshotFile('D000.txt', 'wage-type-hits', 'dark', 1440)).toBe('D000__lohnart-fundstellen__dunkel__1440px.png')
     expect(screenshotFile('D000.txt', 'operation-pcrs', 'light', 375)).toBe('D000__operation-pcrs__hell__375px.png')
-    expect(screenshotFile('D000.txt', 'aufgerufen-aus', 'dark', 1440)).toBe('D000__aufgerufen-aus__dunkel__1440px.png')
+    expect(screenshotFile('D000.txt', 'called-from', 'dark', 1440)).toBe('D000__aufgerufen-aus__dunkel__1440px.png')
   })
 })
