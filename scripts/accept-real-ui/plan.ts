@@ -15,6 +15,7 @@ export type ViewId =
   | 'pcr-call-tree'
   | 'diagnoses'
   | 'pcr-esg-branches'
+  | 'wage-type-hits'
   | 'operation-pcrs'
 
 /** How a view is called in the console output and in screenshot file names (German, like the UI). */
@@ -26,6 +27,7 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   'pcr-call-tree': 'pcr-aufrufbaum',
   diagnoses: 'diagnosen',
   'pcr-esg-branches': 'pcr-esg-zweige',
+  'wage-type-hits': 'lohnart-fundstellen',
   'operation-pcrs': 'operation-pcrs',
 }
 
@@ -34,6 +36,7 @@ export type ViewPlan =
   | { readonly view: 'main-schema-expanded' | 'schema-details'; readonly schema: string }
   | { readonly view: 'pcr-details' | 'pcr-call-tree' | 'pcr-esg-branches'; readonly pcr: string }
   | { readonly view: 'diagnoses' }
+  | { readonly view: 'wage-type-hits'; readonly wageType: string }
   | { readonly view: 'operation-pcrs'; readonly operation: string }
   | { readonly view: ViewId; readonly skipped: string }
 
@@ -72,7 +75,8 @@ function isHigher(a: Score, b: Score): boolean {
  * Detailspalte der PCR mit den meisten Zeilen, PCR-Aufrufbaum der PCR mit den meisten
  * PCR-Aufrufen, Diagnosen, Detailspalte der PCR mit den meisten ESG-Zweigen (only PCRs with at
  * least two count; ties: most lines, then order of the Stand; may be the same PCR as
- * „pcr-details“), Operations-Detail der Operation in den meisten PCRs (Querverweis-Index; ties:
+ * „pcr-details“), Lohnarten-Detail der Lohnart mit den meisten Fundstellen (Querverweis-Index; ties:
+ * order of the index), Operations-Detail der Operation in den meisten PCRs (Querverweis-Index; ties:
  * most lines, then order of the index). A view the export has nothing for is skipped with a reason.
  */
 export function planViews(stand: Stand): ViewPlan[] {
@@ -84,6 +88,7 @@ export function planViews(stand: Stand): ViewPlan[] {
   const branched = firstWithHighestScore(stand.pcrs.values(), (p) =>
     p.branches.length >= 2 ? [p.branches.length, p.lines.length] : [0, 0],
   )?.name
+  const wageType = firstWithHighestScore(stand.index.wageTypes, ([, hits]) => [hits.length])?.[0]
   const operation = firstWithHighestScore(stand.index.operations, ([, hits]) => [
     new Set(hits.map((hit) => hit.pcr)).size,
     hits.length,
@@ -99,6 +104,9 @@ export function planViews(stand: Stand): ViewPlan[] {
     branched
       ? { view: 'pcr-esg-branches', pcr: branched }
       : { view: 'pcr-esg-branches', skipped: 'keine PCR mit mehreren ESG-Zweigen' },
+    wageType
+      ? { view: 'wage-type-hits', wageType }
+      : { view: 'wage-type-hits', skipped: 'keine Lohnart im Export' },
     operation
       ? { view: 'operation-pcrs', operation }
       : { view: 'operation-pcrs', skipped: 'keine Operation im Export' },

@@ -66,6 +66,12 @@ async function show(page: Page, plan: ViewPlan): Promise<Locator> {
       await choose(page, 'PCRs', plan.pcr)
       await expectReadable(page)
       return details(page)
+    case 'wage-type-hits': {
+      const column = await chooseHit(page, 'Lohnarten', plan.wageType)
+      for (const section of ['Verarbeitet', 'Erzeugt'])
+        await expect(column.getByRole('heading', { level: 3, name: section, exact: true })).toBeVisible()
+      return column
+    }
     case 'operation-pcrs': {
       const column = await chooseHit(page, 'Operationen', plan.operation)
       await expect(column.getByTitle('Operation', { exact: true })).toHaveText('OP')
