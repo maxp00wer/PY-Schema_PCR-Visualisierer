@@ -79,6 +79,14 @@ async function show(page: Page, plan: ViewPlan): Promise<Locator> {
       await expect(column.getByTitle('Operation', { exact: true })).toHaveText('OP')
       return column
     }
+    case 'called-from': {
+      const column = await chooseHit(page, plan.kind === 'schema' ? 'Schemen' : 'PCRs', plan.name)
+      const heading = column.getByRole('heading', { name: 'Aufgerufen aus', level: 3 })
+      await expect(column.getByRole('list', { name: 'Aufgerufen aus' })).toBeVisible()
+      await heading.scrollIntoViewIfNeeded()
+      // The Abschnitt: heading and list of the Aufrufstellen.
+      return heading.locator('xpath=..')
+    }
     case 'search-hits': {
       const list = await search(page, plan.text)
       await expect(list.getByRole('option').first()).toBeVisible()

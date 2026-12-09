@@ -2,7 +2,7 @@
  * Plan of `npm run accept:real:ui`: which views are taken of an export and under which file
  * name. Reads only the Stand from the import (ADR 0001), the browser then drives the UI there.
  */
-import type { Stand } from '@/model'
+import type { ObjectKind, Stand } from '@/model'
 import { isPcrToPcr } from '../accept-real/calls'
 import { countBy } from '../accept-real/count'
 import type { Theme } from './ui'
@@ -17,6 +17,7 @@ export type ViewId =
   | 'pcr-esg-branches'
   | 'wage-type-hits'
   | 'operation-pcrs'
+  | 'called-from'
   | 'search-hits'
 
 /** How a view is called in the console output and in screenshot file names (German, like the UI). */
@@ -30,6 +31,7 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   'pcr-esg-branches': 'pcr-esg-zweige',
   'wage-type-hits': 'lohnart-fundstellen',
   'operation-pcrs': 'operation-pcrs',
+  'called-from': 'aufgerufen-aus',
   'search-hits': 'suchtreffer',
 }
 
@@ -40,6 +42,8 @@ export type ViewPlan =
   | { readonly view: 'diagnoses' }
   | { readonly view: 'wage-type-hits'; readonly wageType: string }
   | { readonly view: 'operation-pcrs'; readonly operation: string }
+  /** Schema or PCR whose „Aufgerufen aus“ is shown; `missing`: a Fehlendes Objekt. */
+  | { readonly view: 'called-from'; readonly kind: ObjectKind; readonly name: string; readonly missing: boolean }
   | { readonly view: 'search-hits'; readonly text: string }
   | { readonly view: ViewId; readonly skipped: string }
 
@@ -80,8 +84,10 @@ function isHigher(a: Score, b: Score): boolean {
  * least two count; ties: most lines, then order of the Stand; may be the same PCR as
  * „pcr-details“), Lohnarten-Detail der Lohnart mit den meisten Fundstellen (Querverweis-Index; ties:
  * order of the index), Operations-Detail der Operation in den meisten PCRs (Querverweis-Index; ties:
- * most lines, then order of the index), offene Trefferliste der Suche nach dem Namen dieser Operation
- * (last, the open search would cover the views after it). A view the export has nothing for is skipped with a reason.
+ * most lines, then order of the index), „Aufgerufen aus“ of the schema, PCR or Fehlendes Objekt
+ * with the most direct call sites (Querverweis-Index; ties: order of the index), offene Trefferliste
+ * der Suche nach dem Namen der Operation (last, the open search would cover the views after it). A
+ * view the export has nothing for is skipped with a reason.
  */
 export function planViews(stand: Stand): ViewPlan[] {
   const main = stand.mainSchemas.at(0)
@@ -97,6 +103,7 @@ export function planViews(stand: Stand): ViewPlan[] {
     new Set(hits.map((hit) => hit.pcr)).size,
     hits.length,
   ])?.[0]
+  const called = firstWithHighestScore(calledObjects(stand), (o) => [o.calls])
 
   return [
     { view: 'start' },
@@ -114,8 +121,20 @@ export function planViews(stand: Stand): ViewPlan[] {
     operation
       ? { view: 'operation-pcrs', operation }
       : { view: 'operation-pcrs', skipped: 'keine Operation im Export' },
+    called
+      ? { view: 'called-from', kind: called.kind, name: called.name, missing: called.missing }
+      : { view: 'called-from', skipped: 'kein Aufruf im Export' },
     operation ? { view: 'search-hits', text: operation } : { view: 'search-hits', skipped: 'keine Operation zum Suchen' },
   ]
+}
+
+/** Every called schema and PCR with its number of direct call sites, in the order of the index. */
+function* calledObjects(stand: Stand) {
+  for (const [name, hits] of stand.index.calls)
+    for (const kind of ['schema', 'pcr'] as const) {
+      const calls = hits.filter((hit) => hit.to.kind === kind)
+      if (calls.length > 0) yield { kind, name, missing: calls[0].missing, calls: calls.length }
+    }
 }
 
 const THEME_NAMES: Record<Theme, string> = { light: 'hell', dark: 'dunkel' }
