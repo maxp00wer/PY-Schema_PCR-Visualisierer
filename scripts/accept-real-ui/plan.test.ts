@@ -36,6 +36,7 @@ describe('planViews', () => {
       { view: 'diagnoses' },
       { view: 'pcr-esg-branches', pcr: 'ZDP2' },
       { view: 'operation-pcrs', operation: 'ADDWT' },
+      { view: 'aufgerufen-aus', kind: 'pcr', name: 'ZDP5', missing: false },
     ])
   })
 
@@ -55,6 +56,7 @@ describe('planViews', () => {
       { view: 'diagnoses', skipped: 'keine Diagnosen' },
       { view: 'pcr-esg-branches', skipped: 'keine PCR mit mehreren ESG-Zweigen' },
       { view: 'operation-pcrs', skipped: 'keine Operation im Export' },
+      { view: 'aufgerufen-aus', skipped: 'kein Aufruf im Export' },
     ])
   })
 
@@ -122,6 +124,25 @@ describe('planViews', () => {
     const order = exportOf('ZTT0 001 PIT   ZT01 GEN                Gleichstand', 'ZT01*****          ELIMI *   ADDWT *')
     expect(operationView(order)).toEqual({ view: 'operation-pcrs', operation: 'ELIMI' })
   })
+
+  const calledFromView = (stand: ReturnType<typeof exportOf>) => planViews(stand).find((p) => p.view === 'aufgerufen-aus')
+
+  test('the object with the most direct call sites gets „Aufgerufen aus“, also a Fehlendes Objekt', () => {
+    // xref-search: only ZX20 (a schema) is called twice.
+    expect(calledFromView(fixture('xref-search.fixed.txt'))).toEqual({ view: 'aufgerufen-aus', kind: 'schema', name: 'ZX20', missing: false })
+    // pcr-calls: ZP69 is called twice and is in no export.
+    expect(calledFromView(fixture('pcr-calls.fixed.txt'))).toEqual({ view: 'aufgerufen-aus', kind: 'pcr', name: 'ZP69', missing: true })
+  })
+
+  test('on equal call sites the object that comes first in the index wins', () => {
+    const stand = exportOf(
+      'ZTT0 001 PIT   ZT02 GEN                ZT02 einmal',
+      'ZTT0 002 PIT   ZT01 GEN                ZT01 zweimal',
+      'ZTT0 003 PIT   ZT01 GEN                ZT01 zweimal',
+      'ZTT0 004 PIT   ZT02 GEN                ZT02 zweimal',
+    )
+    expect(calledFromView(stand)).toEqual({ view: 'aufgerufen-aus', kind: 'pcr', name: 'ZT02', missing: true })
+  })
 })
 
 describe('screenshotFile', () => {
@@ -136,5 +157,6 @@ describe('screenshotFile', () => {
     expect(screenshotFile('D000.txt', 'pcr-call-tree', 'light', 1440)).toBe('D000__pcr-aufrufbaum__hell__1440px.png')
     expect(screenshotFile('D000.txt', 'pcr-esg-branches', 'dark', 375)).toBe('D000__pcr-esg-zweige__dunkel__375px.png')
     expect(screenshotFile('D000.txt', 'operation-pcrs', 'light', 375)).toBe('D000__operation-pcrs__hell__375px.png')
+    expect(screenshotFile('D000.txt', 'aufgerufen-aus', 'dark', 1440)).toBe('D000__aufgerufen-aus__dunkel__1440px.png')
   })
 })

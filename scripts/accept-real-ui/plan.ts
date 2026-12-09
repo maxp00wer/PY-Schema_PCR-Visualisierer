@@ -2,7 +2,7 @@
  * Plan of `npm run accept:real:ui`: which views are taken of an export and under which file
  * name. Reads only the Stand from the import (ADR 0001), the browser then drives the UI there.
  */
-import type { Stand } from '@/model'
+import type { ObjectKind, Stand } from '@/model'
 import { isPcrToPcr } from '../accept-real/calls'
 import { countBy } from '../accept-real/count'
 import type { Theme } from './ui'
@@ -16,6 +16,7 @@ export type ViewId =
   | 'diagnoses'
   | 'pcr-esg-branches'
   | 'operation-pcrs'
+  | 'aufgerufen-aus'
 
 /** How a view is called in the console output and in screenshot file names (German, like the UI). */
 export const VIEW_LABELS: Record<ViewId, string> = {
@@ -27,6 +28,7 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   diagnoses: 'diagnosen',
   'pcr-esg-branches': 'pcr-esg-zweige',
   'operation-pcrs': 'operation-pcrs',
+  'aufgerufen-aus': 'aufgerufen-aus',
 }
 
 export type ViewPlan =
@@ -35,6 +37,8 @@ export type ViewPlan =
   | { readonly view: 'pcr-details' | 'pcr-call-tree' | 'pcr-esg-branches'; readonly pcr: string }
   | { readonly view: 'diagnoses' }
   | { readonly view: 'operation-pcrs'; readonly operation: string }
+  /** Schema or PCR whose „Aufgerufen aus“ is shown; `missing`: a Fehlendes Objekt. */
+  | { readonly view: 'aufgerufen-aus'; readonly kind: ObjectKind; readonly name: string; readonly missing: boolean }
   | { readonly view: ViewId; readonly skipped: string }
 
 export const THEMES: readonly Theme[] = ['light', 'dark']
@@ -73,7 +77,8 @@ function isHigher(a: Score, b: Score): boolean {
  * PCR-Aufrufen, Diagnosen, Detailspalte der PCR mit den meisten ESG-Zweigen (only PCRs with at
  * least two count; ties: most lines, then order of the Stand; may be the same PCR as
  * „pcr-details“), Operations-Detail der Operation in den meisten PCRs (Querverweis-Index; ties:
- * most lines, then order of the index). A view the export has nothing for is skipped with a reason.
+ * most lines, then order of the index), „Aufgerufen aus“ of the schema, PCR or Fehlendes Objekt
+ * with the most direct call sites (Querverweis-Index; ties: order of the index). A view the export has nothing for is skipped with a reason.
  */
 export function planViews(stand: Stand): ViewPlan[] {
   const main = stand.mainSchemas.at(0)
@@ -88,6 +93,7 @@ export function planViews(stand: Stand): ViewPlan[] {
     new Set(hits.map((hit) => hit.pcr)).size,
     hits.length,
   ])?.[0]
+  const called = firstWithHighestScore(calledObjects(stand), (o) => [o.calls])
 
   return [
     { view: 'start' },
@@ -102,7 +108,19 @@ export function planViews(stand: Stand): ViewPlan[] {
     operation
       ? { view: 'operation-pcrs', operation }
       : { view: 'operation-pcrs', skipped: 'keine Operation im Export' },
+    called
+      ? { view: 'aufgerufen-aus', kind: called.kind, name: called.name, missing: called.missing }
+      : { view: 'aufgerufen-aus', skipped: 'kein Aufruf im Export' },
   ]
+}
+
+/** Every called schema and PCR with its number of direct call sites, in the order of the index. */
+function* calledObjects(stand: Stand) {
+  for (const [name, hits] of stand.index.calls)
+    for (const kind of ['schema', 'pcr'] as const) {
+      const calls = hits.filter((hit) => hit.to.kind === kind)
+      if (calls.length > 0) yield { kind, name, missing: calls[0].missing, calls: calls.length }
+    }
 }
 
 const THEME_NAMES: Record<Theme, string> = { light: 'hell', dark: 'dunkel' }
