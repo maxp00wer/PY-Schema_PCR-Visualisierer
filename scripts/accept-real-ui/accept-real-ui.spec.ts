@@ -21,6 +21,7 @@ import { planViews, screenshotFile, THEMES, VIEW_LABELS, WIDTHS, type ViewId, ty
 import {
   choose,
   chooseHit,
+  closeSearch,
   details,
   diagnosesList,
   diagram,
@@ -28,6 +29,7 @@ import {
   expectReadable,
   loadExport,
   main,
+  search,
   setTheme,
   showDiagnoses,
   waitForToasts,
@@ -77,7 +79,27 @@ async function show(page: Page, plan: ViewPlan): Promise<Locator> {
       await expect(column.getByTitle('Operation', { exact: true })).toHaveText('OP')
       return column
     }
+    case 'search-hits': {
+      const list = await search(page, plan.text)
+      await expect(list.getByRole('option').first()).toBeVisible()
+      return list
+    }
   }
+}
+
+/**
+ * Switches to the theme and returns the part of the page the view is about. The open search
+ * closes on the click on „Farbmodus wechseln“ (below 640 px its field even covers it), so the
+ * hit list is closed for the switch and opened again in the new theme.
+ */
+async function switchTheme(page: Page, plan: ViewPlan, theme: Theme, target: Locator): Promise<Locator> {
+  if (plan.view !== 'search-hits') {
+    await setTheme(page, theme)
+    return target
+  }
+  await closeSearch(page)
+  await setTheme(page, theme)
+  return show(page, plan)
 }
 
 /** One view in one theme and width, as the page shows it right now. */
@@ -127,8 +149,8 @@ for (const { name, path } of exports) {
           const label = VIEW_LABELS[plan.view]
           const target = await test.step(`${width}px ${label}`, () => show(page, plan))
           for (const theme of THEMES) {
-            await setTheme(page, theme)
-            const findings = await capture({ page, target, exportName: name, view: plan.view, theme, width })
+            const shown = await switchTheme(page, plan, theme, target)
+            const findings = await capture({ page, target: shown, exportName: name, view: plan.view, theme, width })
             if (findings.length > 0) report.push(`  ${label} ${theme} ${width}px:`, ...findings.map((f) => `    ${f}`))
           }
         }

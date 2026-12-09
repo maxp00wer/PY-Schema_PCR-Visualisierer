@@ -80,9 +80,17 @@ export async function search(page: Page, text: string) {
   if (width < 640) await page.getByRole('banner').getByRole('button', { name: 'Suche öffnen' }).click()
   else await page.keyboard.press('Control+k')
   await expect(searchBox(page)).toBeFocused()
+  // The field keeps the text of the last search; the same text again would not open the list.
+  await searchBox(page).fill('')
   await searchBox(page).fill(text)
   await expect(searchResults(page)).toBeVisible()
   return searchResults(page)
+}
+
+/** Closes the search as clicking elsewhere does (also the field over the header below 640 px). */
+export async function closeSearch(page: Page) {
+  await searchBox(page).blur()
+  await expect(searchResults(page)).toHaveCount(0)
 }
 
 /**

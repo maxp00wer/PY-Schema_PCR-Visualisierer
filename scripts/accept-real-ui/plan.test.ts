@@ -38,6 +38,7 @@ describe('planViews', () => {
       // diagram has no Lohnart in the index; its pick is tested with xref-search below.
       { view: 'wage-type-hits', skipped: 'keine Lohnart im Export' },
       { view: 'operation-pcrs', operation: 'ADDWT' },
+      { view: 'search-hits', text: 'ADDWT' },
     ])
   })
 
@@ -58,6 +59,7 @@ describe('planViews', () => {
       { view: 'pcr-esg-branches', skipped: 'keine PCR mit mehreren ESG-Zweigen' },
       { view: 'wage-type-hits', skipped: 'keine Lohnart im Export' },
       { view: 'operation-pcrs', skipped: 'keine Operation im Export' },
+      { view: 'search-hits', skipped: 'keine Operation zum Suchen' },
     ])
   })
 
@@ -141,6 +143,13 @@ describe('planViews', () => {
     const order = exportOf('ZTT0 001 PIT   ZT01 GEN                Gleichstand', 'ZT01*****          ELIMI *   ADDWT *')
     expect(operationView(order)).toEqual({ view: 'operation-pcrs', operation: 'ELIMI' })
   })
+
+  test('the hit list is searched for the name the Operation view chose, as the last view', () => {
+    const plan = planViews(fixture('xref-search.fixed.txt'))
+    expect(plan.at(-1)).toEqual({ view: 'search-hits', text: 'ADDWT' })
+    const order = exportOf('ZTT0 001 PIT   ZT01 GEN                Gleichstand', 'ZT01*****          ELIMI *   ADDWT *')
+    expect(planViews(order).at(-1)).toEqual({ view: 'search-hits', text: 'ELIMI' })
+  })
 })
 
 describe('screenshotFile', () => {
@@ -156,5 +165,6 @@ describe('screenshotFile', () => {
     expect(screenshotFile('D000.txt', 'pcr-esg-branches', 'dark', 375)).toBe('D000__pcr-esg-zweige__dunkel__375px.png')
     expect(screenshotFile('D000.txt', 'wage-type-hits', 'dark', 1440)).toBe('D000__lohnart-fundstellen__dunkel__1440px.png')
     expect(screenshotFile('D000.txt', 'operation-pcrs', 'light', 375)).toBe('D000__operation-pcrs__hell__375px.png')
+    expect(screenshotFile('D000.txt', 'search-hits', 'dark', 375)).toBe('D000__suchtreffer__dunkel__375px.png')
   })
 })

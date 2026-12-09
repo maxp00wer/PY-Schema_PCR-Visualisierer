@@ -17,6 +17,7 @@ export type ViewId =
   | 'pcr-esg-branches'
   | 'wage-type-hits'
   | 'operation-pcrs'
+  | 'search-hits'
 
 /** How a view is called in the console output and in screenshot file names (German, like the UI). */
 export const VIEW_LABELS: Record<ViewId, string> = {
@@ -29,6 +30,7 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   'pcr-esg-branches': 'pcr-esg-zweige',
   'wage-type-hits': 'lohnart-fundstellen',
   'operation-pcrs': 'operation-pcrs',
+  'search-hits': 'suchtreffer',
 }
 
 export type ViewPlan =
@@ -38,6 +40,7 @@ export type ViewPlan =
   | { readonly view: 'diagnoses' }
   | { readonly view: 'wage-type-hits'; readonly wageType: string }
   | { readonly view: 'operation-pcrs'; readonly operation: string }
+  | { readonly view: 'search-hits'; readonly text: string }
   | { readonly view: ViewId; readonly skipped: string }
 
 export const THEMES: readonly Theme[] = ['light', 'dark']
@@ -77,7 +80,8 @@ function isHigher(a: Score, b: Score): boolean {
  * least two count; ties: most lines, then order of the Stand; may be the same PCR as
  * „pcr-details“), Lohnarten-Detail der Lohnart mit den meisten Fundstellen (Querverweis-Index; ties:
  * order of the index), Operations-Detail der Operation in den meisten PCRs (Querverweis-Index; ties:
- * most lines, then order of the index). A view the export has nothing for is skipped with a reason.
+ * most lines, then order of the index), offene Trefferliste der Suche nach dem Namen dieser Operation
+ * (last, the open search would cover the views after it). A view the export has nothing for is skipped with a reason.
  */
 export function planViews(stand: Stand): ViewPlan[] {
   const main = stand.mainSchemas.at(0)
@@ -110,6 +114,7 @@ export function planViews(stand: Stand): ViewPlan[] {
     operation
       ? { view: 'operation-pcrs', operation }
       : { view: 'operation-pcrs', skipped: 'keine Operation im Export' },
+    operation ? { view: 'search-hits', text: operation } : { view: 'search-hits', skipped: 'keine Operation zum Suchen' },
   ]
 }
 
