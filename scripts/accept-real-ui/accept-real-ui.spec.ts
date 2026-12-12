@@ -17,7 +17,7 @@ import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
 import { privateExports, SCREENSHOT_DIR } from '../paths'
 import { findLayoutProblems, summarizeLayoutProblems } from './layout'
-import { planViews, screenshotFile, THEMES, VIEW_LABELS, WIDTHS, type ViewId, type ViewPlan } from './plan'
+import { planViews, screenshotFile, screenshotsViewport, THEMES, VIEW_LABELS, WIDTHS, type ViewId, type ViewPlan } from './plan'
 import {
   choose,
   chooseHit,
@@ -91,7 +91,9 @@ async function show(page: Page, plan: ViewPlan): Promise<Locator> {
     case 'search-hits': {
       const list = await search(page, plan.text)
       await expect(list.getByRole('option').first()).toBeVisible()
-      return list
+      // For the Überlauf- und Überlagerungserkennung: the header contains the field with the Suchtext
+      // (below 640 px opened over it) and the hit list floating below it.
+      return page.getByRole('banner')
     }
   }
 }
@@ -125,14 +127,13 @@ interface Shot {
 /**
  * Takes the screenshot of one view in one theme and width and returns what the Überlauf- und
  * Überlagerungserkennung (#38) finds in the part of the page the view is about. Findings never
- * fail the run. Wide: the viewport as a person sees it. Narrow: the columns are stacked, so the
- * part the view is about, completely.
+ * fail the run. Viewport or part: `screenshotsViewport`.
  */
 async function capture(shot: Shot): Promise<string[]> {
   const file = join(SCREENSHOT_DIR, screenshotFile(shot.exportName, shot.view, shot.theme, shot.width))
   const options = { path: file, animations: 'disabled' } as const
-  if (shot.width < 768 && shot.view !== 'start') await shot.target.screenshot(options)
-  else await shot.page.screenshot(options)
+  if (screenshotsViewport(shot.view, shot.width)) await shot.page.screenshot(options)
+  else await shot.target.screenshot(options)
   return summarizeLayoutProblems(await findLayoutProblems(shot.target))
 }
 

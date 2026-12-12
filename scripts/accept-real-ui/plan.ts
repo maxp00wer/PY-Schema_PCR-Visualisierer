@@ -152,3 +152,13 @@ export function screenshotFile(exportName: string, view: ViewId, theme: Theme, w
     .replace(/^-+|-+$/g, '')
   return `${base}__${VIEW_LABELS[view]}__${THEME_NAMES[theme]}__${width}px.png`
 }
+
+/**
+ * True if the screenshot shows the viewport as a person sees it, false if it shows the part of
+ * the page the view is about, completely. Wide: always the viewport. Narrow (columns stacked):
+ * the part, except „Start nach dem Import“ (it is about the whole page) and „Suchtreffer“, whose field lies
+ * over the header and whose hit list floats below the header's box (no element's box holds both).
+ */
+export function screenshotsViewport(view: ViewId, width: number): boolean {
+  return width >= 768 || view === 'start' || view === 'search-hits'
+}

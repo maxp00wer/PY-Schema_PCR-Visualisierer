@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import type { Stand } from '@/model'
 import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
-import { planViews, screenshotFile, type ViewId } from './plan'
+import { planViews, screenshotFile, screenshotsViewport, type ViewId } from './plan'
 
 const standOf = (name: string, bytes: Uint8Array) => {
   const result = addExport(emptyStand(), { name, bytes })
@@ -198,5 +198,18 @@ describe('screenshotFile', () => {
     expect(screenshotFile('D000.txt', 'operation-pcrs', 'light', 375)).toBe('D000__operation-pcrs__hell__375px.png')
     expect(screenshotFile('D000.txt', 'called-from', 'dark', 1440)).toBe('D000__aufgerufen-aus__dunkel__1440px.png')
     expect(screenshotFile('D000.txt', 'search-hits', 'dark', 375)).toBe('D000__suchtreffer__dunkel__375px.png')
+  })
+})
+
+describe('screenshotsViewport', () => {
+  test('wide: every view as the viewport shows it', () => {
+    for (const view of ['start', 'pcr-details', 'search-hits'] as const) expect(screenshotsViewport(view, 1440)).toBe(true)
+  })
+
+  test('narrow: the part the view is about, except start and the search, whose field over the header and hit list belong together', () => {
+    expect(screenshotsViewport('start', 375)).toBe(true)
+    expect(screenshotsViewport('search-hits', 375)).toBe(true)
+    for (const view of ['pcr-details', 'operation-pcrs', 'called-from', 'wage-type-hits'] as const)
+      expect(screenshotsViewport(view, 375)).toBe(false)
   })
 })
