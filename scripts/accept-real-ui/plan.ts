@@ -2,7 +2,7 @@
  * Plan of `npm run accept:real:ui`: which views are taken of an export and under which file
  * name. Reads only the Stand from the import (ADR 0001), the browser then drives the UI there.
  */
-import type { Stand } from '@/model'
+import type { ObjectKind, Stand } from '@/model'
 import { isPcrToPcr } from '../accept-real/calls'
 import { countBy } from '../accept-real/count'
 import type { Theme } from './ui'
@@ -15,6 +15,10 @@ export type ViewId =
   | 'pcr-call-tree'
   | 'diagnoses'
   | 'pcr-esg-branches'
+  | 'wage-type-hits'
+  | 'operation-pcrs'
+  | 'called-from'
+  | 'search-hits'
 
 /** How a view is called in the console output and in screenshot file names (German, like the UI). */
 export const VIEW_LABELS: Record<ViewId, string> = {
@@ -25,6 +29,10 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   'pcr-call-tree': 'pcr-aufrufbaum',
   diagnoses: 'diagnosen',
   'pcr-esg-branches': 'pcr-esg-zweige',
+  'wage-type-hits': 'lohnart-fundstellen',
+  'operation-pcrs': 'operation-pcrs',
+  'called-from': 'aufgerufen-aus',
+  'search-hits': 'suchtreffer',
 }
 
 export type ViewPlan =
@@ -32,6 +40,11 @@ export type ViewPlan =
   | { readonly view: 'main-schema-expanded' | 'schema-details'; readonly schema: string }
   | { readonly view: 'pcr-details' | 'pcr-call-tree' | 'pcr-esg-branches'; readonly pcr: string }
   | { readonly view: 'diagnoses' }
+  | { readonly view: 'wage-type-hits'; readonly wageType: string }
+  | { readonly view: 'operation-pcrs'; readonly operation: string }
+  /** Schema or PCR whose „Aufgerufen aus“ is shown; `missing`: a Fehlendes Objekt. */
+  | { readonly view: 'called-from'; readonly kind: ObjectKind; readonly name: string; readonly missing: boolean }
+  | { readonly view: 'search-hits'; readonly text: string }
   | { readonly view: ViewId; readonly skipped: string }
 
 export const THEMES: readonly Theme[] = ['light', 'dark']
@@ -64,12 +77,18 @@ function isHigher(a: Score, b: Score): boolean {
 }
 
 /**
- * The seven views of an export, in the order they are taken: Start nach dem Import, erstes
+ * The views of an export, in the order they are taken: Start nach dem Import, erstes
  * Hauptschema eine Ebene aufgeklappt, Detailspalte des Schemas mit den meisten Zeilen,
  * Detailspalte der PCR mit den meisten Zeilen, PCR-Aufrufbaum der PCR mit den meisten
  * PCR-Aufrufen, Diagnosen, Detailspalte der PCR mit den meisten ESG-Zweigen (only PCRs with at
  * least two count; ties: most lines, then order of the Stand; may be the same PCR as
- * „pcr-details“). A view the export has nothing for is skipped with a reason.
+ * „pcr-details“), Lohnarten-Detail der Lohnart mit den meisten Fundstellen (Querverweis-Index; ties:
+ * order of the index), Operations-Detail der Operation in den meisten PCRs (Querverweis-Index; ties:
+ * most lines, then order of the index), „Aufgerufen aus“ of the schema, PCR or Fehlendes Objekt
+ * with the most direct call sites (Querverweis-Index; ties: order of the index, a schema and a PCR
+ * of the same name by their first call site), offene Trefferliste der Suche nach dem Namen der
+ * Operation (last, the open search would cover the views after it). A view the export has nothing
+ * for is skipped with a reason.
  */
 export function planViews(stand: Stand): ViewPlan[] {
   const main = stand.mainSchemas.at(0)
@@ -80,6 +99,12 @@ export function planViews(stand: Stand): ViewPlan[] {
   const branched = firstWithHighestScore(stand.pcrs.values(), (p) =>
     p.branches.length >= 2 ? [p.branches.length, p.lines.length] : [0, 0],
   )?.name
+  const wageType = firstWithHighestScore(stand.index.wageTypes, ([, hits]) => [hits.length])?.[0]
+  const operation = firstWithHighestScore(stand.index.operations, ([, hits]) => [
+    new Set(hits.map((hit) => hit.pcr)).size,
+    hits.length,
+  ])?.[0]
+  const called = firstWithHighestScore(calledObjects(stand), (o) => [o.calls])
 
   return [
     { view: 'start' },
@@ -91,7 +116,30 @@ export function planViews(stand: Stand): ViewPlan[] {
     branched
       ? { view: 'pcr-esg-branches', pcr: branched }
       : { view: 'pcr-esg-branches', skipped: 'keine PCR mit mehreren ESG-Zweigen' },
+    wageType
+      ? { view: 'wage-type-hits', wageType }
+      : { view: 'wage-type-hits', skipped: 'keine Lohnart im Export' },
+    operation
+      ? { view: 'operation-pcrs', operation }
+      : { view: 'operation-pcrs', skipped: 'keine Operation im Export' },
+    called
+      ? { view: 'called-from', kind: called.kind, name: called.name, missing: called.missing }
+      : { view: 'called-from', skipped: 'kein Aufruf im Export' },
+    operation ? { view: 'search-hits', text: operation } : { view: 'search-hits', skipped: 'keine Operation zum Suchen' },
   ]
+}
+
+/**
+ * Every called schema and PCR with its number of direct call sites, in the order of the index.
+ * The index is keyed by name only: a schema and a PCR of the same name come in the order of
+ * their first call site.
+ */
+function* calledObjects(stand: Stand) {
+  for (const [name, hits] of stand.index.calls)
+    for (const kind of new Set(hits.map((hit) => hit.to.kind))) {
+      const calls = hits.filter((hit) => hit.to.kind === kind)
+      yield { kind, name, missing: calls[0].missing, calls: calls.length }
+    }
 }
 
 const THEME_NAMES: Record<Theme, string> = { light: 'hell', dark: 'dunkel' }
@@ -103,4 +151,14 @@ export function screenshotFile(exportName: string, view: ViewId, theme: Theme, w
     .replace(/[^A-Za-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
   return `${base}__${VIEW_LABELS[view]}__${THEME_NAMES[theme]}__${width}px.png`
+}
+
+/**
+ * True if the screenshot shows the viewport as a person sees it, false if it shows the part of
+ * the page the view is about, completely. Wide: always the viewport. Narrow (columns stacked):
+ * the part, except „Start nach dem Import“ (it is about the whole page) and „Suchtreffer“, whose field lies
+ * over the header and whose hit list floats below the header's box (no element's box holds both).
+ */
+export function screenshotsViewport(view: ViewId, width: number): boolean {
+  return width >= 768 || view === 'start' || view === 'search-hits'
 }

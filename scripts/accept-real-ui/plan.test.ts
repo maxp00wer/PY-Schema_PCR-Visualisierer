@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
+import type { Stand } from '@/model'
 import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
-import { planViews, screenshotFile } from './plan'
+import { planViews, screenshotFile, screenshotsViewport, type ViewId } from './plan'
 
 const standOf = (name: string, bytes: Uint8Array) => {
   const result = addExport(emptyStand(), { name, bytes })
@@ -25,8 +26,11 @@ const exportOf = (...lines: string[]) =>
     ),
   )
 
+/** The planned view `id` of the Stand. */
+const viewOf = (stand: Stand, id: ViewId) => planViews(stand).find((p) => p.view === id)
+
 describe('planViews', () => {
-  test('names the objects of the seven views for a Stand that has them all', () => {
+  test('names the objects of the views for a Stand that has them all', () => {
     expect(planViews(fixture('diagram.fixed.txt'))).toEqual([
       { view: 'start' },
       { view: 'main-schema-expanded', schema: 'ZD00' },
@@ -35,13 +39,18 @@ describe('planViews', () => {
       { view: 'pcr-call-tree', pcr: 'ZDP2' },
       { view: 'diagnoses' },
       { view: 'pcr-esg-branches', pcr: 'ZDP2' },
+      // diagram has no Lohnart in the index; its pick is tested with xref-search below.
+      { view: 'wage-type-hits', skipped: 'keine Lohnart im Export' },
+      { view: 'operation-pcrs', operation: 'ADDWT' },
+      { view: 'called-from', kind: 'pcr', name: 'ZDP5', missing: false },
+      { view: 'search-hits', text: 'ADDWT' },
     ])
   })
 
   test('on a tie the PCR that comes first in the Stand wins', () => {
-    const plan = planViews(fixture('pcr-calls.fixed.txt'))
-    expect(plan.find((p) => p.view === 'pcr-details')).toEqual({ view: 'pcr-details', pcr: 'ZP60' })
-    expect(plan.find((p) => p.view === 'pcr-call-tree')).toEqual({ view: 'pcr-call-tree', pcr: 'ZP60' })
+    const stand = fixture('pcr-calls.fixed.txt')
+    expect(viewOf(stand, 'pcr-details')).toEqual({ view: 'pcr-details', pcr: 'ZP60' })
+    expect(viewOf(stand, 'pcr-call-tree')).toEqual({ view: 'pcr-call-tree', pcr: 'ZP60' })
   })
 
   test('views the export does not have are skipped with a reason', () => {
@@ -53,14 +62,18 @@ describe('planViews', () => {
       { view: 'pcr-call-tree', skipped: 'keine PCR ruft eine PCR auf' },
       { view: 'diagnoses', skipped: 'keine Diagnosen' },
       { view: 'pcr-esg-branches', skipped: 'keine PCR mit mehreren ESG-Zweigen' },
+      { view: 'wage-type-hits', skipped: 'keine Lohnart im Export' },
+      { view: 'operation-pcrs', skipped: 'keine Operation im Export' },
+      { view: 'called-from', skipped: 'kein Aufruf im Export' },
+      { view: 'search-hits', skipped: 'keine Operation zum Suchen' },
     ])
   })
 
   test('the PCR with the most ESG branches gets its own view, even if it has fewer lines', () => {
     // pcr-tree: ZB01 has three ESG branches, ZB05 and ZB06 have more lines but only ESG `*`.
-    const plan = planViews(fixture('pcr-tree.fixed.txt'))
-    expect(plan.at(-1)).toEqual({ view: 'pcr-esg-branches', pcr: 'ZB01' })
-    expect(plan.find((p) => p.view === 'pcr-details')).toEqual({ view: 'pcr-details', pcr: 'ZB05' })
+    const stand = fixture('pcr-tree.fixed.txt')
+    expect(viewOf(stand, 'pcr-esg-branches')).toEqual({ view: 'pcr-esg-branches', pcr: 'ZB01' })
+    expect(viewOf(stand, 'pcr-details')).toEqual({ view: 'pcr-details', pcr: 'ZB05' })
   })
 
   test('PCRs with a single ESG branch do not count', () => {
@@ -69,7 +82,7 @@ describe('planViews', () => {
       'ZT01*****          ADDWT *',
       'ZT01*****          ELIMI *',
     )
-    expect(planViews(stand).at(-1)).toEqual({ view: 'pcr-esg-branches', skipped: 'keine PCR mit mehreren ESG-Zweigen' })
+    expect(viewOf(stand, 'pcr-esg-branches')).toEqual({ view: 'pcr-esg-branches', skipped: 'keine PCR mit mehreren ESG-Zweigen' })
   })
 
   test('on equal ESG branches the PCR with the most lines wins, then the order of the Stand', () => {
@@ -89,7 +102,84 @@ describe('planViews', () => {
       'ZT032****          ADDWT *',
       'ZT032****          ELIMI *',
     )
-    expect(planViews(stand).at(-1)).toEqual({ view: 'pcr-esg-branches', pcr: 'ZT02' })
+    expect(viewOf(stand, 'pcr-esg-branches')).toEqual({ view: 'pcr-esg-branches', pcr: 'ZT02' })
+  })
+
+
+  test('the Lohnart with the most Fundstellen gets its own view', () => {
+    // xref-search: 9051 has 51 Fundstellen, 9050 has 50, /101 only 7.
+    expect(viewOf(fixture('xref-search.fixed.txt'), 'wage-type-hits')).toEqual({ view: 'wage-type-hits', wageType: '9051' })
+  })
+
+  test('on equal Fundstellen the Lohnart that comes first in the index wins', () => {
+    const stand = exportOf(
+      'ZTT0 001 PIT   ZT01 GEN                Gleichstand',
+      'ZT01*****          ADDWT 7002',
+      'ZT01*****          ADDWT 7001',
+    )
+    expect(viewOf(stand, 'wage-type-hits')).toEqual({ view: 'wage-type-hits', wageType: '7002' })
+  })
+
+
+  test('the Operation in the most PCRs gets its own view, even if another one has more lines', () => {
+    // xref-search: ADDWT in 7 PCRs (17 lines), ADDCU in 2 PCRs with 51 lines.
+    expect(viewOf(fixture('xref-search.fixed.txt'), 'operation-pcrs')).toEqual({ view: 'operation-pcrs', operation: 'ADDWT' })
+    const stand = exportOf(
+      'ZTT0 001 PIT   ZT01 GEN                ELIMI in drei Zeilen',
+      'ZT01*****          ELIMI *',
+      'ZT01*****          ELIMI *',
+      'ZT01*****          ELIMI *',
+      'ZTT0 002 PIT   ZT02 GEN                ADDWT in zwei PCRs',
+      'ZT02*****          ADDWT *',
+      'ZTT0 003 PIT   ZT03 GEN                ADDWT in zwei PCRs',
+      'ZT03*****          ADDWT *',
+    )
+    expect(viewOf(stand, 'operation-pcrs')).toEqual({ view: 'operation-pcrs', operation: 'ADDWT' })
+  })
+
+  test('on equal PCRs the Operation with the most lines wins, then the order of the index', () => {
+    const lines = exportOf(
+      'ZTT0 001 PIT   ZT01 GEN                ELIMI eine Zeile, ADDWT zwei',
+      'ZT01*****          ELIMI *   ADDWT *',
+      'ZT01*****          ADDWT *',
+    )
+    expect(viewOf(lines, 'operation-pcrs')).toEqual({ view: 'operation-pcrs', operation: 'ADDWT' })
+    const order = exportOf('ZTT0 001 PIT   ZT01 GEN                Gleichstand', 'ZT01*****          ELIMI *   ADDWT *')
+    expect(viewOf(order, 'operation-pcrs')).toEqual({ view: 'operation-pcrs', operation: 'ELIMI' })
+  })
+
+
+  test('the object with the most direct call sites gets „Aufgerufen aus“, also a Fehlendes Objekt', () => {
+    // xref-search: only ZX20 (a schema) is called twice.
+    expect(viewOf(fixture('xref-search.fixed.txt'), 'called-from')).toEqual({ view: 'called-from', kind: 'schema', name: 'ZX20', missing: false })
+    // pcr-calls: ZP69 is called twice and is in no export.
+    expect(viewOf(fixture('pcr-calls.fixed.txt'), 'called-from')).toEqual({ view: 'called-from', kind: 'pcr', name: 'ZP69', missing: true })
+  })
+
+  test('on equal call sites the object that comes first in the index wins', () => {
+    const stand = exportOf(
+      'ZTT0 001 PIT   ZT02 GEN                ZT02 einmal',
+      'ZTT0 002 PIT   ZT01 GEN                ZT01 zweimal',
+      'ZTT0 003 PIT   ZT01 GEN                ZT01 zweimal',
+      'ZTT0 004 PIT   ZT02 GEN                ZT02 zweimal',
+    )
+    expect(viewOf(stand, 'called-from')).toEqual({ view: 'called-from', kind: 'pcr', name: 'ZT02', missing: true })
+  })
+
+  test('on equal call sites of a schema and a PCR with the same name, the one called first wins', () => {
+    const pcrCall = (seq: string) => `ZTT0 ${seq} PIT   ZT01 GEN                PCR ZT01`
+    const schemaCall = (seq: string) => `ZTT0 ${seq} COPY  ZT01                    Schema ZT01`
+    const pcrFirst = exportOf(pcrCall('001'), schemaCall('002'))
+    expect(viewOf(pcrFirst, 'called-from')).toEqual({ view: 'called-from', kind: 'pcr', name: 'ZT01', missing: true })
+    const schemaFirst = exportOf(schemaCall('001'), pcrCall('002'))
+    expect(viewOf(schemaFirst, 'called-from')).toEqual({ view: 'called-from', kind: 'schema', name: 'ZT01', missing: true })
+  })
+
+  test('the hit list is searched for the name the Operation view chose, as the last view', () => {
+    const plan = planViews(fixture('xref-search.fixed.txt'))
+    expect(plan.at(-1)).toEqual({ view: 'search-hits', text: 'ADDWT' })
+    const order = exportOf('ZTT0 001 PIT   ZT01 GEN                Gleichstand', 'ZT01*****          ELIMI *   ADDWT *')
+    expect(planViews(order).at(-1)).toEqual({ view: 'search-hits', text: 'ELIMI' })
   })
 })
 
@@ -104,5 +194,22 @@ describe('screenshotFile', () => {
     expect(screenshotFile('D000.txt', 'main-schema-expanded', 'light', 1440)).toBe('D000__hauptschema-aufgeklappt__hell__1440px.png')
     expect(screenshotFile('D000.txt', 'pcr-call-tree', 'light', 1440)).toBe('D000__pcr-aufrufbaum__hell__1440px.png')
     expect(screenshotFile('D000.txt', 'pcr-esg-branches', 'dark', 375)).toBe('D000__pcr-esg-zweige__dunkel__375px.png')
+    expect(screenshotFile('D000.txt', 'wage-type-hits', 'dark', 1440)).toBe('D000__lohnart-fundstellen__dunkel__1440px.png')
+    expect(screenshotFile('D000.txt', 'operation-pcrs', 'light', 375)).toBe('D000__operation-pcrs__hell__375px.png')
+    expect(screenshotFile('D000.txt', 'called-from', 'dark', 1440)).toBe('D000__aufgerufen-aus__dunkel__1440px.png')
+    expect(screenshotFile('D000.txt', 'search-hits', 'dark', 375)).toBe('D000__suchtreffer__dunkel__375px.png')
+  })
+})
+
+describe('screenshotsViewport', () => {
+  test('wide: every view as the viewport shows it', () => {
+    for (const view of ['start', 'pcr-details', 'search-hits'] as const) expect(screenshotsViewport(view, 1440)).toBe(true)
+  })
+
+  test('narrow: the part the view is about, except start and the search, whose field over the header and hit list belong together', () => {
+    expect(screenshotsViewport('start', 375)).toBe(true)
+    expect(screenshotsViewport('search-hits', 375)).toBe(true)
+    for (const view of ['pcr-details', 'operation-pcrs', 'called-from', 'wage-type-hits'] as const)
+      expect(screenshotsViewport(view, 375)).toBe(false)
   })
 })

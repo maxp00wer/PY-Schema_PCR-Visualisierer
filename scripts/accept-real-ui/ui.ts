@@ -1,4 +1,4 @@
-/** Drives the app like a person does: load a file, choose in the overview, expand, switch the theme. */
+/** Drives the app like a person does: load a file, choose in the overview or search, expand, switch the theme. */
 import { expect, type Page } from '@playwright/test'
 
 export type Theme = 'light' | 'dark'
@@ -62,6 +62,67 @@ export async function choose(page: Page, group: 'Exporte' | 'Schemen' | 'PCRs', 
   await expect(details(page).getByRole('heading', { name })).toBeVisible()
   if (group !== 'Exporte')
     await expect(diagram(page).getByRole('group', { name: new RegExp(`^${escape(name)}`) }).first()).toBeVisible()
+  return details(page)
+}
+
+/** Gruppe der Suchtrefferliste, as the hit list names it. */
+export type SearchGroupLabel = 'Schemen' | 'PCRs' | 'Lohnarten' | 'Operationen'
+
+/**
+ * The Gruppe of the hit list a schema or PCR is in, by its `ObjectKind` (spelled out: the e2e
+ * tests import this file without the `@/` alias).
+ */
+export const SEARCH_GROUP_OF: Record<'schema' | 'pcr', SearchGroupLabel> = { schema: 'Schemen', pcr: 'PCRs' }
+
+const searchBox = (page: Page) => page.getByRole('banner').getByRole('combobox', { name: 'Suche' })
+const searchResults = (page: Page) => page.getByRole('listbox', { name: 'Suchtreffer' })
+
+/**
+ * Accessible name of the hit of exactly this name: the hit list labels a hit „badge name text“.
+ * The accessible name has its white space collapsed and trimmed, so the name (raw text for an
+ * unknown operation) is matched the same way; regex special characters count literally.
+ */
+export function hitOptionName(name: string): RegExp {
+  const words = name.trim().split(/\s+/).map(escape)
+  return new RegExp(`^\\S+ ${words.join(' ')}( |$)`)
+}
+
+/**
+ * Opens the search as a person does (Strg+K; below 640 px the Lupe „Suche öffnen“), types the
+ * text and returns the open hit list.
+ */
+export async function search(page: Page, text: string) {
+  const width = page.viewportSize()?.width ?? 0
+  if (width < 640) await page.getByRole('banner').getByRole('button', { name: 'Suche öffnen' }).click()
+  else await page.keyboard.press('Control+k')
+  await expect(searchBox(page)).toBeFocused()
+  // The field keeps the text of the last search; the same text again would not open the list.
+  await searchBox(page).fill('')
+  await searchBox(page).fill(text)
+  await expect(searchResults(page)).toBeVisible()
+  return searchResults(page)
+}
+
+/** Closes the search as clicking elsewhere does (also the field over the header below 640 px). */
+export async function closeSearch(page: Page) {
+  await searchBox(page).blur()
+  await expect(searchResults(page)).toHaveCount(0)
+}
+
+/**
+ * Searches the name and chooses its hit in the group (the hit list labels a hit „badge name
+ * text“; the exact name ranks first). Returns the Detailspalte, which then shows the object.
+ */
+export async function chooseHit(page: Page, group: SearchGroupLabel, name: string) {
+  const hit = (await search(page, name))
+    .getByRole('group', { name: group, exact: true })
+    .getByRole('option', { name: hitOptionName(name) })
+    .first()
+  await hit.click()
+  await expect(searchResults(page)).toHaveCount(0)
+  await expect(details(page).getByRole('heading', { level: 2 })).toHaveText(name)
+  // No hover highlight in the picture where the hit list was.
+  await page.mouse.move(0, 0)
   return details(page)
 }
 
