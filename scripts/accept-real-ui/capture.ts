@@ -9,6 +9,11 @@
  */
 import type { Locator, Page } from '@playwright/test'
 
+export interface CaptureOptions {
+  /** `true`: the viewport as a person sees it; `false`: the part of the page the view is about. */
+  readonly viewport: boolean
+}
+
 /** Most rounds of growing the window: content in `vh` (e.g. the diagram's `min-h-[60vh]`) grows with it. */
 const MAX_ROUNDS = 10
 
@@ -18,7 +23,7 @@ const MAX_ROUNDS = 10
  * window size and scroll positions are as an element screenshot leaves them in that window:
  * as before, with the part scrolled into view.
  */
-export async function captureView(page: Page, target: Locator, path: string, viewport: boolean): Promise<void> {
+export async function captureView(page: Page, target: Locator, path: string, { viewport }: CaptureOptions): Promise<void> {
   const options = { path, animations: 'disabled' } as const
   if (viewport) {
     await page.screenshot(options)
@@ -26,7 +31,7 @@ export async function captureView(page: Page, target: Locator, path: string, vie
   }
   const size = page.viewportSize()
   if (!size) throw new Error('captureView: no fixed viewport size')
-  const scrolled = await target.evaluate(saveScroll)
+  const restore = await target.evaluateHandle(saveScroll)
   try {
     for (let round = 0, missing = await target.evaluate(missingHeight); missing > 0; round++) {
       if (round === MAX_ROUNDS) throw new Error(`captureView: part still ${missing} px too tall for the window`)
@@ -37,7 +42,8 @@ export async function captureView(page: Page, target: Locator, path: string, vie
     await target.screenshot(options)
   } finally {
     await page.setViewportSize(size)
-    await target.evaluate(restoreScroll, scrolled)
+    await restore.evaluate((back) => back())
+    await restore.dispose()
     // As the element screenshot in the original window would have left it.
     await target.scrollIntoViewIfNeeded()
   }
@@ -58,25 +64,19 @@ function missingHeight(el: Element): number {
   return Math.ceil(missing)
 }
 
-interface Scroll {
-  readonly top: number
-  readonly left: number
-}
-
-/** Runs in the browser: the scroll positions of the element's ancestors, innermost first, then the window's. */
-function saveScroll(el: Element): Scroll[] {
-  const positions: Scroll[] = []
-  for (let a = el.parentElement; a; a = a.parentElement) positions.push({ top: a.scrollTop, left: a.scrollLeft })
-  positions.push({ top: window.scrollY, left: window.scrollX })
-  return positions
-}
-
-/** Runs in the browser: puts back what `saveScroll` saved. */
-function restoreScroll(el: Element, positions: Scroll[]): void {
-  let i = 0
-  for (let a = el.parentElement; a; a = a.parentElement, i++) {
-    a.scrollTop = positions[i].top
-    a.scrollLeft = positions[i].left
+/**
+ * Runs in the browser: notes the scroll positions of the element's ancestors and the window, and
+ * returns a function (kept in the page) that puts each back on the element it was read from.
+ */
+function saveScroll(el: Element): () => void {
+  const saved: { readonly node: Element; readonly top: number; readonly left: number }[] = []
+  for (let a = el.parentElement; a; a = a.parentElement) saved.push({ node: a, top: a.scrollTop, left: a.scrollLeft })
+  const { scrollX, scrollY } = window
+  return () => {
+    for (const { node, top, left } of saved) {
+      node.scrollTop = top
+      node.scrollLeft = left
+    }
+    window.scrollTo(scrollX, scrollY)
   }
-  window.scrollTo(positions[i].left, positions[i].top)
 }

@@ -132,7 +132,7 @@ interface Shot {
  */
 async function capture(shot: Shot): Promise<string[]> {
   const file = join(SCREENSHOT_DIR, screenshotFile(shot.exportName, shot.view, shot.theme, shot.width))
-  await captureView(shot.page, shot.target, file, screenshotsViewport(shot.view, shot.width))
+  await captureView(shot.page, shot.target, file, { viewport: screenshotsViewport(shot.view, shot.width) })
   return summarizeLayoutProblems(await findLayoutProblems(shot.target))
 }
 

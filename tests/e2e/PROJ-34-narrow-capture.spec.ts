@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { captureView } from '../../scripts/accept-real-ui/capture.ts'
 import { findLayoutProblems } from '../../scripts/accept-real-ui/layout.ts'
 import { chooseHit, loadExport, waitForToasts } from '../../scripts/accept-real-ui/ui.ts'
@@ -19,7 +19,7 @@ const NARROW = { width: 375, height: 812 }
  * Opens the Operations-Detail of ADDCU at 375 px with all groups open (over 50 lines they start
  * closed) and returns the Detailspalte.
  */
-async function showAddcu(page: Page) {
+async function showAddcu(page: Page): Promise<Locator> {
   await loadExport(page, fixture('xref-search.fixed.txt'), NARROW.width)
   await waitForToasts(page)
   const column = await chooseHit(page, 'Operationen', 'ADDCU')
@@ -67,7 +67,7 @@ test('bei 375 px zeigt das Bild einer Detailspalte, die höher als der Bildschir
   expect(box!.height, 'Detailspalte deutlich höher als der Bildschirm').toBeGreaterThan(1.5 * NARROW.height)
 
   const path = testInfo.outputPath('addcu__375px.png')
-  await captureView(page, column, path, false)
+  await captureView(page, column, path, { viewport: false })
 
   const picture = await measure(page, readFileSync(path), 200)
   expect(picture.width).toBe(NARROW.width)
@@ -92,7 +92,7 @@ test('nach der schmalen Aufnahme sind Fenstergröße und Scrollstand wie nach ei
   await scrollTo(900)
   expect(await scrollTop()).toBe(900)
 
-  await captureView(page, column, testInfo.outputPath('addcu__375px.png'), false)
+  await captureView(page, column, testInfo.outputPath('addcu__375px.png'), { viewport: false })
 
   expect(page.viewportSize()).toEqual(NARROW)
   expect(await page.evaluate(() => window.innerHeight)).toBe(NARROW.height)
@@ -103,7 +103,7 @@ test('nach der schmalen Aufnahme sind Fenstergröße und Scrollstand wie nach ei
 test('bei 375 px zeigt das Bild des sichtbaren Bereichs weiter genau den Bildschirm', async ({ page }, testInfo) => {
   const column = await showAddcu(page)
   const path = testInfo.outputPath('viewport__375px.png')
-  await captureView(page, column, path, true)
+  await captureView(page, column, path, { viewport: true })
 
   const picture = await measure(page, readFileSync(path), 1)
   expect({ width: picture.width, height: picture.height }).toEqual(NARROW)
