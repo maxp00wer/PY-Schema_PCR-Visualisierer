@@ -16,6 +16,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
 import { privateExports, SCREENSHOT_DIR } from '../paths'
+import { captureView } from './capture'
 import { findLayoutProblems, summarizeLayoutProblems } from './layout'
 import { planViews, screenshotFile, screenshotsViewport, THEMES, VIEW_LABELS, WIDTHS, type ViewId, type ViewPlan } from './plan'
 import {
@@ -131,9 +132,7 @@ interface Shot {
  */
 async function capture(shot: Shot): Promise<string[]> {
   const file = join(SCREENSHOT_DIR, screenshotFile(shot.exportName, shot.view, shot.theme, shot.width))
-  const options = { path: file, animations: 'disabled' } as const
-  if (screenshotsViewport(shot.view, shot.width)) await shot.page.screenshot(options)
-  else await shot.target.screenshot(options)
+  await captureView(shot.page, shot.target, file, screenshotsViewport(shot.view, shot.width))
   return summarizeLayoutProblems(await findLayoutProblems(shot.target))
 }
 
