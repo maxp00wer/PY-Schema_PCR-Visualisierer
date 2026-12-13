@@ -7,6 +7,7 @@ import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import {
   ChangeMarker,
+  ChangesBelowMarker,
   MARKED,
   MarkedMarker,
   REMOVED_MARKER,
@@ -158,6 +159,10 @@ function CompareItems() {
       >
         {de.diagramView.removed(2)}
         <Hint>{de.legend.changes.removed}</Hint>
+      </Item>
+      <Item example={<Sample />}>
+        <ChangesBelowMarker />
+        <Hint>{de.legend.changes.below}</Hint>
       </Item>
     </>
   )

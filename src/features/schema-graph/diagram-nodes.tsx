@@ -1,5 +1,5 @@
 import { BaseEdge, Handle, Position, type EdgeProps, type NodeProps } from '@xyflow/react'
-import { Ban, ChevronDown, MapPin, ChevronRight, ChevronsDown, ChevronsUp, CircleOff, Diamond, Power, PowerOff, Repeat, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Ban, ChevronDown, MapPin, ChevronRight, ChevronsDown, ChevronsUp, CircleOff, CornerDownRight, Diamond, Power, PowerOff, Repeat, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
@@ -85,6 +85,7 @@ export function PcrNode({ data }: NodeProps<DiagramFlowNode>) {
         ))}
         <StatusMarkers flags={node.flags} />
         {node.change && <ChangeMarker change={node.change} />}
+        {node.flags.changesBelow && <ChangesBelowMarker />}
         <NodeActions node={node} />
       </span>
       <Handles />
@@ -167,6 +168,7 @@ function LineContent({ node, icon, marked = false }: { node: DiagramNode; icon?:
       {marked && <MarkedMarker />}
       <StatusMarkers flags={node.flags} />
       {node.change && <ChangeMarker change={node.change} />}
+      {node.flags.changesBelow && <ChangesBelowMarker />}
       <NodeActions node={node} />
     </>
   )
@@ -447,6 +449,19 @@ export function ChangeMarker({ change }: { change: NodeChange }) {
           {de.compare[change.activation]}
         </span>
       )}
+    </span>
+  )
+}
+
+/**
+ * Vergleich: hint „Änderungen darunter“ at a zugeklappten Aufruf, symbol in the Geändert-Farbe plus text, without
+ * Tönung (the call itself is not geändert).
+ */
+export function ChangesBelowMarker() {
+  return (
+    <span data-changes-below className="flex shrink-0 items-center gap-1 text-xs font-medium text-foreground">
+      <CornerDownRight aria-hidden className={cn('size-3.5', SYMBOL_COLOUR.changed)} />
+      {de.diagramView.changesBelow}
     </span>
   )
 }

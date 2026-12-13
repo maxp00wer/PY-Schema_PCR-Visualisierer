@@ -69,6 +69,16 @@ export interface DiagramMarks {
   readonly schema: (name: string) => SchemaMarks | undefined
   /** Undefined: unverändert or nothing to mark. */
   readonly pcr: (name: string) => NodeChange | undefined
+  /** „Änderungen darunter“ per called object (absent: no such hints). */
+  readonly changesBelow?: ChangesBelow
+}
+
+/** „Änderungen darunter“ per object of the Vergleichsstand (Art + Name), computed once per Vergleich. */
+export interface ChangesBelow {
+  /** Something below the object in its Aufrufbaum differs (the object itself not counted). */
+  readonly below: (kind: 'schema' | 'pcr', name: string) => boolean
+  /** The object itself or something below it differs: a zugeklappter Aufruf of it hides Abweichungen. */
+  readonly within: (kind: 'schema' | 'pcr', name: string) => boolean
 }
 
 /** The Lücke a `removed` node stands for. */
@@ -108,6 +118,11 @@ export interface NodeFlags {
    * it reaches to the end of the schema.
    */
   readonly unclosed: boolean
+  /**
+   * Vergleich: „Änderungen darunter“ at a zugeklappten Aufruf (not expanded, not recursive): something in the
+   * Aufrufbaum of the called object (a called schema or PCR itself included; for a PCR node: what it calls) differs.
+   */
+  readonly changesBelow: boolean
 }
 
 /** Positioned node of the diagram. Coordinates are diagram units (px at 100 % zoom), top-left corner. */
