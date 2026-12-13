@@ -1,4 +1,4 @@
-import type { PcrLine, SourceRef } from '@/model'
+import type { ObjectKind, PcrLine, SourceRef } from '@/model'
 
 /** Detailauswahl: what the overview or the diagram selected (drives the detail column; the overview also the centre). */
 export type Selection =
@@ -16,6 +16,18 @@ export type Selection =
   | { readonly kind: 'wage-type'; readonly name: string }
   /** Operation (raw text for an unknown one): its PCR lines (Operations-Detailansicht). */
   | { readonly kind: 'operation'; readonly name: string }
+  /**
+   * Gegenüberstellung (Vergleich): the object `baseName` of the Ausgangsstand against `compareName` of the
+   * Vergleichsstand. `gapBefore`: place to scroll to, the Lücke with entfernten Zeilen before this line (index) of
+   * the Vergleichsstand, or at the end (`lines.length`).
+   */
+  | {
+      readonly kind: 'comparison'
+      readonly objectKind: ObjectKind
+      readonly baseName: string
+      readonly compareName: string
+      readonly gapBefore?: number
+    }
   /** The diagnoses list in the centre; `index` (into `Stand.diagnoses`) marks one entry. */
   | { readonly kind: 'diagnoses'; readonly index?: number }
 
@@ -37,5 +49,13 @@ export function sameSelection(a: Selection | undefined, b: Selection): boolean {
       return a.kind === 'operation' && a.name === b.name
     case 'diagnoses':
       return a.kind === 'diagnoses' && a.index === b.index
+    case 'comparison':
+      return (
+        a.kind === 'comparison' &&
+        a.objectKind === b.objectKind &&
+        a.baseName === b.baseName &&
+        a.compareName === b.compareName &&
+        a.gapBefore === b.gapBefore
+      )
   }
 }

@@ -38,6 +38,8 @@ Farben nie allein als Bedeutungsträger: Jeder Typ hat zusätzlich ein Kürzel-B
 | entfernt | `−` | `#B91C1C` / `#FEE2E2` | `#F87171` / `#450A0A` |
 | geändert | `~` | `#92400E` / `#FEF3C7` | `#FBBF24` / `#422006` |
 
+**Gegenüberstellung:** Zeilen auf ihrer Tönung mit Symbol (Text für Screenreader). Abweichende Felder fett und unterstrichen (`<mark>`), dazu als Text „abweichend: Par2“ bzw. „nur Text“, „aktiviert“, „deaktiviert“. Ein leeres abweichendes Feld steht als `–`. In der Spalte untereinander ist eine entfernte Zeile durchgestrichen.
+
 ## Typografie
 - **Oberfläche:** Inter (via `@fontsource/inter`), 14 px Basis, Gewichte 400/500/600
 - **Code** (Schemazeilen, PCR-Code, Lohnarten, Operationen): JetBrains Mono (via `@fontsource/jetbrains-mono`), 13 px

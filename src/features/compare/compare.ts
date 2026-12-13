@@ -6,6 +6,7 @@
  * compared. „Geändert“ means the object's own Schemazeilen or PCR-Fälle differ, not a called object.
  */
 import type { ObjectKind, Pcr, PcrCase, Schema, Stand } from '@/model'
+import { compareSchemas, type DiffCounts, type SchemaDiff } from './schema-diff'
 
 /** Änderungsart of an object. */
 export type ChangeKind = 'unchanged' | 'changed' | 'added' | 'removed'
@@ -30,6 +31,10 @@ export interface ChangeEntry {
   readonly kind: ObjectKind
   readonly name: string
   readonly change: Exclude<ChangeKind, 'unchanged'>
+  /** Geändertes Schema: Zahl der geänderten, neuen und entfernten Zeilen. */
+  readonly counts?: DiffCounts
+  /** Geändertes Schema: „nur Text“ (only texts of Schemazeilen differ). */
+  readonly textOnly?: boolean
 }
 
 /** Änderungsliste: groups Schemen and PCRs, without unveränderte Objekte. */
@@ -100,6 +105,25 @@ export function changeOf(comparison: Comparison, side: StandSide, kind: ObjectKi
   return objects.get(objectKey(kind, name))
 }
 
+/** Gegenüberstellungen per Vergleich and pair, computed on demand (once per pair). */
+const schemaDiffs = new WeakMap<Comparison, Map<string, SchemaDiff>>()
+
+/**
+ * Gegenüberstellung of the schema `baseName` of the Ausgangsstand with the schema `compareName` of the
+ * Vergleichsstand; undefined if one of them has no content in its Stand.
+ */
+export function schemaDiffOf(comparison: Comparison, baseName: string, compareName: string): SchemaDiff | undefined {
+  const base = comparison.base.schemas.get(baseName)
+  const compare = comparison.compare.schemas.get(compareName)
+  if (!base || !compare) return undefined
+  let diffs = schemaDiffs.get(comparison)
+  if (!diffs) schemaDiffs.set(comparison, (diffs = new Map()))
+  const key = JSON.stringify([baseName, compareName])
+  let diff = diffs.get(key)
+  if (!diff) diffs.set(key, (diff = compareSchemas(base, compare)))
+  return diff
+}
+
 const ORDER: Record<ChangeEntry['change'], number> = { changed: 0, added: 1, removed: 2 }
 
 function group(comparison: Comparison, kind: ObjectKind): ChangeEntry[] {
@@ -107,7 +131,9 @@ function group(comparison: Comparison, kind: ObjectKind): ChangeEntry[] {
   const collect = (names: Iterable<string>, side: StandSide, only: ChangeKind[]) => {
     for (const name of names) {
       const change = changeOf(comparison, side, kind, name)
-      if (change !== undefined && change !== 'unchanged' && only.includes(change)) entries.push({ kind, name, change })
+      if (change === undefined || change === 'unchanged' || !only.includes(change)) continue
+      const diff = kind === 'schema' && change === 'changed' ? schemaDiffOf(comparison, name, name) : undefined
+      entries.push(diff ? { kind, name, change, counts: diff.counts, textOnly: diff.textOnly } : { kind, name, change })
     }
   }
   const objects = (stand: Stand) => (kind === 'schema' ? stand.schemas : stand.pcrs).keys()

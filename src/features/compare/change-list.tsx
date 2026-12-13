@@ -36,16 +36,35 @@ function StandSummary({ label, stand }: { label: string; stand: Stand }) {
 /** Änderungsart as symbol plus text, on its tint (never colour alone). */
 function EntryContent({ entry }: { entry: ChangeEntry }) {
   const { symbol, text } = de.compare.changes[entry.change]
+  const { counts } = entry
   return (
     <>
       <span aria-hidden className={cn('w-3 shrink-0 text-center font-mono font-semibold', SYMBOL[entry.change])}>
         {symbol}
       </span>
       <span className="font-mono">{entry.name}</span>
-      <span className="ml-auto text-xs">{text}</span>
+      <span className="ml-auto text-xs">{entry.textOnly ? de.compare.textOnly : text}</span>
+      {counts && (
+        // Zahlen of a geändertes Schema on their own line below.
+        <span className="basis-full pl-5 text-xs">
+          {de.compare.lineCounts(counts.changed, counts.added, counts.removed)}
+        </span>
+      )}
     </>
   )
 }
+
+/** Detailauswahl of an entry: the Gegenüberstellung for a geändertes Schema, else the object itself. */
+const selectionOf = (entry: ChangeEntry): Selection =>
+  entry.kind === 'schema' && entry.change === 'changed'
+    ? { kind: 'comparison', objectKind: 'schema', baseName: entry.name, compareName: entry.name }
+    : { kind: entry.kind, name: entry.name }
+
+/** Whether the Detailauswahl shows this entry. */
+const isCurrent = (selection: Selection | undefined, entry: ChangeEntry) =>
+  selection?.kind === 'comparison'
+    ? selection.objectKind === entry.kind && selection.compareName === entry.name
+    : selection?.kind === entry.kind && selection.name === entry.name
 
 function Group({
   label,
@@ -67,8 +86,8 @@ function Group({
       </h3>
       <ul aria-labelledby={id} className="space-y-0.5">
         {entries.map((entry) => {
-          const row = cn('flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-sm', TINT[entry.change])
-          const current = selection?.kind === entry.kind && selection.name === entry.name
+          const row = cn('flex w-full flex-wrap items-center gap-x-2 rounded-sm px-2 py-1 text-left text-sm', TINT[entry.change])
+          const current = isCurrent(selection, entry)
           return (
             <li key={entry.name}>
               {entry.change === 'removed' ? (
@@ -81,7 +100,7 @@ function Group({
                   type="button"
                   aria-current={current || undefined}
                   className={cn(row, 'hover:ring-1 hover:ring-ring focus-visible:outline-2', current && 'ring-2 ring-ring')}
-                  onClick={() => onSelect({ kind: entry.kind, name: entry.name })}
+                  onClick={() => onSelect(selectionOf(entry))}
                 >
                   <EntryContent entry={entry} />
                 </button>

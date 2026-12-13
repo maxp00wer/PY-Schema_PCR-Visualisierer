@@ -1,0 +1,32 @@
+01.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZS00 002 COM                           Gegenueberstellung eines Schemas
+ZS00 003 WPBP
+ZS00 004 PRINT NP   RT                 Druckausgabe
+ZS00 005 COM                           Abschnitt 2
+ZS00 006 RAB
+ZS00 007 COM                           Abschnitt 3
+ZS00 008 CHECK ABR                 *   Pruefung
+ZS00 009 OPT   TIME                    Zeiten
+ZS00 010 ZLIM                          Grenze neu
+ZS00 011 COM                           Abschnitt 4
+ZS00 013 COM                           Abschnitt 5
+ZS00 014 P0001
+ZS00 015 P0003                         Neu eingefuegt
+ZS00 016 P0002
+ZS00 017 P0007
+ZS00 018 P0008
+ZS00 019 P0014
+ZS00 020 P0015
+ZS00 021 P0016
+ZS00 022 P0017
+ZS00 023 COM                           Ende
+
+ZS10 001 COM                           Nur Text neu
+ZS10 002 WPBP
+
+ZS20 001 COM                           Unveraendert
+ZS20 002 WPBP
+
+--------------------------------------------------------------------------------

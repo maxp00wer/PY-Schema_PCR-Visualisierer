@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand } from '@/model'
 import { addExport, type ExportFile } from '@/parser'
 import { fixture } from '@/test/fixture'
-import { changeList, changeOf, compareStands, type ChangeList } from './compare'
+import { changeList, changeOf, compareStands, schemaDiffOf, type ChangeList } from './compare'
 
 function standOf(...files: ExportFile[]): Stand {
   let stand = emptyStand()
@@ -88,5 +88,26 @@ describe('changeList: Änderungsliste', () => {
       ],
     })
     expect(list.identical).toBe(false)
+  })
+})
+
+describe('changeList: Zahlen der Schemen', () => {
+  const schemas = () =>
+    compareStands(standOf(fixture('compare-schema-base.fixed.txt')), standOf(fixture('compare-schema-compare.fixed.txt')))
+
+  it('gives geänderte, neue and entfernte Zeilen per geändertem Schema and marks „nur Text“', () => {
+    const list = changeList(schemas())
+    expect(list.schemas.map((e) => [e.name, e.change, e.counts, e.textOnly])).toEqual([
+      ['ZS00', 'changed', { changed: 4, added: 2, removed: 4 }, false],
+      ['ZS10', 'changed', { changed: 1, added: 0, removed: 0 }, true],
+    ])
+  })
+
+  it('offers the Gegenüberstellung of a pair, computed once per pair', () => {
+    const comparison = schemas()
+    const diff = schemaDiffOf(comparison, 'ZS00', 'ZS00')
+    expect(diff?.counts).toEqual({ changed: 4, added: 2, removed: 4 })
+    expect(schemaDiffOf(comparison, 'ZS00', 'ZS00')).toBe(diff)
+    expect(schemaDiffOf(comparison, 'ZS00', 'ZZZZ')).toBeUndefined()
   })
 })
