@@ -22,6 +22,25 @@ export async function loadExport(page: Page, path: string, width: number) {
   await expect(tree(page)).toBeVisible({ timeout: 60_000 })
 }
 
+/**
+ * Opens the app in this width, loads the Ausgangsstand via „Datei auswählen“ and the Vergleichsstand via
+ * „Vergleichen mit …“ (each one or more exports) and waits for the Änderungsliste.
+ */
+export async function loadPair(page: Page, base: string[], compare: string[], width: number) {
+  await page.setViewportSize({ width, height: width < 768 ? 812 : 900 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/')
+  for (const [button, files] of [
+    ['Datei auswählen', base],
+    ['Vergleichen mit …', compare],
+  ] as const) {
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: button, exact: true }).click()
+    await (await chooser).setFiles(files)
+  }
+  await expect(page.getByRole('region', { name: 'Änderungsliste' })).toBeVisible({ timeout: 60_000 })
+}
+
 /** Clicks „Farbmodus wechseln“ until the theme is set (it cycles System → Hell → Dunkel). */
 export async function setTheme(page: Page, theme: Theme) {
   const label = theme === 'light' ? '(Hell)' : '(Dunkel)'

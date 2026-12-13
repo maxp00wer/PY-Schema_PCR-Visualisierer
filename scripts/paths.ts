@@ -20,6 +20,35 @@ export function privateExports(): { name: string; path: string }[] {
     .map((name) => ({ name, path: join(PRIVATE_DIR, name) }))
 }
 
+/** A Vergleichspaar: the exports of the Ausgangsstand and of the Vergleichsstand, each sorted by name. */
+export interface PrivatePair {
+  readonly name: string
+  readonly base: { name: string; path: string }[]
+  readonly compare: { name: string; path: string }[]
+}
+
+/**
+ * The Vergleichspaare in `fixtures/private/vergleich/<name>/`: the exports in `ausgang/*.txt` (Ausgangsstand) and in
+ * `vergleich/*.txt` (Vergleichsstand), sorted by name. A folder without exports on both sides is no pair.
+ */
+export function privatePairs(): PrivatePair[] {
+  const root = join(PRIVATE_DIR, 'vergleich')
+  if (!existsSync(root)) return []
+  const txt = (dir: string) =>
+    existsSync(dir)
+      ? readdirSync(dir)
+          .filter((f) => f.endsWith('.txt'))
+          .sort()
+          .map((name) => ({ name, path: join(dir, name) }))
+      : []
+  return readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort()
+    .map((name) => ({ name, base: txt(join(root, name, 'ausgang')), compare: txt(join(root, name, 'vergleich')) }))
+    .filter((p) => p.base.length > 0 && p.compare.length > 0)
+}
+
 /** `fixtures/private/` of this checkout, else that of the main checkout (from inside a Git worktree). */
 function privateDir(): string {
   const own = join(ROOT, 'fixtures', 'private')
