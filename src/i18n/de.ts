@@ -154,6 +154,51 @@ export const de = {
     /** Grund of „nicht vergleichbar“: the Stand the object is missing from. */
     noncomparableReason: (other: 'base' | 'compare') =>
       `Fehlt im Export des ${other === 'base' ? 'Ausgangsstands' : 'Vergleichsstands'}.`,
+    /** Zahlen of a geändertes Schema: geänderte, neue, entfernte Zeilen (zeros left out). */
+    lineCounts: (changed: number, added: number, removed: number) =>
+      [
+        changed > 0 && `${changed} geändert`,
+        added > 0 && `${added} neu`,
+        removed > 0 && `${removed} entfernt`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    textOnly: 'nur Text',
+    activated: 'aktiviert',
+    deactivated: 'deaktiviert',
+    /** Gegenüberstellung of a schema in the detail column. */
+    juxtaposition: {
+      label: 'Gegenüberstellung',
+      title: (base: string, compare: string) => (base === compare ? base : `${base} ↔ ${compare}`),
+      base: (name: string) => `Ausgangsstand: ${name}`,
+      compare: (name: string) => `Vergleichsstand: ${name}`,
+      differences: (n: number) => plural(n, 'Abweichung', 'Abweichungen'),
+      lines: 'Schemazeilen',
+      change: 'Änderungsart',
+      lineNo: 'Nr.',
+      function: 'Fkt.',
+      params: 'Parameter',
+      flag: 'Kz.',
+      text: 'Text',
+      before: 'vorher',
+      after: 'nachher',
+      /** Summarized run of unveränderte Zeilen with the Zeilennummern of the Vergleichsstand. */
+      unchanged: (n: number, from: string, to: string) =>
+        `${plural(n, 'unveränderte Zeile', 'unveränderte Zeilen')} (${from}–${to})`,
+      fields: {
+        function: 'Funktion',
+        par1: 'Par1',
+        par2: 'Par2',
+        par3: 'Par3',
+        par4: 'Par4',
+        flag: 'Kennzeichen',
+        text: 'Text',
+      },
+      changedFields: (fields: string) => `abweichend: ${fields}`,
+      /** An empty abweichendes Feld. */
+      empty: '(leer)',
+      emptySymbol: '–',
+    },
   },
   badges: {
     schema: { short: 'SCH', long: 'Schema' },

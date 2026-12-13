@@ -1,6 +1,8 @@
 import { type ReactNode, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { TypeBadge } from '@/components/type-badge'
+import { schemaDiffOf, type Comparison } from '@/features/compare/compare'
+import { SchemaComparison } from '@/features/compare/schema-comparison'
 import { Button } from '@/components/ui/button'
 import { ModeToggle, type PcrMode, PcrRefsProvider, PcrView } from '@/features/pcr-view'
 import { de } from '@/i18n/de'
@@ -20,6 +22,7 @@ export type OpenAsDiagram = (root: { readonly kind: 'schema' | 'pcr'; readonly n
  */
 export function DetailPanel({
   stand,
+  comparison,
   selection,
   navigationCount = 0,
   onOpenAsDiagram,
@@ -29,6 +32,8 @@ export function DetailPanel({
   mark,
 }: {
   stand: Stand
+  /** The Vergleich, if any: source of the Gegenüberstellung. */
+  comparison?: Comparison
   selection: Selection | undefined
   /** Changes with every jump and „Zurück“: a PCR shown that way starts aufgeklappt and „Lesbar“. */
   navigationCount?: number
@@ -53,6 +58,7 @@ export function DetailPanel({
       {mark}
       <DetailContent
         stand={stand}
+        comparison={comparison}
         selection={selection}
         navigationCount={navigationCount}
         onOpenAsDiagram={onOpenAsDiagram}
@@ -65,6 +71,7 @@ export function DetailPanel({
 
 function DetailContent({
   stand,
+  comparison,
   selection,
   navigationCount,
   onOpenAsDiagram,
@@ -72,12 +79,26 @@ function DetailContent({
   onOpenSchemaLine,
 }: {
   stand: Stand
+  comparison?: Comparison
   selection: Selection | undefined
   navigationCount: number
   onOpenAsDiagram?: OpenAsDiagram
   onJump?: (target: Selection) => void
   onOpenSchemaLine?: (line: SchemaLineRef) => void
 }) {
+  if (selection?.kind === 'comparison' && selection.objectKind === 'schema' && comparison) {
+    const diff = schemaDiffOf(comparison, selection.baseName, selection.compareName)
+    if (diff)
+      return (
+        <SchemaComparison
+          key={`${selection.baseName}:${selection.compareName}`}
+          baseName={selection.baseName}
+          compareName={selection.compareName}
+          diff={diff}
+          gapBefore={selection.gapBefore}
+        />
+      )
+  }
   if (selection?.kind === 'schema' || selection?.kind === 'schema-line') {
     const name = selection.kind === 'schema' ? selection.name : selection.schema
     const schema = stand.schemas.get(name)

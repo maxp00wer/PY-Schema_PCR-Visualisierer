@@ -45,11 +45,19 @@ function ChangeSymbol({ change }: { change: ChangeEntry['change'] }) {
 }
 
 function EntryContent({ entry }: { entry: ChangeEntry }) {
+  const { text } = de.compare.changes[entry.change]
+  const { counts } = entry
   return (
     <>
       <ChangeSymbol change={entry.change} />
       <span className="font-mono">{entry.name}</span>
-      <span className="ml-auto text-xs">{de.compare.changes[entry.change].text}</span>
+      <span className="ml-auto text-xs">{entry.textOnly ? de.compare.textOnly : text}</span>
+      {counts && (
+        // Zahlen of a geändertes Schema on their own line below.
+        <span className="basis-full pl-5 text-xs">
+          {de.compare.lineCounts(counts.changed, counts.added, counts.removed)}
+        </span>
+      )}
     </>
   )
 }
@@ -72,6 +80,18 @@ export function ChangeMark({ change, side }: { change: Exclude<ChangeEntry['chan
   )
 }
 
+/** Detailauswahl of an entry: the Gegenüberstellung for a geändertes Schema, else the object itself from its Stand. */
+const selectionOf = (entry: ChangeEntry): Selection =>
+  entry.kind === 'schema' && entry.change === 'changed'
+    ? { kind: 'comparison', objectKind: 'schema', baseName: entry.name, compareName: entry.name }
+    : { kind: entry.kind, name: entry.name, side: entry.side }
+
+/** Whether the Detailauswahl shows this entry. */
+const isCurrent = (selection: Selection | undefined, entry: ChangeEntry) =>
+  selection?.kind === 'comparison'
+    ? selection.objectKind === entry.kind && selection.compareName === entry.name
+    : selection?.kind === entry.kind && selection.name === entry.name && (selection.side ?? 'compare') === entry.side
+
 function Group({
   label,
   entries,
@@ -92,16 +112,15 @@ function Group({
       </h3>
       <ul aria-labelledby={id} className="space-y-0.5">
         {entries.map((entry) => {
-          const row = cn('flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-sm', TINT[entry.change])
-          const current =
-            selection?.kind === entry.kind && selection.name === entry.name && (selection.side ?? 'compare') === entry.side
+          const row = cn('flex w-full flex-wrap items-center gap-x-2 rounded-sm px-2 py-1 text-left text-sm', TINT[entry.change])
+          const current = isCurrent(selection, entry)
           return (
             <li key={entry.name}>
               <button
                 type="button"
                 aria-current={current || undefined}
                 className={cn(row, 'hover:ring-1 hover:ring-ring focus-visible:outline-2', current && 'ring-2 ring-ring')}
-                onClick={() => onSelect({ kind: entry.kind, name: entry.name, side: entry.side })}
+                onClick={() => onSelect(selectionOf(entry))}
               >
                 <EntryContent entry={entry} />
               </button>

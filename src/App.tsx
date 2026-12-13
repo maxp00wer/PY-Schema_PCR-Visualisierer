@@ -97,8 +97,10 @@ export default function App() {
 
   // The overview sets both for a schema or PCR; export and diagnoses only change the Detailauswahl. An object of
   // the Ausgangsstand (Änderungsliste: entfernt, nicht vergleichbar) leaves the Diagrammwurzel unchanged.
+  // A Gegenüberstellung makes the object of the Vergleichsstand the root.
   const select = (next: Selection) => {
     if ((next.kind === 'schema' || next.kind === 'pcr') && next.side !== 'base') setRoot({ kind: next.kind, name: next.name })
+    if (next.kind === 'comparison') setRoot({ kind: next.objectKind, name: next.compareName })
     selectDetail(next)
   }
 
@@ -231,9 +233,17 @@ export default function App() {
           )}
         </main>
 
-        <aside aria-label={de.shell.details} className="shrink-0 border-t bg-card p-3 md:w-[400px] md:overflow-auto md:border-t-0 md:border-l">
+        <aside
+          aria-label={de.shell.details}
+          className={cn(
+            'shrink-0 border-t bg-card p-3 md:w-[400px] md:overflow-auto md:border-t-0 md:border-l',
+            // Im Vergleich wider from xl: the Gegenüberstellung shows two columns.
+            comparing && 'xl:w-[720px]',
+          )}
+        >
           <DetailPanel
             stand={detailStand}
+            comparison={comparison}
             selection={shown}
             navigationCount={detail.navigationCount}
             onOpenAsDiagram={inBase ? undefined : openAsDiagram}
