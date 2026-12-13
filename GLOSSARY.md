@@ -183,7 +183,7 @@ Der Stand, der gegen den Ausgangsstand verglichen wird, z. B. das Kundenschema o
 _Avoid_: Zielstand, neuer Stand, rechts
 
 **Neu**:
-Ein Objekt oder Fall, das bzw. der nur im Vergleichsstand vorkommt sofern es nicht als nicht vergleichbar gilt.
+Ein Objekt oder Fall, das bzw. der nur im Vergleichsstand vorkommt, sofern es nicht als nicht vergleichbar gilt.
 _Avoid_: hinzugefügt, angelegt
 
 **Entfernt**:
