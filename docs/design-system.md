@@ -14,7 +14,7 @@
 | Text | `#0F172A` | `#E5E7EB` |
 | Text gedämpft | `#64748B` | `#9CA3AF` |
 | Fehler | `#DC2626` | `#F87171` |
-| Warnung (z. B. unbekannte Zeile) | `#CA8A04` | `#FACC15` |
+| Warnung (z. B. unbekannte Zeile) | `#A16207` | `#FACC15` |
 | Erfolg | `#16A34A` | `#4ADE80` |
 
 ### Elementtypen (überall gleich: Diagramm-Knoten, Badges, Suchtreffer, Legende)
@@ -34,9 +34,9 @@ Farben nie allein als Bedeutungsträger: Jeder Typ hat zusätzlich ein Kürzel-B
 
 | Änderungsart | Symbol | Hell Symbol / Tönung | Dunkel Symbol / Tönung |
 |---|---|---|---|
-| neu | `+` | `#15803D` / `#DCFCE7` | `#4ADE80` / `#052E16` |
-| entfernt | `−` | `#B91C1C` / `#FEE2E2` | `#F87171` / `#450A0A` |
-| geändert | `~` | `#92400E` / `#FEF3C7` | `#FBBF24` / `#422006` |
+| neu | `+` | `#15803D` / `#F0FDF4` | `#4ADE80` / `#052E16` |
+| entfernt | `−` | `#B91C1C` / `#FFF7F7` | `#F87171` / `#450A0A` |
+| geändert | `~` | `#92400E` / `#FFFBEB` | `#FBBF24` / `#422006` |
 
 **Gegenüberstellung:** Zeilen auf ihrer Tönung mit Symbol (Text für Screenreader). Abweichende Felder fett und unterstrichen (`<mark>`), dazu als Text „abweichend: Par2“ bzw. „nur Text“, „aktiviert“, „deaktiviert“. Ein leeres abweichendes Feld steht als `–`. In der Spalte untereinander ist eine entfernte Zeile durchgestrichen.
 

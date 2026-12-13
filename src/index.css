@@ -94,7 +94,7 @@
     --accent: #f1f5f9;
     --accent-foreground: #0f172a;
     --destructive: #dc2626;
-    --warning: #ca8a04;
+    --warning: #a16207;
     --success: #16a34a;
     --border: #e2e8f0;
     --input: #e2e8f0;
@@ -107,11 +107,11 @@
     --el-wagetype: #15803d;
 
     --diff-added: #15803d;
-    --diff-added-tint: #dcfce7;
+    --diff-added-tint: #f0fdf4;
     --diff-removed: #b91c1c;
-    --diff-removed-tint: #fee2e2;
+    --diff-removed-tint: #fff7f7;
     --diff-changed: #92400e;
-    --diff-changed-tint: #fef3c7;
+    --diff-changed-tint: #fffbeb;
 }
 
 .dark {
