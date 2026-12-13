@@ -4,7 +4,14 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { ChangeList, ChangeMark } from '@/features/compare/change-list'
 import { changeOf, compareStands } from '@/features/compare/compare'
-import { addAssignment, effectivePartner, removeAssignment, type Assignment } from '@/features/compare/assignments'
+import {
+  addAssignment,
+  effectivePartner,
+  removeAssignment,
+  swapAssignments,
+  type Assignment,
+} from '@/features/compare/assignments'
+import { TargetDialog } from '@/features/compare/target-dialog'
 import { diagramMarksOf } from '@/features/compare/diagram-marks'
 import { Toaster } from '@/components/ui/sonner'
 import { DetailPanel } from '@/features/import/detail-panel'
@@ -13,9 +20,9 @@ import { EmptyState } from '@/features/import/empty-state'
 import { FilePickerButton } from '@/features/import/file-picker-button'
 import { OverviewTree } from '@/features/import/overview-tree'
 import { ResetButton } from '@/features/import/reset-button'
-import type { Selection } from '@/features/import/selection'
+import { swapSides, type Selection } from '@/features/import/selection'
 import { useDetailHistory } from '@/features/import/use-detail-history'
-import { useImport } from '@/features/import/use-import'
+import { useImport, type LoadTarget } from '@/features/import/use-import'
 import { useWindowDrop } from '@/features/import/use-window-drop'
 import type { DiagramRoot, ExpansionState } from '@/features/schema-graph'
 import { DiagramView } from '@/features/schema-graph/diagram-view'
@@ -27,7 +34,7 @@ import { cn } from '@/lib/utils'
 import { isEmptyStand } from '@/model'
 
 export default function App() {
-  const { stand: loaded, compare, addFiles: importFiles, compareWith, endComparison, reset } = useImport()
+  const { stand: loaded, compare, addFiles: importFiles, compareWith, swap, endComparison, reset } = useImport()
   /** Vergleich: the Ausgangsstand (`loaded`) against the Vergleichsstand. */
   const comparison = useMemo(() => compare && compareStands(loaded, compare), [loaded, compare])
   /** „Nur Text ausblenden“: a parameter of the queries of the Vergleich, not a new Vergleich (starts off). */
@@ -57,14 +64,21 @@ export default function App() {
   const detail = useDetailHistory(selection)
   const clearHistory = detail.clear
   const restartHistory = detail.restart
-  // An import keeps the Detailauswahl and what the detail column shows, but starts a new Verlauf.
-  const addFiles = useCallback(
-    (files: readonly File[]) => {
+  /** Files waiting for the Zielabfrage (during a Vergleich). */
+  const [pending, setPending] = useState<readonly File[]>()
+  // An import keeps the Detailauswahl, Diagrammwurzel and manual Zuordnungen and what the detail column shows, but
+  // starts a new Verlauf; the Vergleich is computed again from both Stände.
+  const load = useCallback(
+    (files: readonly File[], target: LoadTarget) => {
       restartHistory()
-      // During a Vergleich the files go to the Vergleichsstand (the Zielabfrage follows in a later step).
-      importFiles(files, compare ? 'compare' : 'base')
+      importFiles(files, target)
     },
-    [restartHistory, importFiles, compare],
+    [restartHistory, importFiles],
+  )
+  // During a Vergleich the Zielabfrage asks which Stand the files go to.
+  const addFiles = useCallback(
+    (files: readonly File[]) => (compare ? setPending(files) : load(files, 'base')),
+    [compare, load],
   )
   /** Every change of the Detailauswahl from outside (overview, diagram, export, reset) goes here and clears the Verlauf. */
   const selectDetail = useCallback(
@@ -91,6 +105,7 @@ export default function App() {
     setWasComparing(comparing)
     // „Vergleich beenden“ and „Neu beginnen“ discard the manual Zuordnungen.
     setAssignments([])
+    setPending(undefined)
     setRoot(undefined)
     selectDetail(undefined)
     setReveal(undefined)
@@ -106,6 +121,20 @@ export default function App() {
   if (root === undefined && firstMain !== undefined) {
     setRoot({ kind: 'schema', name: firstMain })
     setSelection({ kind: 'schema', name: firstMain })
+  }
+
+  // „Tauschen“: the Zuordnungen and the Detailauswahl keep their objects with swapped sides; the diagram shows the
+  // new Vergleichsstand (the Ausgangsstand so far), with the same root if it has the object.
+  const swapStands = () => {
+    if (!comparison) return
+    swap()
+    setAssignments(swapAssignments)
+    if (selection) selectDetail(swapSides(selection))
+    const next = comparison.base
+    if (root && !(root.kind === 'schema' ? next.schemas : next.pcrs).has(root.name)) {
+      const main = next.mainSchemas.at(0)
+      setRoot(main === undefined ? undefined : { kind: 'schema', name: main })
+    }
   }
 
   // The overview sets both for a schema or PCR; export and diagnoses only change the Detailauswahl. An object of
@@ -223,6 +252,7 @@ export default function App() {
               onHideTextOnlyChange={setHideTextOnly}
               onAssign={(pair) => setAssignments((current) => addAssignment(current, pair))}
               onRelease={(pair) => setAssignments((current) => removeAssignment(current, pair))}
+              onSwap={swapStands}
             />
           ) : (
             <OverviewTree stand={stand} selection={overviewSelection} onSelect={select} reveal={reveal} />
@@ -240,7 +270,14 @@ export default function App() {
           {empty ? (
             <EmptyState onFiles={addFiles} />
           ) : showDiagnoses ? (
-            <DiagnosesList stand={stand} current={selection.index} />
+            <DiagnosesList
+              stand={comparison && selection.side === 'base' ? comparison.base : stand}
+              current={selection.index}
+              title={
+                comparison &&
+                de.diagnoses.titleOf(selection.side === 'base' ? de.compare.base : de.compare.compare)
+              }
+            />
           ) : showDiagram ? (
             <DiagramView
               stand={stand}
@@ -289,6 +326,11 @@ export default function App() {
           <p className="text-base font-medium text-primary">{de.dropOverlay}</p>
         </div>
       )}
+      <TargetDialog
+        files={pending}
+        onChoose={(target) => pending && load(pending, target)}
+        onCancel={() => setPending(undefined)}
+      />
       <Toaster position="bottom-right" />
     </div>
   )

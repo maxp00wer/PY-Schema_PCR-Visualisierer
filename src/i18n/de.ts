@@ -39,6 +39,15 @@ export const de = {
     cancel: 'Abbrechen',
     confirm: 'Neu beginnen',
   },
+  /** Zielabfrage: during a Vergleich, added and dropped files ask for the Stand they go to. */
+  targetDialog: {
+    title: 'Zu welchem Stand?',
+    description: (n: number) =>
+      `${n === 1 ? 'Die Datei kommt' : `Die ${n} Dateien kommen`} zum gewählten Stand, der Vergleich wird danach neu berechnet.`,
+    base: 'Ausgangsstand',
+    compare: 'Vergleichsstand',
+    cancel: 'Abbrechen',
+  },
   dropOverlay: 'Dateien loslassen, um sie zum Stand hinzuzufügen',
   diagramPlaceholder: 'Wähle links ein Schema oder eine PCR aus, um das Ablaufdiagramm zu sehen.',
   diagramView: {
@@ -151,6 +160,10 @@ export const de = {
     base: 'Ausgangsstand',
     compare: 'Vergleichsstand',
     exports: 'Exporte',
+    /** „Tauschen“: swaps Ausgangsstand and Vergleichsstand. */
+    swap: 'Tauschen',
+    /** Zugang to the Diagnosen of one Stand (with their number). */
+    diagnoses: (n: number) => `Diagnosen ${n}`,
     counts: (schemas: number, pcrs: number) =>
       `${plural(schemas, 'Schema', 'Schemen')} · ${plural(pcrs, 'PCR', 'PCRs')}`,
     groups: {
@@ -273,6 +286,8 @@ export const de = {
     label: 'Diagnosenliste',
     title: 'Diagnosen',
     group: (kind: string, n: number) => `${kind} (${n})`,
+    /** Title during a Vergleich: the Stand the diagnoses come from. */
+    titleOf: (stand: string) => `Diagnosen – ${stand}`,
     none: 'Keine Diagnosen. Jede Zeile wurde erkannt.',
   },
   detail: {

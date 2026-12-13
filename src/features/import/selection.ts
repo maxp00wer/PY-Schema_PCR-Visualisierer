@@ -65,3 +65,15 @@ export function sameSelection(a: Selection | undefined, b: Selection): boolean {
       )
   }
 }
+
+/**
+ * The Detailauswahl after „Tauschen“: the same object from its (now other) Stand; a Gegenüberstellung with swapped
+ * sides.
+ */
+export function swapSides(selection: Selection): Selection {
+  if (selection.kind === 'comparison') {
+    return { ...selection, baseName: selection.compareName, compareName: selection.baseName, gapBefore: undefined }
+  }
+  const { side, ...rest } = selection
+  return (side ?? 'compare') === 'compare' ? { ...rest, side: 'base' } : rest
+}

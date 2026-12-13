@@ -4,7 +4,14 @@ import { addExport } from '@/parser'
 import { fixture } from '@/test/fixture'
 import { changeList, compareStands, type Comparison } from './compare'
 import { diagramMarksOf } from './diagram-marks'
-import { addAssignment, assignmentCandidates, changeListWith, effectivePartner, removeAssignment } from './assignments'
+import {
+  addAssignment,
+  assignmentCandidates,
+  changeListWith,
+  effectivePartner,
+  removeAssignment,
+  swapComparison,
+} from './assignments'
 
 function standOf(name: string): Stand {
   const result = addExport(emptyStand(), fixture(name))
@@ -147,5 +154,31 @@ describe('diagramMarksOf with the wirksamen Partner', () => {
     ])
     // The called ZDV1 is not assigned along with it.
     expect(diagramMarksOf(comparison, effectivePartner(comparison, [])).schema('ZDV1')?.lines[0]?.change).toBe('added')
+  })
+})
+
+describe('swapComparison: „Tauschen“', () => {
+  it('turns neu into entfernt and vice versa, geändert stays, and keeps the Zuordnungen with swapped sides', () => {
+    const comparison = copy()
+    const before = changeListWith(comparison, [{ kind: 'schema', baseName: 'ZV00', compareName: 'ZDV0' }])
+    expect(before.schemas.find((e) => e.name === 'ZDV0')).toMatchObject({ change: 'added', side: 'compare' })
+
+    const swapped = swapComparison(comparison, [{ kind: 'schema', baseName: 'ZV00', compareName: 'ZDV0' }])
+    expect(swapped.comparison.base).toBe(comparison.compare)
+    expect(swapped.comparison.compare).toBe(comparison.base)
+    expect(swapped.assignments).toEqual([{ kind: 'schema', baseName: 'ZDV0', compareName: 'ZV00' }])
+
+    const after = changeListWith(swapped.comparison, swapped.assignments)
+    expect(after.schemas.find((e) => e.name === 'ZDV0')).toMatchObject({ change: 'removed', side: 'base' })
+    expect(after.pcrs.find((e) => e.name === 'ZDP1')).toMatchObject({ change: 'removed', side: 'base' })
+    // ZV90 is nicht vergleichbar in the Ausgangsstand before and in the Vergleichsstand after.
+    const kinds = (list: typeof before) =>
+      Object.fromEntries([...list.schemas, ...list.pcrs].map((e) => [e.name, e.change]))
+    const flip = { added: 'removed', removed: 'added', changed: 'changed', noncomparable: 'noncomparable' } as const
+    expect(kinds(after)).toEqual(
+      Object.fromEntries(Object.entries(kinds(before)).map(([name, change]) => [name, flip[change]])),
+    )
+    // The Zuordnung keeps its Abweichungen, from the other direction.
+    expect(after.assignments).toEqual([{ kind: 'schema', baseName: 'ZDV0', compareName: 'ZV00', differences: 3 }])
   })
 })
