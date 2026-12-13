@@ -51,9 +51,12 @@ function EntryContent({ entry }: { entry: ChangeEntry }) {
     <>
       <ChangeSymbol change={entry.change} />
       <span className="font-mono">{entry.name}</span>
-      <span className="ml-auto text-xs">{entry.textOnly ? de.compare.textOnly : text}</span>
+      <span className="ml-auto text-xs">
+        {entry.textOnly ? de.compare.textOnly : text}
+        {entry.decisionChanged && ` ${de.compare.decisionChangedSuffix}`}
+      </span>
       {counts && (
-        // Zahlen of a geändertes Schema on their own line below.
+        // Zahlen of a geändertes Objekt on their own line below.
         <span className="basis-full pl-5 text-xs">
           {de.compare.lineCounts(counts.changed, counts.added, counts.removed)}
         </span>
@@ -80,10 +83,10 @@ export function ChangeMark({ change, side }: { change: Exclude<ChangeEntry['chan
   )
 }
 
-/** Detailauswahl of an entry: the Gegenüberstellung for a geändertes Schema, else the object itself from its Stand. */
+/** Detailauswahl of an entry: the Gegenüberstellung for a geändertes Objekt, else the object itself from its Stand. */
 const selectionOf = (entry: ChangeEntry): Selection =>
-  entry.kind === 'schema' && entry.change === 'changed'
-    ? { kind: 'comparison', objectKind: 'schema', baseName: entry.name, compareName: entry.name }
+  entry.change === 'changed'
+    ? { kind: 'comparison', objectKind: entry.kind, baseName: entry.name, compareName: entry.name }
     : { kind: entry.kind, name: entry.name, side: entry.side }
 
 /** Whether the Detailauswahl shows this entry. */

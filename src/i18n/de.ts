@@ -199,6 +199,20 @@ export const de = {
       empty: '(leer)',
       emptySymbol: '–',
     },
+    /** Zusatz of a PCR in the Änderungsliste whose Entscheidungsoperation of a Fall differs. */
+    decisionChangedSuffix: '(Entscheidung geändert)',
+    /** Gegenüberstellung of a PCR in the detail column. */
+    pcr: {
+      tree: 'Vereinigter Baum',
+      /** Text alternative of an abweichende Operation (it is also bold and underlined). */
+      changedOperation: 'abweichend:',
+      decisionChanged: 'Entscheidung geändert',
+      lineTypeChanged: 'Zeilentyp geändert',
+      /** An ESG-Zweig or Lohnart that exists on one side only. */
+      whole: (change: 'neu' | 'entfernt') => `als Ganzes ${change}`,
+      /** Rohzeilen of one Stand. */
+      rawLines: (stand: string) => `Rohzeilen ${stand}`,
+    },
   },
   badges: {
     schema: { short: 'SCH', long: 'Schema' },
