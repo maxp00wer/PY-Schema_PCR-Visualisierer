@@ -6,7 +6,7 @@
  * compared. „Geändert“ means the object's own Schemazeilen or PCR-Fälle differ, not a called object.
  */
 import type { Call, ObjectKind, Pcr, PcrCase, Schema, Stand } from '@/model'
-import { allCases, comparePcrs, type PcrDiff } from './pcr-diff'
+import { allCases, caseLineTypes, comparePcrs, type PcrDiff } from './pcr-diff'
 import { compareSchemas, type DiffCounts, type SchemaDiff } from './schema-diff'
 
 /**
@@ -85,15 +85,15 @@ function schemaContent(schema: Schema): string {
 }
 
 /**
- * Content of a PCR per Fall (ESG + Lohnart + Variablenargument): Operationsfolge as raw fields (so the split into
- * Folgezeilen does not count), the Zeilentypen and the comments.
+ * Content of a PCR per Fall (ESG + Lohnart + Variablenargument): Operationsfolge as raw fields and the Zeilentypen per
+ * operation (so the split into Folgezeilen does not count), and the comments.
  */
 function pcrContent(pcr: Pcr): string {
   const cases = new Map<string, unknown>()
   const walk = (esg: string, wageType: string, pcrCase: PcrCase) => {
     cases.set(JSON.stringify([esg, wageType, pcrCase.variableKey]), [
       pcrCase.operations.map((o) => o.raw),
-      [...new Set(pcrCase.lines.map((l) => l.lineType))].sort(),
+      caseLineTypes(pcrCase),
       pcrCase.comments,
     ])
     pcrCase.subCases.forEach((sub) => walk(esg, wageType, sub))

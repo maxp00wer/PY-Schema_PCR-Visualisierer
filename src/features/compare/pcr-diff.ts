@@ -101,7 +101,14 @@ function differing(base: readonly string[], compare: readonly string[]): { base:
 }
 
 const raws = (operations: readonly CaseOperation[]) => operations.map((o) => o.raw)
-const lineTypes = (pcrCase: PcrCase) => JSON.stringify([...new Set(pcrCase.lines.map((l) => l.lineType))].sort())
+/**
+ * Zeilentypen of a Fall, independent of the split into Folgezeilen: the Zeilentyp of the line of each operation, in
+ * order, and of each line without operations.
+ */
+export const caseLineTypes = (pcrCase: PcrCase): string =>
+  JSON.stringify(
+    pcrCase.lines.flatMap((l) => (l.operations.length === 0 ? [l.lineType] : l.operations.map(() => l.lineType))),
+  )
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
 const NONE = { base: [], compare: [] } as const
@@ -128,7 +135,7 @@ function compareCases(base: readonly PcrCase[], compare: readonly PcrCase[]): Ca
     if (!c) return oneSided(b, 'removed')
     const changedOperations = differing(raws(b.operations), raws(c.operations))
     const operationsChanged = changedOperations.base.length + changedOperations.compare.length > 0
-    const lineTypeChanged = lineTypes(b) !== lineTypes(c)
+    const lineTypeChanged = caseLineTypes(b) !== caseLineTypes(c)
     const commentsChanged = !sameList(b.comments, c.comments)
     const changed = operationsChanged || lineTypeChanged || commentsChanged
     return {

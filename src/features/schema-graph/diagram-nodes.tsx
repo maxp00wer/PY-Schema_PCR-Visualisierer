@@ -3,6 +3,7 @@ import { Ban, ChevronDown, MapPin, ChevronRight, ChevronsDown, ChevronsUp, Circl
 import type { ReactNode } from 'react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
+import { CHANGE_TINT } from '@/features/compare/change-tint'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import { NODE_FOCUS_RING, useDiagramActions, useNodeFocus } from './diagram-actions'
@@ -415,11 +416,7 @@ export function FrameNode({ data }: NodeProps<FrameFlowNode>) {
 }
 
 /** Vergleich: Tönung of a geänderten or neuen node; text on it in the normal colour (design system, WCAG AA). */
-const TINT: Record<NodeChange['change'], string> = {
-  changed: 'bg-diff-changed-tint text-foreground',
-  added: 'bg-diff-added-tint text-foreground',
-}
-const tinted = (change: NodeChange | undefined) => change && TINT[change.change]
+const tinted = (change: NodeChange | undefined) => change && cn(CHANGE_TINT[change.change], 'text-foreground')
 
 const SYMBOL_COLOUR: Record<NodeChange['change'] | 'removed', string> = {
   changed: 'text-diff-changed',

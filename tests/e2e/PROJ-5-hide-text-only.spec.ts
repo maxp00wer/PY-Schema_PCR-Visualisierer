@@ -72,3 +72,17 @@ test('with the Schalter on, a call with only Nur-Text-Änderungen below has no �
   await toggle(page).click()
   await expect(textOnlyCall).toContainText('Änderungen darunter')
 })
+
+test('the Schalter is off again in the next Vergleich after „Vergleich beenden“', async ({ page }) => {
+  await startComparison(page, 'schema')
+  await toggle(page).click()
+  await expect(toggle(page)).toBeChecked()
+
+  await page.getByRole('button', { name: 'Vergleich beenden' }).click()
+  await expect(changes(page)).toHaveCount(0)
+  await choose(page, 'Vergleichen mit …', 'compare-schema-compare.fixed.txt')
+  await expect(changes(page)).toBeVisible()
+
+  await expect(toggle(page)).not.toBeChecked()
+  await expect(entry(page, 'ZS10')).toContainText('nur Text')
+})

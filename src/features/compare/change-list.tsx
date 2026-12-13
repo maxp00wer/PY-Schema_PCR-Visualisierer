@@ -7,14 +7,9 @@ import { cn } from '@/lib/utils'
 import type { Stand } from '@/model'
 import { AssignPicker } from './assign-picker'
 import { changeListWith, pairOf, type Assignment, type AssignmentEntry, type AssignmentSource } from './assignments'
+import { CHANGE_TINT } from './change-tint'
 import type { ChangeEntry, Comparison, StandSide } from './compare'
 
-const TINT: Record<ChangeEntry['change'], string> = {
-  changed: 'bg-diff-changed-tint',
-  added: 'bg-diff-added-tint',
-  removed: 'bg-diff-removed-tint',
-  noncomparable: 'bg-muted',
-}
 const SYMBOL: Record<ChangeEntry['change'], string> = {
   changed: 'text-diff-changed',
   added: 'text-diff-added',
@@ -101,7 +96,7 @@ function EntryContent({ entry }: { entry: ChangeEntry }) {
  */
 export function ChangeMark({ change, side }: { change: Exclude<ChangeEntry['change'], 'changed'>; side: StandSide }) {
   return (
-    <div role="status" aria-label={de.compare.mark} className={cn('mb-3 rounded-sm px-2 py-1 text-sm', TINT[change])}>
+    <div role="status" aria-label={de.compare.mark} className={cn('mb-3 rounded-sm px-2 py-1 text-sm', CHANGE_TINT[change])}>
       <p className="flex items-center gap-2">
         <ChangeSymbol change={change} />
         <span className="font-medium">{de.compare.changes[change].text}</span>
@@ -163,7 +158,7 @@ function Group({
       </h3>
       <ul aria-labelledby={id} className="space-y-0.5">
         {entries.map((entry) => {
-          const row = cn('flex w-full flex-wrap items-center gap-x-2 rounded-sm px-2 py-1 text-left text-sm', TINT[entry.change])
+          const row = cn('flex w-full flex-wrap items-center gap-x-2 rounded-sm px-2 py-1 text-left text-sm', CHANGE_TINT[entry.change])
           const current = isCurrent(selection, entry)
           const opened = open?.name === entry.name && open.side === entry.side
           return (

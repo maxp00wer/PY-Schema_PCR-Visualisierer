@@ -200,7 +200,7 @@ export interface DiagramFrame {
    */
   readonly lines: readonly SchemaLine[]
   readonly flags: NodeFlags
-  /** Vergleich: Änderungsart of the opening line. */
+  /** Vergleich: Änderungsart of the opening and the closing line. */
   readonly change?: NodeChange
   readonly x: number
   readonly y: number

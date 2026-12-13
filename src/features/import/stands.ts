@@ -1,0 +1,89 @@
+import { emptyStand, type Stand } from '@/model'
+import type { FileOutcome, loadFiles } from './load-files'
+
+/** The Stände of the app: the loaded Stand and, during a Vergleich, the Vergleichsstand. */
+export interface Stands {
+  /** The loaded Stand; the Ausgangsstand during a Vergleich. */
+  readonly stand: Stand
+  /** Vergleichsstand; set only during a Vergleich. */
+  readonly compare?: Stand
+}
+
+/** Target Stand of a load: the loaded Stand (Ausgangsstand) or the Vergleichsstand. */
+export type LoadTarget = 'base' | 'compare'
+
+/** Adds files to a Stand (`loadFiles`). */
+export type Load = typeof loadFiles
+
+/**
+ * The Stände and what changes them. Loads run one after another; the other actions apply at once, also while a file
+ * is still loading. A load adds its files to the Stand chosen when they were added, wherever that Stand is by then
+ * (after „Tauschen“ on the other side); if that Stand is gone („Vergleich beenden“, „Neu beginnen“), the files go
+ * nowhere.
+ */
+export function createStands(
+  load: Load,
+  onChange: (stands: Stands) => void,
+  report: (outcomes: readonly FileOutcome[], stand: Stand) => void,
+  initial: Stands = { stand: emptyStand() },
+) {
+  let current = initial
+  let queue = Promise.resolve()
+  /** Number of „Tauschen“ so far. */
+  let swaps = 0
+
+  const update = (next: Stands) => {
+    current = next
+    onChange(next)
+  }
+  const enqueue = (task: () => Promise<void>) => {
+    queue = queue.then(task)
+  }
+
+  return {
+    current: () => current,
+
+    /** Adds files to the loaded Stand, or during a Vergleich to the chosen Stand. */
+    addFiles(files: readonly File[], target: LoadTarget = 'base') {
+      const asked = swaps
+      /** Where the chosen Stand is now: on the other side after each „Tauschen“ since the files were added. */
+      const side = (): keyof Stands => ((target === 'compare') === ((swaps - asked) % 2 === 0) ? 'compare' : 'stand')
+      enqueue(async () => {
+        const into = current[side()]
+        // The Vergleich ended before the load started: the files go nowhere.
+        if (!into) return
+        const { stand: next, outcomes } = await load(into, files)
+        // Only if the chosen Stand still exists (not ended by „Vergleich beenden“ or „Neu beginnen“).
+        const now = side()
+        if (current[now] === into) update(now === 'stand' ? { ...current, stand: next } : { ...current, compare: next })
+        report(outcomes, next)
+      })
+    },
+
+    /**
+     * „Vergleichen mit …“: loads the files into a new, empty Vergleichsstand. The Vergleich starts only if at least
+     * one export was accepted; otherwise the app stays in the gewohnten Stand.
+     */
+    compareWith(files: readonly File[]) {
+      enqueue(async () => {
+        const { stand: next, outcomes } = await load(emptyStand(), files)
+        if (outcomes.some((o) => o.result.status === 'accepted')) update({ ...current, compare: next })
+        report(outcomes, next)
+      })
+    },
+
+    /** „Vergleich beenden“: drops the Vergleichsstand. */
+    endComparison: () => update({ stand: current.stand }),
+
+    /** „Tauschen“: the Vergleichsstand becomes the Ausgangsstand and vice versa. */
+    swap() {
+      const { stand, compare } = current
+      if (!compare) return
+      swaps++
+      update({ stand: compare, compare: stand })
+    },
+
+    /** „Neu beginnen“: empties the Stand (and the Vergleichsstand, which ends the Vergleich). */
+    reset: () => update({ stand: emptyStand() }),
+  }
+}

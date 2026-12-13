@@ -103,8 +103,9 @@ export default function App() {
   const [wasComparing, setWasComparing] = useState(false)
   if (comparing !== wasComparing) {
     setWasComparing(comparing)
-    // „Vergleich beenden“ and „Neu beginnen“ discard the manual Zuordnungen.
+    // „Vergleich beenden“ and „Neu beginnen“ discard the manual Zuordnungen; „Nur Text ausblenden“ starts off again.
     setAssignments([])
+    setHideTextOnly(false)
     setPending(undefined)
     setRoot(undefined)
     selectDetail(undefined)

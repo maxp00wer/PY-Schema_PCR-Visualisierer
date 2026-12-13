@@ -1,0 +1,7 @@
+08.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZLP1*****          ADDWT *
+ZLP1*****        1PELIMI *
+ZLP1*/101         PADDWT *
+ZLP1*/101        1PELIMI *

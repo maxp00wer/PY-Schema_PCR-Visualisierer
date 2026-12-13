@@ -247,3 +247,13 @@ describe('changeList: „Nur Text ausblenden“', () => {
     expect(changeList(onlyText, { hideTextOnly: true }).identical).toBe(true)
   })
 })
+
+describe('compareStands: Zeilentypen auf Objektebene', () => {
+  it('marks a PCR as geändert if the Zeilentyp of a line changes, even with the same set of Zeilentypen', () => {
+    const comparison = compareStands(
+      standOf(fixture('compare-linetype-base.fixed.txt')),
+      standOf(fixture('compare-linetype-compare.fixed.txt')),
+    )
+    expect(changeOf(comparison, 'compare', 'pcr', 'ZLP1')).toBe('changed')
+  })
+})

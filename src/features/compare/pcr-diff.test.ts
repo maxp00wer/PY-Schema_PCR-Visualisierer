@@ -124,3 +124,19 @@ describe('comparePcrs: Gegenüberstellung einer PCR', () => {
     })
   })
 })
+
+describe('comparePcrs: Zeilentypen', () => {
+  const diff = () =>
+    comparePcrs(
+      pcrOf(standOf('compare-linetype-base.fixed.txt'), 'ZLP1'),
+      pcrOf(standOf('compare-linetype-compare.fixed.txt'), 'ZLP1'),
+    )
+
+  it('marks a Fall as geändert if the Zeilentyp of a line changes, even with the same set of Zeilentypen', () => {
+    expect(caseAt(diff(), '*', '****', '')).toMatchObject({ change: 'changed', textOnly: false })
+  })
+
+  it('ignores another split into Folgezeilen of the same Zeilentyp', () => {
+    expect(caseAt(diff(), '*', '/101', '').change).toBe('unchanged')
+  })
+})
