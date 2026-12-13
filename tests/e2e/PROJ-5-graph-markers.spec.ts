@@ -153,7 +153,7 @@ test('PCR-Knoten carry their Änderungsart: geändert, nur Text, neu', async ({ 
   await entry(page, 'PCRs', 'ZGP2').getByRole('button').click()
   await expect(node(page, /^ZGP2/)).toContainText('~geändertnur Text')
 
-  await entry(page, 'PCRs', 'ZGP3').getByRole('button').click()
+  await entry(page, 'PCRs', 'ZGP3').getByRole('button').first().click()
   await expect(node(page, /^ZGP3/)).toContainText('+neu')
 })
 

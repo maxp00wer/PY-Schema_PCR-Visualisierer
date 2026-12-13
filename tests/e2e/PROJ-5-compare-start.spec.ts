@@ -69,7 +69,7 @@ test('the Änderungsliste shows Schemen and PCRs with symbol and text; the diagr
   await expect(node(page, /^003 COPY\s+ZC40/)).toBeVisible()
 
   // A click on an entry opens the object of the Vergleichsstand as Diagrammwurzel and Detailauswahl.
-  await entry(page, 'PCRs', 'ZCP3').getByRole('button').click()
+  await entry(page, 'PCRs', 'ZCP3').getByRole('button').first().click()
   await expect(node(page, /^ZCP3/)).toBeVisible()
   await expect(details(page).getByRole('heading', { name: 'ZCP3' })).toBeVisible()
 

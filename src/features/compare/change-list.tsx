@@ -1,9 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Selection } from '@/features/import/selection'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import type { Stand } from '@/model'
-import { changeList, type ChangeEntry, type Comparison, type StandSide } from './compare'
+import { AssignPicker } from './assign-picker'
+import { changeListWith, pairOf, type Assignment, type AssignmentEntry, type AssignmentSource } from './assignments'
+import type { ChangeEntry, Comparison, StandSide } from './compare'
 
 const TINT: Record<ChangeEntry['change'], string> = {
   changed: 'bg-diff-changed-tint',
@@ -92,22 +94,40 @@ const selectionOf = (entry: ChangeEntry): Selection =>
 /** Whether the Detailauswahl shows this entry. */
 const isCurrent = (selection: Selection | undefined, entry: ChangeEntry) =>
   selection?.kind === 'comparison'
-    ? selection.objectKind === entry.kind && selection.compareName === entry.name
+    ? entry.change === 'changed' && selection.objectKind === entry.kind && selection.compareName === entry.name
     : selection?.kind === entry.kind && selection.name === entry.name && (selection.side ?? 'compare') === entry.side
+
+/** „Zuordnen …“: the Änderungsliste's state of manual Zuordnungen and the open Auswahl. */
+interface AssignProps {
+  comparison: Comparison
+  assignments: readonly Assignment[]
+  onAssign: (pair: Assignment) => void
+}
+
+const canAssign = (entry: ChangeEntry) => entry.change === 'added' || entry.change === 'removed'
 
 function Group({
   label,
   entries,
   selection,
   onSelect,
+  assign,
 }: {
   label: string
   entries: readonly ChangeEntry[]
   selection: Selection | undefined
   onSelect: (selection: Selection) => void
+  assign: AssignProps
 }) {
+  /** The entry whose Auswahl „Zuordnen …“ is open. */
+  const [open, setOpen] = useState<AssignmentSource>()
+  const opener = useRef<HTMLButtonElement>(null)
   if (entries.length === 0) return null
   const id = `change-group-${label}`
+  const close = (restoreFocus: boolean) => {
+    setOpen(undefined)
+    if (restoreFocus) opener.current?.focus()
+  }
   return (
     <div className="space-y-1">
       <h3 id={id} className="text-xs font-semibold">
@@ -117,15 +137,108 @@ function Group({
         {entries.map((entry) => {
           const row = cn('flex w-full flex-wrap items-center gap-x-2 rounded-sm px-2 py-1 text-left text-sm', TINT[entry.change])
           const current = isCurrent(selection, entry)
+          const opened = open?.name === entry.name && open.side === entry.side
           return (
             <li key={entry.name}>
+              <div className="flex items-start gap-1">
+                <button
+                  type="button"
+                  aria-current={current || undefined}
+                  className={cn(row, 'min-w-0 flex-1 hover:ring-1 hover:ring-ring focus-visible:outline-2', current && 'ring-2 ring-ring')}
+                  onClick={() => onSelect(selectionOf(entry))}
+                >
+                  <EntryContent entry={entry} />
+                </button>
+                {canAssign(entry) && (
+                  <button
+                    type="button"
+                    ref={opened ? opener : undefined}
+                    aria-expanded={opened}
+                    className="shrink-0 rounded-sm px-1.5 py-1 text-xs whitespace-nowrap text-primary hover:bg-accent focus-visible:outline-2"
+                    onClick={() => setOpen(opened ? undefined : { kind: entry.kind, side: entry.side, name: entry.name })}
+                  >
+                    {de.compare.assignment.assign}
+                  </button>
+                )}
+              </div>
+              {opened && (
+                <AssignPicker
+                  comparison={assign.comparison}
+                  assignments={assign.assignments}
+                  source={open}
+                  onChoose={(partner) => {
+                    assign.onAssign(pairOf(open, partner))
+                    close(true)
+                  }}
+                  onClose={close}
+                />
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/** Group „Zuordnungen“: every manual Zuordnung with its Zahl der Abweichungen and „Lösen“. */
+function Assignments({
+  entries,
+  selection,
+  onSelect,
+  onRelease,
+}: {
+  entries: readonly AssignmentEntry[]
+  selection: Selection | undefined
+  onSelect: (selection: Selection) => void
+  onRelease: (pair: Assignment) => void
+}) {
+  if (entries.length === 0) return null
+  const id = 'change-group-assignments'
+  return (
+    <div className="space-y-1">
+      <h3 id={id} className="text-xs font-semibold">
+        {de.compare.groups.assignments}
+      </h3>
+      <ul aria-labelledby={id} className="space-y-0.5">
+        {entries.map((entry) => {
+          const pair = de.compare.assignment.pair(entry.baseName, entry.compareName)
+          const current =
+            selection?.kind === 'comparison' &&
+            selection.objectKind === entry.kind &&
+            selection.baseName === entry.baseName &&
+            selection.compareName === entry.compareName
+          return (
+            <li key={`${entry.kind}:${entry.baseName}:${entry.compareName}`} className="flex items-start gap-1">
               <button
                 type="button"
                 aria-current={current || undefined}
-                className={cn(row, 'hover:ring-1 hover:ring-ring focus-visible:outline-2', current && 'ring-2 ring-ring')}
-                onClick={() => onSelect(selectionOf(entry))}
+                className={cn(
+                  'flex min-w-0 flex-1 flex-wrap items-center gap-x-2 rounded-sm bg-muted px-2 py-1 text-left text-sm',
+                  'hover:ring-1 hover:ring-ring focus-visible:outline-2',
+                  current && 'ring-2 ring-ring',
+                )}
+                onClick={() =>
+                  onSelect({
+                    kind: 'comparison',
+                    objectKind: entry.kind,
+                    baseName: entry.baseName,
+                    compareName: entry.compareName,
+                  })
+                }
               >
-                <EntryContent entry={entry} />
+                <span className="font-mono">{pair}</span>
+                {entry.differences !== undefined && (
+                  <span className="ml-auto text-xs">{de.compare.juxtaposition.differences(entry.differences)}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                title={de.compare.assignment.releaseTitle(pair)}
+                className="shrink-0 rounded-sm px-1.5 py-1 text-xs text-primary hover:bg-accent focus-visible:outline-2"
+                onClick={() => onRelease(entry)}
+              >
+                {de.compare.assignment.release}
               </button>
             </li>
           )
@@ -137,23 +250,34 @@ function Group({
 
 /**
  * Änderungsliste (replaces the Übersicht during a Vergleich): both Stände with their exports, then the groups
- * Schemen and PCRs with the changed, new, removed and nicht vergleichbaren objects, or „Keine Unterschiede“.
+ * Schemen and PCRs with the changed, new, removed and nicht vergleichbaren objects, or „Keine Unterschiede“, and the
+ * group Zuordnungen with the manual Zuordnungen.
  */
 export function ChangeList({
   comparison,
+  assignments,
   selection,
   onSelect,
   hideTextOnly,
   onHideTextOnlyChange,
+  onAssign,
+  onRelease,
 }: {
   comparison: Comparison
+  assignments: readonly Assignment[]
   selection: Selection | undefined
   onSelect: (selection: Selection) => void
   /** „Nur Text ausblenden“: Nur-Text-Änderungen leave the list and its Zahlen. */
   hideTextOnly: boolean
   onHideTextOnlyChange: (hide: boolean) => void
+  onAssign: (pair: Assignment) => void
+  onRelease: (pair: Assignment) => void
 }) {
-  const list = useMemo(() => changeList(comparison, { hideTextOnly }), [comparison, hideTextOnly])
+  const list = useMemo(
+    () => changeListWith(comparison, assignments, { hideTextOnly }),
+    [comparison, assignments, hideTextOnly],
+  )
+  const assign = { comparison, assignments, onAssign }
   return (
     <section aria-label={de.compare.label} className="space-y-4">
       <div className="space-y-3">
@@ -175,10 +299,11 @@ export function ChangeList({
         <p className="text-sm text-muted-foreground">{de.compare.identical}</p>
       ) : (
         <>
-          <Group label={de.compare.groups.schemas} entries={list.schemas} selection={selection} onSelect={onSelect} />
-          <Group label={de.compare.groups.pcrs} entries={list.pcrs} selection={selection} onSelect={onSelect} />
+          <Group label={de.compare.groups.schemas} entries={list.schemas} selection={selection} onSelect={onSelect} assign={assign} />
+          <Group label={de.compare.groups.pcrs} entries={list.pcrs} selection={selection} onSelect={onSelect} assign={assign} />
         </>
       )}
+      <Assignments entries={list.assignments} selection={selection} onSelect={onSelect} onRelease={onRelease} />
     </section>
   )
 }

@@ -30,7 +30,7 @@ const ref = (page: Page, name: string) =>
   details(page).getByRole('tree', { name: 'PCR-Ansicht' }).getByRole('button', { name })
 const items = (page: Page, group: string) => changes(page).getByRole('list', { name: group }).getByRole('listitem')
 const click = (page: Page, group: string, name: string) =>
-  items(page, group).filter({ hasText: name }).getByRole('button').click()
+  items(page, group).filter({ hasText: name }).getByRole('button').first().click()
 
 test('a Stand without resolution against one with resolution lists only „? nicht vergleichbar“, in both directions', async ({
   page,

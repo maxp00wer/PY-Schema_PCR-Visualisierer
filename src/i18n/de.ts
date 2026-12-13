@@ -156,6 +156,21 @@ export const de = {
     groups: {
       schemas: 'Schemen',
       pcrs: 'PCRs',
+      assignments: 'Zuordnungen',
+    },
+    /** Manuelle Zuordnung: „Zuordnen …“ at neuen and entfernten entries, the group „Zuordnungen“ with „Lösen“. */
+    assignment: {
+      assign: 'Zuordnen …',
+      /** Accessible name of the Auswahl: the object and the Stand its partners come from. */
+      picker: (name: string, from: 'base' | 'compare') =>
+        `Partner für ${name} aus dem ${from === 'base' ? 'Ausgangsstand' : 'Vergleichsstand'}`,
+      placeholder: 'Name eingeben …',
+      options: 'Mögliche Partner',
+      none: 'Kein passendes Objekt',
+      more: (n: number) => `${n} weitere – tippen zum Eingrenzen`,
+      pair: (base: string, compare: string) => `${base} ↔ ${compare}`,
+      release: 'Lösen',
+      releaseTitle: (pair: string) => `Zuordnung ${pair} lösen`,
     },
     /** Änderungsart: symbol and text (never colour alone). */
     changes: {
