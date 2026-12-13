@@ -313,7 +313,7 @@ function ColGroup() {
       <col className="w-[4ch]" />
       <col className="w-[6.5ch]" />
       <col className="w-[20.5ch]" />
-      <col className="w-[3ch]" />
+      <col className="w-[4.5ch]" />
       <col />
     </>
   )

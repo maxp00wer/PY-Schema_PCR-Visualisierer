@@ -1,0 +1,14 @@
+13.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZE00 001 COM                           Durchgehender Test
+ZE00 002 WPBP
+ZE00 003 COPY  ZE10                    Unterschema unveraendert
+ZE10 001 COM                           Ruft ZEP1
+ZE10 002 PIT   ZEP1 GEN                Entscheidung
+ZEP1*****         DVWTCL 72
+ZEP1*****1         ADDWT /101
+ZEP1*****2         ADDWT /102
+ZE00 004 COM                           Ende
+
+--------------------------------------------------------------------------------
