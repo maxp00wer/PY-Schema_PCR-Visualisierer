@@ -167,3 +167,53 @@ _Avoid_: Stack, Pfad (allein)
 **Rekursiver Aufruf**:
 Ein Aufruf eines Objekts, das schon im eigenen Aufrufpfad steht, z. B. eine PCR, die sich per `GCY` selbst aufruft. An dieser Stelle lässt es sich nicht aufklappen.
 _Avoid_: Zyklus, Schleife (das ist `LPBEG`/`LPEND`)
+
+## Vergleich
+
+**Vergleich**:
+Die Gegenüberstellung zweier Stände mit fester Richtung: Was hat sich vom Ausgangsstand zum Vergleichsstand verändert? Verglichen wird der Inhalt der Schemen und PCRs. Kopfzeile, Fundstellen, Druckreihenfolge, inhaltsgleiche Wiederholungen und die Aufteilung auf Exporte sind nie ein Unterschied.
+_Avoid_: Diff, Delta, Abgleich
+
+**Ausgangsstand**:
+Der Stand, von dem der Vergleich ausgeht, z. B. der SAP-Standard oder der Stand vor einem Support Package. „Neu“ und „entfernt“ beziehen sich immer auf ihn.
+_Avoid_: Basis, alter Stand, links
+
+**Vergleichsstand**:
+Der Stand, der gegen den Ausgangsstand verglichen wird, z. B. das Kundenschema oder der Stand nach einem Support Package.
+_Avoid_: Zielstand, neuer Stand, rechts
+
+**Neu**:
+Ein Objekt oder Fall, das bzw. der nur im Vergleichsstand vorkommt.
+_Avoid_: hinzugefügt, angelegt
+
+**Entfernt**:
+Ein Objekt oder Fall, das bzw. der im Ausgangsstand vorkommt und im Vergleichsstand weder enthalten ist noch aufgerufen wird.
+_Avoid_: gelöscht, fehlt (das ist das Fehlende Objekt)
+
+**Geändert**:
+Ein Objekt oder Fall, das bzw. der in beiden Ständen vorkommt, dessen Inhalt aber abweicht. Ein geändertes Ausführungskennzeichen (aktiviert ↔ deaktiviert) ist immer eine Änderung. Eine Schemazeile bleibt nur dann dieselbe, geänderte Zeile, wenn ihre Funktion gleich bleibt. Mit anderer Funktion ist sie entfernt und eine neue kommt hinzu. Ein Objekt ist nur geändert, wenn seine eigenen Zeilen bzw. Fälle abweichen, nicht wegen Änderungen in aufgerufenen Objekten.
+_Avoid_: modifiziert, anders
+
+**Nicht vergleichbar**:
+Ein Objekt, das in einem der beiden Stände nur als Fehlendes Objekt vorkommt: Es wird aufgerufen, sein Inhalt steht aber in keinem Export. Es ist ausdrücklich nicht „entfernt“.
+_Avoid_: unbekannt, entfernt
+
+**Änderungsliste**:
+Die Liste aller Objekte eines Vergleichs, die neu, entfernt, geändert oder nicht vergleichbar sind.
+_Avoid_: Diff-Liste, Changelog, Protokoll
+
+**Zuordnung**:
+Welches Objekt im Ausgangsstand zu welchem im Vergleichsstand gehört. Automatisch über gleichen Namen und gleiche Art (Schema zu Schema, PCR zu PCR); zusätzlich kann der Nutzer zwei Objekte derselben Art manuell zuordnen, z. B. `D000` zu `ZD00`. Eine manuelle Zuordnung ersetzt keine Zuordnung über den Namen.
+_Avoid_: Mapping, Paarung, Gegenüberstellung (das ist die Ansicht)
+
+**Gegenüberstellung**:
+Die Ansicht eines zugeordneten Paares: die Schemazeilen bzw. Fälle beider Stände ausgerichtet nebeneinander (schmal: untereinander), Abweichungen hervorgehoben.
+_Avoid_: Diff-Ansicht, Vergleichsansicht, Zuordnung (das ist die Paarung)
+
+**Nur Text**:
+Eine Änderung, bei der nur der Text einer Schemazeile bzw. der Kommentar einer PCR-Zeile abweicht. Sie ist eine Änderung, lässt sich aber ausblenden.
+_Avoid_: kosmetisch, Kommentaränderung
+
+**Änderungen darunter**:
+Hinweis an einem Aufruf: Im Aufrufbaum des aufgerufenen Objekts ist etwas neu, entfernt oder geändert. Das aufrufende Objekt selbst ist deshalb nicht geändert.
+_Avoid_: indirekt geändert, betroffen
