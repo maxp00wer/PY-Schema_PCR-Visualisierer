@@ -28,6 +28,9 @@ export const de = {
   header: {
     addFiles: 'Datei hinzufügen',
     reset: 'Neu beginnen',
+    /** Starts a Vergleich: the chosen exports form the Vergleichsstand (only with a loaded Stand). */
+    compareWith: 'Vergleichen mit …',
+    endComparison: 'Vergleich beenden',
   },
   resetDialog: {
     title: 'Neu beginnen?',
@@ -124,6 +127,27 @@ export const de = {
     },
     /** Text of an export entry whose list header has no date. */
     noDate: 'ohne Datum',
+  },
+  /** Vergleich zweier Stände (PROJ-5). */
+  compare: {
+    /** Änderungsliste: replaces the Übersicht during a Vergleich. */
+    label: 'Änderungsliste',
+    base: 'Ausgangsstand',
+    compare: 'Vergleichsstand',
+    exports: 'Exporte',
+    counts: (schemas: number, pcrs: number) =>
+      `${plural(schemas, 'Schema', 'Schemen')} · ${plural(pcrs, 'PCR', 'PCRs')}`,
+    groups: {
+      schemas: 'Schemen',
+      pcrs: 'PCRs',
+    },
+    /** Änderungsart: symbol and text (never colour alone). */
+    changes: {
+      changed: { symbol: '~', text: 'geändert' },
+      added: { symbol: '+', text: 'neu' },
+      removed: { symbol: '−', text: 'entfernt' },
+    },
+    identical: 'Keine Unterschiede',
   },
   badges: {
     schema: { short: 'SCH', long: 'Schema' },

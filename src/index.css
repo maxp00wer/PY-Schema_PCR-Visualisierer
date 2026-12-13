@@ -44,6 +44,14 @@
     --color-el-operation: var(--el-operation);
     --color-el-wagetype: var(--el-wagetype);
 
+    /* Vergleich (diff): tint + symbol colour per Änderungsart */
+    --color-diff-added: var(--diff-added);
+    --color-diff-added-tint: var(--diff-added-tint);
+    --color-diff-removed: var(--diff-removed);
+    --color-diff-removed-tint: var(--diff-removed-tint);
+    --color-diff-changed: var(--diff-changed);
+    --color-diff-changed-tint: var(--diff-changed-tint);
+
     --color-chart-1: var(--el-schema);
     --color-chart-2: var(--el-pcr);
     --color-chart-3: var(--el-function);
@@ -97,6 +105,13 @@
     --el-function: #2563eb;
     --el-operation: #b45309;
     --el-wagetype: #15803d;
+
+    --diff-added: #15803d;
+    --diff-added-tint: #dcfce7;
+    --diff-removed: #b91c1c;
+    --diff-removed-tint: #fee2e2;
+    --diff-changed: #92400e;
+    --diff-changed-tint: #fef3c7;
 }
 
 .dark {
@@ -126,6 +141,13 @@
     --el-function: #60a5fa;
     --el-operation: #fbbf24;
     --el-wagetype: #4ade80;
+
+    --diff-added: #4ade80;
+    --diff-added-tint: #052e16;
+    --diff-removed: #f87171;
+    --diff-removed-tint: #450a0a;
+    --diff-changed: #fbbf24;
+    --diff-changed-tint: #422006;
 }
 
 @layer base {

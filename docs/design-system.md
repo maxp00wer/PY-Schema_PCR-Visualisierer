@@ -27,7 +27,16 @@
 | Operation | `#B45309` | `#FBBF24` | |
 | Lohnart | `#15803D` | `#4ADE80` | |
 
-Farben nie allein als Bedeutungsträger: Jeder Typ hat zusätzlich ein Kürzel-Badge (SCH, USC, PCR, FKT, OP, LA). Kontrast mind. WCAG AA. Später (Diff): hinzugefügt/entfernt/geändert als Hintergrundtönung + Symbol (+ − ~).
+Farben nie allein als Bedeutungsträger: Jeder Typ hat zusätzlich ein Kürzel-Badge (SCH, USC, PCR, FKT, OP, LA). Kontrast mind. WCAG AA.
+
+### Vergleich (Diff)
+Änderungsarten als Hintergrundtönung + Symbol + Text (+ neu, − entfernt, ~ geändert). Text auf der Tönung in der normalen Schriftfarbe, das Symbol in der Symbolfarbe (Tokens `--diff-*` bzw. `--diff-*-tint` in `src/index.css`).
+
+| Änderungsart | Symbol | Hell Symbol / Tönung | Dunkel Symbol / Tönung |
+|---|---|---|---|
+| neu | `+` | `#15803D` / `#DCFCE7` | `#4ADE80` / `#052E16` |
+| entfernt | `−` | `#B91C1C` / `#FEE2E2` | `#F87171` / `#450A0A` |
+| geändert | `~` | `#92400E` / `#FEF3C7` | `#FBBF24` / `#422006` |
 
 ## Typografie
 - **Oberfläche:** Inter (via `@fontsource/inter`), 14 px Basis, Gewichte 400/500/600

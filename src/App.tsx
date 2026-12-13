@@ -1,6 +1,9 @@
-import { useCallback, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
+import { GitCompareArrows, Plus, X } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { Button } from '@/components/ui/button'
+import { ChangeList } from '@/features/compare/change-list'
+import { compareStands } from '@/features/compare/compare'
 import { Toaster } from '@/components/ui/sonner'
 import { DetailPanel } from '@/features/import/detail-panel'
 import { DiagnosesList } from '@/features/import/diagnoses-list'
@@ -22,7 +25,11 @@ import { cn } from '@/lib/utils'
 import { isEmptyStand } from '@/model'
 
 export default function App() {
-  const { stand, addFiles: importFiles, reset } = useImport()
+  const { stand: loaded, compare, addFiles: importFiles, compareWith, endComparison, reset } = useImport()
+  /** Vergleich: the Ausgangsstand (`loaded`) against the Vergleichsstand. */
+  const comparison = useMemo(() => compare && compareStands(loaded, compare), [loaded, compare])
+  /** The Stand that diagram, search and details show: the Vergleichsstand during a Vergleich. */
+  const stand = compare ?? loaded
   /** Diagrammwurzel (centre) and Detailauswahl (right column) are separate. */
   const [root, setRoot] = useState<DiagramRoot>()
   const [selection, setSelection] = useState<Selection>()
@@ -43,9 +50,10 @@ export default function App() {
   const addFiles = useCallback(
     (files: readonly File[]) => {
       restartHistory()
-      importFiles(files)
+      // During a Vergleich the files go to the Vergleichsstand (the Zielabfrage follows in a later step).
+      importFiles(files, compare ? 'compare' : 'base')
     },
-    [restartHistory, importFiles],
+    [restartHistory, importFiles, compare],
   )
   /** Every change of the Detailauswahl from outside (overview, diagram, export, reset) goes here and clears the Verlauf. */
   const selectDetail = useCallback(
@@ -63,6 +71,19 @@ export default function App() {
     [root, updateExpansion],
   )
   const empty = isEmptyStand(stand)
+  const comparing = comparison !== undefined
+
+  // Starting and ending a Vergleich starts a new view: the first main schema of the shown Stand becomes the
+  // Diagrammwurzel (Vergleichsstand on entry, Ausgangsstand after „Vergleich beenden“).
+  const [wasComparing, setWasComparing] = useState(false)
+  if (comparing !== wasComparing) {
+    setWasComparing(comparing)
+    setRoot(undefined)
+    selectDetail(undefined)
+    setReveal(undefined)
+    setSearchKey((key) => key + 1)
+    clearExpansion()
+  }
   const dragging = useWindowDrop(addFiles)
   const showDiagnoses = !empty && selection?.kind === 'diagnoses'
   const showDiagram = !empty && !showDiagnoses && root !== undefined
@@ -121,6 +142,18 @@ export default function App() {
           <SearchBox key={searchKey} stand={stand} disabled={empty} onSelect={selectFound} />
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {!empty && !comparing && (
+            <FilePickerButton variant="outline" size="sm" onFiles={compareWith}>
+              <GitCompareArrows aria-hidden />
+              <span className="sr-only lg:not-sr-only">{de.header.compareWith}</span>
+            </FilePickerButton>
+          )}
+          {comparing && (
+            <Button variant="outline" size="sm" onClick={endComparison}>
+              <X aria-hidden />
+              <span className="sr-only lg:not-sr-only">{de.header.endComparison}</span>
+            </Button>
+          )}
           <FilePickerButton variant="outline" size="sm" onFiles={addFiles}>
             <Plus aria-hidden />
             <span className="sr-only sm:not-sr-only">{de.header.addFiles}</span>
@@ -145,6 +178,8 @@ export default function App() {
         <aside aria-label={de.shell.navigation} className="shrink-0 border-b bg-card p-3 md:w-[280px] md:overflow-auto md:border-r md:border-b-0">
           {empty ? (
             <p className="text-xs text-muted-foreground">{de.shell.emptyNavigation}</p>
+          ) : comparison ? (
+            <ChangeList comparison={comparison} selection={overviewSelection} onSelect={select} />
           ) : (
             <OverviewTree stand={stand} selection={overviewSelection} onSelect={select} reveal={reveal} />
           )}
