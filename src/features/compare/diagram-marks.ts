@@ -5,7 +5,7 @@
 import type { DiagramMarks, NodeChange, SchemaMarks } from '@/features/schema-graph'
 import type { ObjectKind } from '@/model'
 import { changesBelowOf, type ChangesBelowOptions } from './changes-below'
-import { changeOf, pcrDiffOf, schemaDiffOf, type Comparison } from './compare'
+import { changeOf, hasVisibleChanges, pcrDiffOf, schemaDiffOf, type Comparison } from './compare'
 
 /**
  * Wirksamer Partner: the name of the object in the Ausgangsstand an object of the Vergleichsstand is compared
@@ -25,7 +25,8 @@ const ADDED: NodeChange = { change: 'added', textOnly: false }
  * Vergleichsangaben of `comparison` for the diagram: per schema the Änderungsart of each line and the entfernten
  * Zeilen per Lücke, per PCR its Änderungsart (neu, geändert, nur Text). An object without partner is neu as a whole
  * if it is neu in the Vergleich, else (nicht vergleichbar) it is not marked. Results are computed once per object;
- * „Änderungen darunter“ once per call of this function. `options` carry „Nur Text ausblenden“.
+ * „Änderungen darunter“ once per call of this function. With „Nur Text ausblenden“ (`options`) Nur-Text-Zeilen
+ * and Nur-Text-PCRs stay unmarked.
  */
 export function diagramMarksOf(
   comparison: Comparison,
@@ -48,6 +49,7 @@ export function diagramMarksOf(
     const lines: (NodeChange | undefined)[] = new Array<NodeChange | undefined>(schema.lines.length).fill(undefined)
     for (const row of diff.rows) {
       if (row.compareIndex === undefined || (row.change !== 'added' && row.change !== 'changed')) continue
+      if (options.hideTextOnly && row.textOnly) continue
       lines[row.compareIndex] = {
         change: row.change,
         textOnly: row.textOnly,
@@ -61,8 +63,7 @@ export function diagramMarksOf(
     const partner = partnerOf('pcr', name)
     const diff = partner === undefined ? undefined : pcrDiffOf(comparison, partner, name)
     if (!diff) return isAdded('pcr', name) ? ADDED : undefined
-    const { changed, added, removed } = diff.counts
-    return changed + added + removed === 0 ? undefined : { change: 'changed', textOnly: diff.textOnly }
+    return hasVisibleChanges(diff, options) ? { change: 'changed', textOnly: diff.textOnly } : undefined
   }
 
   return {

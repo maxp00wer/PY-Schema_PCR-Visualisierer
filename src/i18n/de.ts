@@ -165,6 +165,8 @@ export const de = {
       noncomparable: { symbol: '?', text: 'nicht vergleichbar' },
     },
     identical: 'Keine Unterschiede',
+    /** Schalter: takes Nur-Text-Änderungen out of the Änderungsliste, the Markierungen and „Änderungen darunter“. */
+    hideTextOnly: 'Nur Text ausblenden',
     /** Kennzeichen above the view of a neuen, entfernten or nicht vergleichbaren object. */
     mark: 'Änderungsart im Vergleich',
     /** Grund of „nicht vergleichbar“: the Stand the object is missing from. */

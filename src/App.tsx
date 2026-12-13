@@ -4,7 +4,7 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { ChangeList, ChangeMark } from '@/features/compare/change-list'
 import { changeOf, compareStands } from '@/features/compare/compare'
-import { diagramMarksOf } from '@/features/compare/diagram-marks'
+import { diagramMarksOf, namePartner } from '@/features/compare/diagram-marks'
 import { Toaster } from '@/components/ui/sonner'
 import { DetailPanel } from '@/features/import/detail-panel'
 import { DiagnosesList } from '@/features/import/diagnoses-list'
@@ -29,8 +29,13 @@ export default function App() {
   const { stand: loaded, compare, addFiles: importFiles, compareWith, endComparison, reset } = useImport()
   /** Vergleich: the Ausgangsstand (`loaded`) against the Vergleichsstand. */
   const comparison = useMemo(() => compare && compareStands(loaded, compare), [loaded, compare])
+  /** „Nur Text ausblenden“: a parameter of the queries of the Vergleich, not a new Vergleich (starts off). */
+  const [hideTextOnly, setHideTextOnly] = useState(false)
   /** Vergleichsangaben for the diagram of the Vergleichsstand (every schema and PCR against its wirksamen Partner). */
-  const marks = useMemo(() => comparison && diagramMarksOf(comparison), [comparison])
+  const marks = useMemo(
+    () => comparison && diagramMarksOf(comparison, namePartner(comparison), { hideTextOnly }),
+    [comparison, hideTextOnly],
+  )
   /** The Stand that diagram, search and details show: the Vergleichsstand during a Vergleich. */
   const stand = compare ?? loaded
   /** Diagrammwurzel (centre) and Detailauswahl (right column) are separate. */
@@ -204,7 +209,13 @@ export default function App() {
           {empty ? (
             <p className="text-xs text-muted-foreground">{de.shell.emptyNavigation}</p>
           ) : comparison ? (
-            <ChangeList comparison={comparison} selection={overviewSelection} onSelect={select} />
+            <ChangeList
+              comparison={comparison}
+              selection={overviewSelection}
+              onSelect={select}
+              hideTextOnly={hideTextOnly}
+              onHideTextOnlyChange={setHideTextOnly}
+            />
           ) : (
             <OverviewTree stand={stand} selection={overviewSelection} onSelect={select} reveal={reveal} />
           )}

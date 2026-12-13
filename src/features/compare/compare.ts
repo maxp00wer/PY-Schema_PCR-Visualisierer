@@ -6,7 +6,7 @@
  * compared. „Geändert“ means the object's own Schemazeilen or PCR-Fälle differ, not a called object.
  */
 import type { Call, ObjectKind, Pcr, PcrCase, Schema, Stand } from '@/model'
-import { comparePcrs, type PcrDiff } from './pcr-diff'
+import { allCases, comparePcrs, type PcrDiff } from './pcr-diff'
 import { compareSchemas, type DiffCounts, type SchemaDiff } from './schema-diff'
 
 /**
@@ -53,7 +53,31 @@ export interface ChangeList {
   readonly identical: boolean
 }
 
+/** Parameters of every query of this module (not a new Vergleich). */
+export interface CompareOptions {
+  /** „Nur Text ausblenden“: Nur-Text-Änderungen (Schemazeilen, PCR-Fälle) do not count and are not shown. */
+  readonly hideTextOnly?: boolean
+}
+
 const objectKey = (kind: ObjectKind, name: string) => `${kind}:${name}`
+
+/**
+ * Zahlen of a Gegenüberstellung as shown: with „Nur Text ausblenden“ without the geänderten Zeilen bzw. Fälle that
+ * differ only in text resp. comments.
+ */
+export function visibleCounts(diff: SchemaDiff | PcrDiff, { hideTextOnly = false }: CompareOptions = {}): DiffCounts {
+  if (!hideTextOnly) return diff.counts
+  const changes =
+    'rows' in diff ? diff.rows : [...allCases(diff.branches.flatMap((b) => b.wageTypes.flatMap((wt) => wt.cases)))]
+  const textOnly = changes.filter((c) => c.change === 'changed' && c.textOnly).length
+  return { ...diff.counts, changed: diff.counts.changed - textOnly }
+}
+
+/** Whether a Gegenüberstellung shows any difference (see `visibleCounts`). */
+export function hasVisibleChanges(diff: SchemaDiff | PcrDiff, options: CompareOptions = {}): boolean {
+  const { changed, added, removed } = visibleCounts(diff, options)
+  return changed + added + removed > 0
+}
 
 /** Content of a Schemazeile without Zeilennummer, Rohzeile and Fundstelle. */
 function schemaContent(schema: Schema): string {
@@ -192,25 +216,33 @@ export function pcrDiffOf(comparison: Comparison, baseName: string, compareName:
   return cached(comparison, JSON.stringify(['pcr', baseName, compareName]), () => comparePcrs(base, compare))
 }
 
-/** Zahlen and Kennzeichen of a geänderten object for the Änderungsliste. */
-function detailsOf(comparison: Comparison, kind: ObjectKind, name: string): Partial<ChangeEntry> {
-  if (kind === 'schema') {
-    const diff = schemaDiffOf(comparison, name, name)
-    return diff ? { counts: diff.counts, textOnly: diff.textOnly } : {}
+/** Zahlen and Kennzeichen of a geänderten object for the Änderungsliste; undefined if nothing is left to show. */
+function detailsOf(
+  comparison: Comparison,
+  kind: ObjectKind,
+  name: string,
+  options: CompareOptions,
+): Partial<ChangeEntry> | undefined {
+  const diff = kind === 'schema' ? schemaDiffOf(comparison, name, name) : pcrDiffOf(comparison, name, name)
+  if (!diff) return {}
+  if (!hasVisibleChanges(diff, options)) return undefined
+  return {
+    counts: visibleCounts(diff, options),
+    textOnly: diff.textOnly,
+    ...('decisionChanged' in diff && { decisionChanged: diff.decisionChanged }),
   }
-  const diff = pcrDiffOf(comparison, name, name)
-  return diff ? { counts: diff.counts, textOnly: diff.textOnly, decisionChanged: diff.decisionChanged } : {}
 }
 
 const ORDER: Record<ChangeEntry['change'], number> = { changed: 0, added: 1, removed: 2, noncomparable: 3 }
 
-function group(comparison: Comparison, kind: ObjectKind): ChangeEntry[] {
+function group(comparison: Comparison, kind: ObjectKind, options: CompareOptions): ChangeEntry[] {
   const entries: ChangeEntry[] = []
   const collect = (names: Iterable<string>, side: StandSide, only: ChangeKind[]) => {
     for (const name of names) {
       const change = changeOf(comparison, side, kind, name)
       if (change === undefined || change === 'unchanged' || !only.includes(change)) continue
-      entries.push({ kind, name, change, side, ...(change === 'changed' ? detailsOf(comparison, kind, name) : {}) })
+      const details = change === 'changed' ? detailsOf(comparison, kind, name, options) : {}
+      if (details) entries.push({ kind, name, change, side, ...details })
     }
   }
   const objects = (stand: Stand) => (kind === 'schema' ? stand.schemas : stand.pcrs).keys()
@@ -219,9 +251,12 @@ function group(comparison: Comparison, kind: ObjectKind): ChangeEntry[] {
   return entries.sort((a, b) => ORDER[a.change] - ORDER[b.change] || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 }
 
-/** Änderungsliste: Schemen and PCRs, sorted geändert, neu, entfernt, nicht vergleichbar and then by name. */
-export function changeList(comparison: Comparison): ChangeList {
-  const schemas = group(comparison, 'schema')
-  const pcrs = group(comparison, 'pcr')
+/**
+ * Änderungsliste: Schemen and PCRs, sorted geändert, neu, entfernt, nicht vergleichbar and then by name. With
+ * „Nur Text ausblenden“ Nur-Text-Objekte are left out and the Zahlen do not count Nur-Text-Änderungen.
+ */
+export function changeList(comparison: Comparison, options: CompareOptions = {}): ChangeList {
+  const schemas = group(comparison, 'schema', options)
+  const pcrs = group(comparison, 'pcr', options)
   return { schemas, pcrs, identical: schemas.length === 0 && pcrs.length === 0 }
 }
