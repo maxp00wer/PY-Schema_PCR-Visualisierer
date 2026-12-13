@@ -86,7 +86,7 @@ const SYMBOL_COLOUR: Record<LineChange, string> = {
 }
 
 /** Änderungsart as symbol (visible) plus text (for screen readers). */
-function ChangeSymbol({ change }: { change: LineChange }) {
+export function ChangeSymbol({ change }: { change: LineChange }) {
   if (change === 'unchanged') return null
   const { symbol, text } = de.compare.changes[change]
   return (

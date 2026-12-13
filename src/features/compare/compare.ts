@@ -6,6 +6,7 @@
  * compared. „Geändert“ means the object's own Schemazeilen or PCR-Fälle differ, not a called object.
  */
 import type { Call, ObjectKind, Pcr, PcrCase, Schema, Stand } from '@/model'
+import { comparePcrs, type PcrDiff } from './pcr-diff'
 import { compareSchemas, type DiffCounts, type SchemaDiff } from './schema-diff'
 
 /**
@@ -36,10 +37,12 @@ export interface ChangeEntry {
   readonly change: Exclude<ChangeKind, 'unchanged'>
   /** The Stand the entry's object comes from (geändert: the Vergleichsstand). */
   readonly side: StandSide
-  /** Geändertes Schema: Zahl der geänderten, neuen und entfernten Zeilen. */
+  /** Geändertes Schema: Zahl der geänderten, neuen und entfernten Zeilen; geänderte PCR: of Fällen. */
   readonly counts?: DiffCounts
-  /** Geändertes Schema: „nur Text“ (only texts of Schemazeilen differ). */
+  /** Geändertes Objekt: „nur Text“ (only texts of Schemazeilen resp. comments of PCR-Zeilen differ). */
   readonly textOnly?: boolean
+  /** Geänderte PCR: „Entscheidung geändert“ (the Entscheidungsoperation of a Fall differs). */
+  readonly decisionChanged?: boolean
 }
 
 /** Änderungsliste: groups Schemen and PCRs, without unveränderte Objekte. */
@@ -66,7 +69,7 @@ function pcrContent(pcr: Pcr): string {
   const walk = (esg: string, wageType: string, pcrCase: PcrCase) => {
     cases.set(JSON.stringify([esg, wageType, pcrCase.variableKey]), [
       pcrCase.operations.map((o) => o.raw),
-      [...new Set(pcrCase.lines.map((l) => l.lineType))],
+      [...new Set(pcrCase.lines.map((l) => l.lineType))].sort(),
       pcrCase.comments,
     ])
     pcrCase.subCases.forEach((sub) => walk(esg, wageType, sub))
@@ -157,7 +160,15 @@ export function changeOf(comparison: Comparison, side: StandSide, kind: ObjectKi
 }
 
 /** Gegenüberstellungen per Vergleich and pair, computed on demand (once per pair). */
-const schemaDiffs = new WeakMap<Comparison, Map<string, SchemaDiff>>()
+const diffs = new WeakMap<Comparison, Map<string, SchemaDiff | PcrDiff>>()
+
+function cached<T extends SchemaDiff | PcrDiff>(comparison: Comparison, key: string, compute: () => T): T {
+  let cache = diffs.get(comparison)
+  if (!cache) diffs.set(comparison, (cache = new Map()))
+  let diff = cache.get(key)
+  if (!diff) cache.set(key, (diff = compute()))
+  return diff as T
+}
 
 /**
  * Gegenüberstellung of the schema `baseName` of the Ausgangsstand with the schema `compareName` of the
@@ -167,12 +178,28 @@ export function schemaDiffOf(comparison: Comparison, baseName: string, compareNa
   const base = comparison.base.schemas.get(baseName)
   const compare = comparison.compare.schemas.get(compareName)
   if (!base || !compare) return undefined
-  let diffs = schemaDiffs.get(comparison)
-  if (!diffs) schemaDiffs.set(comparison, (diffs = new Map()))
-  const key = JSON.stringify([baseName, compareName])
-  let diff = diffs.get(key)
-  if (!diff) diffs.set(key, (diff = compareSchemas(base, compare)))
-  return diff
+  return cached(comparison, JSON.stringify(['schema', baseName, compareName]), () => compareSchemas(base, compare))
+}
+
+/**
+ * Gegenüberstellung of the PCR `baseName` of the Ausgangsstand with the PCR `compareName` of the Vergleichsstand;
+ * undefined if one of them has no content in its Stand.
+ */
+export function pcrDiffOf(comparison: Comparison, baseName: string, compareName: string): PcrDiff | undefined {
+  const base = comparison.base.pcrs.get(baseName)
+  const compare = comparison.compare.pcrs.get(compareName)
+  if (!base || !compare) return undefined
+  return cached(comparison, JSON.stringify(['pcr', baseName, compareName]), () => comparePcrs(base, compare))
+}
+
+/** Zahlen and Kennzeichen of a geänderten object for the Änderungsliste. */
+function detailsOf(comparison: Comparison, kind: ObjectKind, name: string): Partial<ChangeEntry> {
+  if (kind === 'schema') {
+    const diff = schemaDiffOf(comparison, name, name)
+    return diff ? { counts: diff.counts, textOnly: diff.textOnly } : {}
+  }
+  const diff = pcrDiffOf(comparison, name, name)
+  return diff ? { counts: diff.counts, textOnly: diff.textOnly, decisionChanged: diff.decisionChanged } : {}
 }
 
 const ORDER: Record<ChangeEntry['change'], number> = { changed: 0, added: 1, removed: 2, noncomparable: 3 }
@@ -183,8 +210,7 @@ function group(comparison: Comparison, kind: ObjectKind): ChangeEntry[] {
     for (const name of names) {
       const change = changeOf(comparison, side, kind, name)
       if (change === undefined || change === 'unchanged' || !only.includes(change)) continue
-      const diff = kind === 'schema' && change === 'changed' ? schemaDiffOf(comparison, name, name) : undefined
-      entries.push(diff ? { kind, name, change, side, counts: diff.counts, textOnly: diff.textOnly } : { kind, name, change, side })
+      entries.push({ kind, name, change, side, ...(change === 'changed' ? detailsOf(comparison, kind, name) : {}) })
     }
   }
   const objects = (stand: Stand) => (kind === 'schema' ? stand.schemas : stand.pcrs).keys()

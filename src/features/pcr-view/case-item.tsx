@@ -49,7 +49,7 @@ export function CaseItem({ pcrCase, level, path }: { pcrCase: PcrCase; level: nu
 }
 
 /** Ergebnis in mono (`= 1`, `= /108`), `*` as „`*` sonst“; a Fall ohne Elternfall keeps its full variable key. */
-function CaseLabel({ pcrCase }: { pcrCase: PcrCase }) {
+export function CaseLabel({ pcrCase }: { pcrCase: Pick<PcrCase, 'variableKey' | 'result' | 'withoutParent'> }) {
   if (pcrCase.withoutParent)
     return <code className="shrink-0 font-mono text-[13px] font-semibold">= {pcrCase.variableKey} </code>
   if (pcrCase.result === '') return null

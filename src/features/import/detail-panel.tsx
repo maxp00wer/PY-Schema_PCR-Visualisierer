@@ -1,7 +1,8 @@
 import { type ReactNode, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { TypeBadge } from '@/components/type-badge'
-import { schemaDiffOf, type Comparison } from '@/features/compare/compare'
+import { pcrDiffOf, schemaDiffOf, type Comparison, type StandSide } from '@/features/compare/compare'
+import { PcrComparison, type SideRefs } from '@/features/compare/pcr-comparison'
 import { SchemaComparison } from '@/features/compare/schema-comparison'
 import { Button } from '@/components/ui/button'
 import { ModeToggle, type PcrMode, PcrRefsProvider, PcrView } from '@/features/pcr-view'
@@ -99,6 +100,21 @@ function DetailContent({
         />
       )
   }
+  if (selection?.kind === 'comparison' && selection.objectKind === 'pcr' && comparison) {
+    const diff = pcrDiffOf(comparison, selection.baseName, selection.compareName)
+    const base = comparison.base.pcrs.get(selection.baseName)
+    const compare = comparison.compare.pcrs.get(selection.compareName)
+    if (diff && base && compare)
+      return (
+        <PcrComparison
+          key={`${selection.baseName}:${selection.compareName}:${navigationCount}`}
+          base={base}
+          compare={compare}
+          diff={diff}
+          refs={sideRefs(comparison, onJump)}
+        />
+      )
+  }
   if (selection?.kind === 'schema' || selection?.kind === 'schema-line') {
     const name = selection.kind === 'schema' ? selection.name : selection.schema
     const schema = stand.schemas.get(name)
@@ -160,6 +176,25 @@ function DetailContent({
     if (exp) return <ExportDetail exp={exp} />
   }
   return <p className="text-xs text-muted-foreground">{de.shell.emptyDetails}</p>
+}
+
+/**
+ * Verweis-Kontext of both sides of a PCR-Gegenüberstellung: a Verweis lands in the Stand of its side (the Ausgangsstand
+ * with `side: 'base'`).
+ */
+function sideRefs(comparison: Comparison, onJump?: (target: Selection) => void): SideRefs {
+  const refsOf = (side: StandSide) => {
+    const stand = side === 'base' ? comparison.base : comparison.compare
+    const go = onJump && ((target: Selection) => onJump(side === 'base' ? { ...target, side } : target))
+    return {
+      isMissing: (name: string) => !stand.pcrs.has(name),
+      onOpen:
+        go && ((name: string) => go(stand.pcrs.has(name) ? { kind: 'pcr', name } : { kind: 'missing', objectKind: 'pcr', name })),
+      onOpenWageType: go && ((name: string) => go({ kind: 'wage-type', name })),
+      onOpenOperation: go && ((name: string) => go({ kind: 'operation', name })),
+    }
+  }
+  return { base: refsOf('base'), compare: refsOf('compare') }
 }
 
 function SchemaDetail({

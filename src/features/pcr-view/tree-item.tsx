@@ -46,6 +46,7 @@ export function Tree({
   label,
   first,
   marked,
+  initiallyCollapsed,
   className,
   children,
 }: {
@@ -54,10 +55,12 @@ export function Tree({
   first: string | undefined
   /** Marked Fall: its ancestors are expanded, it is scrolled into view and gets the focus (and the tab stop). */
   marked?: TreeMark
+  /** Paths of the entries that start zugeklappt (default: none). */
+  initiallyCollapsed?: ReadonlySet<string>
   className?: string
   children: ReactNode
 }) {
-  const [collapsed, setCollapsedSet] = useState<ReadonlySet<string>>(new Set())
+  const [collapsed, setCollapsedSet] = useState<ReadonlySet<string>>(initiallyCollapsed ?? new Set())
   const [focused, setFocused] = useState<string | undefined>(marked?.path)
   const list = useRef<HTMLUListElement>(null)
   const markedPath = marked?.path

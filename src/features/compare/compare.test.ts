@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand } from '@/model'
 import { addExport, type ExportFile } from '@/parser'
 import { fixture } from '@/test/fixture'
-import { changeList, changeOf, compareStands, schemaDiffOf, type ChangeList } from './compare'
+import { changeList, changeOf, compareStands, pcrDiffOf, schemaDiffOf, type ChangeList } from './compare'
 
 function standOf(...files: ExportFile[]): Stand {
   let stand = emptyStand()
@@ -179,5 +179,28 @@ describe('changeList: Zahlen der Schemen', () => {
     expect(diff?.counts).toEqual({ changed: 4, added: 2, removed: 4 })
     expect(schemaDiffOf(comparison, 'ZS00', 'ZS00')).toBe(diff)
     expect(schemaDiffOf(comparison, 'ZS00', 'ZZZZ')).toBeUndefined()
+  })
+})
+
+describe('changeList: Zahlen der PCRs', () => {
+  const pcrs = () =>
+    compareStands(standOf(fixture('compare-pcr-base.fixed.txt')), standOf(fixture('compare-pcr-compare.fixed.txt')))
+
+  it('gives geänderte, neue and entfernte Fälle per geänderter PCR, „nur Text“ and „Entscheidung geändert“', () => {
+    const list = changeList(pcrs())
+    expect(list.pcrs.map((e) => [e.name, e.change, e.counts, e.textOnly, e.decisionChanged])).toEqual([
+      ['ZWP1', 'changed', { changed: 4, added: 3, removed: 3 }, false, true],
+      ['ZWP2', 'changed', { changed: 1, added: 0, removed: 0 }, true, false],
+      ['ZWP4', 'added', undefined, undefined, undefined],
+      ['ZWP3', 'removed', undefined, undefined, undefined],
+    ])
+  })
+
+  it('offers the Gegenüberstellung of a PCR pair, computed once per pair', () => {
+    const comparison = pcrs()
+    const diff = pcrDiffOf(comparison, 'ZWP1', 'ZWP1')
+    expect(diff?.counts).toEqual({ changed: 4, added: 3, removed: 3 })
+    expect(pcrDiffOf(comparison, 'ZWP1', 'ZWP1')).toBe(diff)
+    expect(pcrDiffOf(comparison, 'ZWP1', 'ZZZZ')).toBeUndefined()
   })
 })
