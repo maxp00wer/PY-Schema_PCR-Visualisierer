@@ -143,18 +143,34 @@ export function ChangeList({
   comparison,
   selection,
   onSelect,
+  hideTextOnly,
+  onHideTextOnlyChange,
 }: {
   comparison: Comparison
   selection: Selection | undefined
   onSelect: (selection: Selection) => void
+  /** „Nur Text ausblenden“: Nur-Text-Änderungen leave the list and its Zahlen. */
+  hideTextOnly: boolean
+  onHideTextOnlyChange: (hide: boolean) => void
 }) {
-  const list = useMemo(() => changeList(comparison), [comparison])
+  const list = useMemo(() => changeList(comparison, { hideTextOnly }), [comparison, hideTextOnly])
   return (
     <section aria-label={de.compare.label} className="space-y-4">
       <div className="space-y-3">
         <StandSummary label={de.compare.base} stand={comparison.base} />
         <StandSummary label={de.compare.compare} stand={comparison.compare} />
       </div>
+      <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          role="switch"
+          aria-checked={hideTextOnly}
+          checked={hideTextOnly}
+          onChange={(event) => onHideTextOnlyChange(event.target.checked)}
+          className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-ring"
+        />
+        {de.compare.hideTextOnly}
+      </label>
       {list.identical ? (
         <p className="text-sm text-muted-foreground">{de.compare.identical}</p>
       ) : (

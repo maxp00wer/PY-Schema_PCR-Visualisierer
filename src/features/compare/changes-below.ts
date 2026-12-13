@@ -4,15 +4,13 @@
  */
 import type { ChangesBelow } from '@/features/schema-graph'
 import type { ObjectKind } from '@/model'
-import { changeOf, pcrDiffOf, schemaDiffOf, type Comparison } from './compare'
+import { changeOf, hasVisibleChanges, pcrDiffOf, schemaDiffOf, type CompareOptions, type Comparison } from './compare'
 import type { PartnerLookup } from './diagram-marks'
 
 export type { ChangesBelow }
 
-export interface ChangesBelowOptions {
-  /** „Nur Text ausblenden“: an object whose changes are nur Text does not count. */
-  readonly hideTextOnly?: boolean
-}
+/** „Nur Text ausblenden“: Nur-Text-Änderungen do not count. */
+export type ChangesBelowOptions = CompareOptions
 
 const objectKey = (kind: ObjectKind, name: string) => `${kind}:${name}`
 
@@ -26,7 +24,7 @@ const objectKey = (kind: ObjectKind, name: string) => `${kind}:${name}`
 export function changesBelowOf(
   comparison: Comparison,
   partnerOf: PartnerLookup,
-  { hideTextOnly = false }: ChangesBelowOptions = {},
+  options: ChangesBelowOptions = {},
 ): ChangesBelow {
   const stand = comparison.compare
 
@@ -39,8 +37,7 @@ export function changesBelowOf(
           ? schemaDiffOf(comparison, partner, name)
           : pcrDiffOf(comparison, partner, name)
     if (!diff) return changeOf(comparison, 'compare', kind, name) === 'added'
-    const { changed, added, removed } = diff.counts
-    return changed + added + removed > 0 && !(hideTextOnly && diff.textOnly)
+    return hasVisibleChanges(diff, options)
   }
 
   const differing = new Set<string>()

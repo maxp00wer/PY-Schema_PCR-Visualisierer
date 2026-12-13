@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand } from '@/model'
 import { addExport, type ExportFile } from '@/parser'
 import { fixture } from '@/test/fixture'
-import { changeList, changeOf, compareStands, pcrDiffOf, schemaDiffOf, type ChangeList } from './compare'
+import { changeList, changeOf, compareStands, pcrDiffOf, schemaDiffOf, type ChangeKind, type ChangeList } from './compare'
 
 function standOf(...files: ExportFile[]): Stand {
   let stand = emptyStand()
@@ -202,5 +202,48 @@ describe('changeList: Zahlen der PCRs', () => {
     expect(diff?.counts).toEqual({ changed: 4, added: 3, removed: 3 })
     expect(pcrDiffOf(comparison, 'ZWP1', 'ZWP1')).toBe(diff)
     expect(pcrDiffOf(comparison, 'ZWP1', 'ZZZZ')).toBeUndefined()
+  })
+})
+
+describe('changeList: „Nur Text ausblenden“', () => {
+  const schemas = () =>
+    compareStands(standOf(fixture('compare-schema-base.fixed.txt')), standOf(fixture('compare-schema-compare.fixed.txt')))
+  const pcrs = () =>
+    compareStands(standOf(fixture('compare-pcr-base.fixed.txt')), standOf(fixture('compare-pcr-compare.fixed.txt')))
+
+  it('drops Nur-Text-Objekte and leaves Nur-Text-Zeilen out of the Zahlen', () => {
+    const list = changeList(schemas(), { hideTextOnly: true })
+    expect(list.schemas.map((e) => [e.name, e.change, e.counts, e.textOnly])).toEqual([
+      ['ZS00', 'changed', { changed: 3, added: 2, removed: 4 }, false],
+    ])
+  })
+
+  it('drops Nur-Text-PCRs and leaves Nur-Text-Fälle out of the Zahlen', () => {
+    const list = changeList(pcrs(), { hideTextOnly: true })
+    expect(list.pcrs.map((e) => [e.name, e.change])).toEqual([
+      ['ZWP1', 'changed'],
+      ['ZWP4', 'added'],
+      ['ZWP3', 'removed'],
+    ])
+  })
+
+  it('is a parameter, not a new Vergleich: the same Comparison answers both ways', () => {
+    const comparison = schemas()
+    expect(changeList(comparison, { hideTextOnly: true }).schemas).toHaveLength(1)
+    expect(changeList(comparison).schemas).toHaveLength(2)
+  })
+
+  it('reads „Keine Unterschiede“ when only Nur-Text-Änderungen are left', () => {
+    const comparison = schemas()
+    // Only ZS10 (nur Text) is left once ZS00 counts as unverändert.
+    const unchanged = (objects: ReadonlyMap<string, ChangeKind>) =>
+      new Map([...objects].map(([key, change]) => [key, key === 'schema:ZS00' ? 'unchanged' : change] as const))
+    const onlyText = {
+      ...comparison,
+      baseObjects: unchanged(comparison.baseObjects),
+      compareObjects: unchanged(comparison.compareObjects),
+    }
+    expect(changeList(onlyText).identical).toBe(false)
+    expect(changeList(onlyText, { hideTextOnly: true }).identical).toBe(true)
   })
 })

@@ -127,6 +127,18 @@ describe('diagramMarksOf + buildDiagram: Markierungen im Ablaufdiagramm des Verg
     expect(lineNode(withIf, 'ZG10', '002').change).toBeUndefined()
   })
 
+  it('leaves Nur-Text-Zeilen and Nur-Text-PCRs unmarked with „Nur Text ausblenden“', () => {
+    const schemaPair = pair('schema')
+    const hidden = diagramMarksOf(schemaPair, undefined, { hideTextOnly: true })
+    const diagram = buildDiagram(schemaPair.compare, ZS00, new Set(), hidden)
+    expect(lineNode(diagram, 'ZS00', '010').change).toBeUndefined()
+    expect(lineNode(diagram, 'ZS00', '004').change).toEqual({ change: 'changed', textOnly: false })
+
+    const marks = diagramMarksOf(pair('graph'), undefined, { hideTextOnly: true })
+    expect(marks.pcr('ZGP2')).toBeUndefined()
+    expect(marks.pcr('ZGP1')).toEqual({ change: 'changed', textOnly: false })
+  })
+
   it('takes the wirksamen Partner from the given lookup (default: the partner over the name)', () => {
     const comparison = pair('graph')
     const byName = diagramMarksOf(comparison)
