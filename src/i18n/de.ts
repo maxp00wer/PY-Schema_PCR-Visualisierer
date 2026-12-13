@@ -72,6 +72,9 @@ export const de = {
     calls: (n: number) => `${n} Aufrufe`,
     /** Marker of the Schemazeile a jump from „Aufgerufen aus“ led to (text next to the highlight, not only colour). */
     marked: 'markiert',
+    /** Vergleich: marker of a Lücke with entfernten Zeilen (opens the Gegenüberstellung there). */
+    removed: (n: number) => `${plural(n, 'Zeile', 'Zeilen')} entfernt`,
+    removedHint: 'Gegenüberstellung an dieser Stelle öffnen',
   },
   /** Legende of the diagram (top right, starts collapsed). */
   legend: {
@@ -94,6 +97,16 @@ export const de = {
     loopHint: 'LPBEG … LPEND, mit Rücksprungpfeil',
     decision: 'Gabelung',
     decisionHint: 'IF … ELSE … ENDIF, Pfade „ja“ und „nein“',
+    /** Section of the Vergleichsmarkierungen (only during a Vergleich). */
+    compare: 'Vergleich',
+    changes: {
+      changed: 'Zeile bzw. PCR weicht vom Ausgangsstand ab',
+      added: 'Zeile bzw. PCR nur im Vergleichsstand',
+      textOnly: 'nur der Text bzw. Kommentar weicht ab',
+      activated: 'Zeile im Vergleichsstand wieder eingeschaltet',
+      deactivated: 'Zeile im Vergleichsstand mit * abgeschaltet',
+      removed: 'Zeilen des Ausgangsstands fehlen hier, öffnet die Gegenüberstellung',
+    },
   },
   import: {
     summary: (c: { exports: number; schemas: number; pcrs: number; diagnoses: number }) =>
@@ -195,6 +208,8 @@ export const de = {
         text: 'Text',
       },
       changedFields: (fields: string) => `abweichend: ${fields}`,
+      /** Button on the Zeilennummer of a line of the Vergleichsstand. */
+      markLine: (lineNo: string) => `Zeile ${lineNo} im Diagramm markieren`,
       /** An empty abweichendes Feld. */
       empty: '(leer)',
       emptySymbol: '–',

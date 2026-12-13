@@ -2,7 +2,7 @@ import { type Edge, type Node, type NodeHandle, Position } from '@xyflow/react'
 import { de } from '@/i18n/de'
 import type { Stand } from '@/model'
 import { lineLabel } from './line-label'
-import type { Diagram, DiagramEdge, DiagramFrame, DiagramNode } from './types'
+import type { Diagram, DiagramEdge, DiagramFrame, DiagramNode, NodeChange } from './types'
 
 /** Data of a React Flow node: the positioned node of the Diagramm-Modell plus what it shows. */
 export type FlowNodeData = { readonly node: DiagramNode; readonly text: string }
@@ -19,10 +19,22 @@ export function nodeLabel(node: DiagramNode, text: string): string {
     case 'schema':
       return [node.schema, text].filter(Boolean).join(' ')
     case 'pcr':
-      return [node.pcr ?? '', ...pcrSummary(node), ...statusTexts(node)].join('\n')
+      return [node.pcr ?? '', ...pcrSummary(node), ...statusTexts(node), ...changeTexts(node.change)].join('\n')
+    case 'removed':
+      return de.diagramView.removed(node.removed?.count ?? 0)
     default:
-      return [...node.lines.map(lineLabel), ...statusTexts(node)].join('\n')
+      return [...node.lines.map(lineLabel), ...statusTexts(node), ...changeTexts(node.change)].join('\n')
   }
+}
+
+/** Vergleich: Änderungsart and Kennzeichen of a node as text (never colour or symbol alone). */
+export function changeTexts(change: NodeChange | undefined): string[] {
+  if (!change) return []
+  return [
+    de.compare.changes[change.change].text,
+    ...(change.textOnly ? [de.compare.textOnly] : []),
+    ...(change.activation ? [de.compare[change.activation]] : []),
+  ]
 }
 
 /** Status of a node as text (tooltip, accessible name): colour and line style never carry meaning alone. */
@@ -171,6 +183,10 @@ function sameNode(a: DiagramNode, b: DiagramNode): boolean {
     a.expansionKey === b.expansionKey &&
     a.path.length === b.path.length &&
     sameFlags(a.flags, b.flags) &&
+    sameChange(a.change, b.change) &&
+    a.removed?.count === b.removed?.count &&
+    a.removed?.gapBefore === b.removed?.gapBefore &&
+    a.removed?.baseSchema === b.removed?.baseSchema &&
     sameItems(a.lines, b.lines) &&
     sameItems(a.calls, b.calls) &&
     sameItems(a.callers ?? [], b.callers ?? []) &&
@@ -179,8 +195,18 @@ function sameNode(a: DiagramNode, b: DiagramNode): boolean {
 }
 
 function sameFrame(a: DiagramFrame, b: DiagramFrame): boolean {
-  return sameBox(a, b) && a.kind === b.kind && a.path.length === b.path.length && sameFlags(a.flags, b.flags) && sameItems(a.lines, b.lines)
+  return (
+    sameBox(a, b) &&
+    a.kind === b.kind &&
+    a.path.length === b.path.length &&
+    sameFlags(a.flags, b.flags) &&
+    sameChange(a.change, b.change) &&
+    sameItems(a.lines, b.lines)
+  )
 }
+
+const sameChange = (a: NodeChange | undefined, b: NodeChange | undefined) =>
+  a?.change === b?.change && a?.textOnly === b?.textOnly && a?.activation === b?.activation
 
 type Box = { readonly id: string; readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 const sameBox = (a: Box, b: Box) => a.id === b.id && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height

@@ -18,12 +18,13 @@ import {
   MergeNode,
   PcrNode,
   ProcessNode,
+  RemovedNode,
   SchemaNode,
 } from './diagram-nodes'
 import { toFlowEdges, toFlowNodes } from './flow-nodes'
 import { firstChildNode, nextNode, parentNode, previousNode, rootLineNode } from './navigation'
 import { selectionOf } from './node-selection'
-import type { Diagram, DiagramNode, DiagramRoot, ExpansionState } from './types'
+import type { Diagram, DiagramMarks, DiagramNode, DiagramRoot, ExpansionState } from './types'
 
 const nodeTypes = {
   schema: SchemaNode,
@@ -32,6 +33,7 @@ const nodeTypes = {
   comment: CommentNode,
   decision: DecisionNode,
   merge: MergeNode,
+  removed: RemovedNode,
   frame: FrameNode,
 }
 
@@ -60,6 +62,11 @@ interface DiagramViewProps {
    * tab stop. A new object centres it again.
    */
   readonly marked?: { readonly lineNo: string }
+  /**
+   * Vergleich: Vergleichsangaben of the shown Stand (the Vergleichsstand). Nodes carry their Änderungsart, Lücken with
+   * entfernten Zeilen a marker „n Zeilen entfernt“, the legend explains them. Absent: the diagram as without Vergleich.
+   */
+  readonly marks?: DiagramMarks
 }
 
 /**
@@ -79,8 +86,8 @@ export function DiagramView({ root, ...props }: DiagramViewProps) {
   )
 }
 
-function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect, marked }: DiagramViewProps) {
-  const diagram = useMemo(() => buildDiagram(stand, root, expanded), [stand, root, expanded])
+function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect, marked, marks }: DiagramViewProps) {
+  const diagram = useMemo(() => buildDiagram(stand, root, expanded, marks), [stand, root, expanded, marks])
   const { nodes, edges } = useFlowElements(stand, diagram)
   const markedId = marked ? rootLineNode(diagram, marked.lineNo)?.id : undefined
   const keyboard = useKeyboardFocus(diagram, marked, markedId)
@@ -120,6 +127,8 @@ function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect, mar
               ? onExpansionChange((state) => toggleExpansion(state, key))
               : keyboard.moveTo(parentNode(diagram, node.id)),
           Enter: () => onSelect(selectionOf(stand, node)),
+          // „n Zeilen entfernt“ is a button: Space opens it as well.
+          ...(node.kind === 'removed' && { ' ': () => onSelect(selectionOf(stand, node)) }),
         }
         const handler = handlers[event.key]
         if (!handler) return
@@ -169,7 +178,7 @@ function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect, mar
         className="[&_.react-flow\_\_node:not(.react-flow\_\_node-frame)]:cursor-pointer [--xy-background-color:var(--background)] [--xy-edge-stroke:var(--muted-foreground)] [--xy-attribution-background-color:transparent] [&_.diagram-edge-deactivated_.react-flow\_\_edge-path]:[stroke-dasharray:4_4] [&_.react-flow\_\_edge-text]:fill-muted-foreground [&_.react-flow\_\_edge-text]:text-xs [&_.react-flow\_\_edge-textbg]:fill-background"
       >
         <ZoomControls />
-        <DiagramLegend />
+        <DiagramLegend comparing={marks !== undefined} />
       </ReactFlow>
     </DiagramActionsContext>
   )

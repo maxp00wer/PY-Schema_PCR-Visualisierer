@@ -27,6 +27,9 @@ export const LAYOUT = {
   branchGap: 40,
   /** Indentation of an Aufgeklappte Gruppe below its calling node. */
   groupIndent: 32,
+  /** Marker „n Zeilen entfernt“ (Vergleich): small, centred on the flow between two nodes. */
+  removedWidth: 200,
+  removedHeight: 20,
 } as const
 
 function nodeHeight(node: FlowNode): number {
@@ -37,6 +40,8 @@ function nodeHeight(node: FlowNode): number {
       return node.lines.length * LAYOUT.commentLineHeight + LAYOUT.commentPadding
     case 'merge':
       return LAYOUT.mergeHeight
+    case 'removed':
+      return LAYOUT.removedHeight
     default:
       return LAYOUT.rowHeight
   }
@@ -140,9 +145,20 @@ export function layoutFlow(flow: Flow): Layout {
     }
   }
 
+  /**
+   * Marker „n Zeilen entfernt“: centred on the flow, without edges of its own. The flow passes it by (behind it) from
+   * the node before the Lücke to the node after it.
+   */
+  const placeMarker = (flowNode: FlowNode, x: number, y: number, incoming: readonly Exit[]): Placed => {
+    const width = LAYOUT.removedWidth
+    nodes.push({ ...flowNode, x: x + (LAYOUT.nodeWidth - width) / 2, y, width, height: LAYOUT.removedHeight })
+    return { exits: incoming, width: LAYOUT.nodeWidth, height: LAYOUT.removedHeight }
+  }
+
   const placeItem = (item: FlowItem, x: number, y: number, incoming: readonly Exit[]): Placed => {
     switch (item.type) {
       case 'node':
+        if (item.node.kind === 'removed') return placeMarker(item.node, x, y, incoming)
         return placeCalling(item.node, item.expansion, x, y, incoming)
       case 'frame': {
         // Reserve the place so outer Rahmen come before inner ones.

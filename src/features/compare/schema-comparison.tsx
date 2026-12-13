@@ -3,25 +3,30 @@ import { ChevronRight } from 'lucide-react'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import type { SchemaLine } from '@/model'
+import type { SchemaLineRef } from '@/features/xref/call-sites'
 import { summarizeUnchanged, type DiffBlock, type LineChange, type SchemaDiff, type SchemaLineDiff, type SchemaLineField } from './schema-diff'
 
 /**
  * Gegenüberstellung of a schema pair in the detail column. From `xl` two columns (Ausgangsstand | Vergleichsstand),
  * below one column: entfernt struck through with −, neu with +, geändert as vorher/nachher. Abweichende Felder are
  * marked (not only by colour) and named as text, Kennzeichen „nur Text“, „aktiviert“, „deaktiviert“ are text.
- * Runs of unveränderte Zeilen are summarized and open by mouse or keyboard.
+ * Runs of unveränderte Zeilen are summarized and open by mouse or keyboard. With `onMarkLine`, a click on a line of the
+ * Vergleichsstand (or its Zeilennummer, a button) marks it in the diagram.
  */
 export function SchemaComparison({
   baseName,
   compareName,
   diff,
   gapBefore,
+  onMarkLine,
 }: {
   baseName: string
   compareName: string
   diff: SchemaDiff
   /** Lücke to scroll to: entfernte Zeilen before this line of the Vergleichsstand (`lines.length`: at the end). */
   gapBefore?: number
+  /** Marks a line of the Vergleichsstand in the diagram. */
+  onMarkLine?: (line: SchemaLineRef) => void
 }) {
   const blocks = useMemo(() => summarizeUnchanged(diff.rows), [diff])
   /** Indices of the opened summaries (shared by both layouts). */
@@ -56,8 +61,8 @@ export function SchemaComparison({
           )}
         </p>
       </header>
-      <TwoColumns blocks={blocks} opened={opened} onToggle={toggle} anchor={anchor} />
-      <OneColumn blocks={blocks} opened={opened} onToggle={toggle} anchor={anchor} />
+      <TwoColumns blocks={blocks} opened={opened} onToggle={toggle} anchor={anchor} onMark={onMarkLine} />
+      <OneColumn blocks={blocks} opened={opened} onToggle={toggle} anchor={anchor} onMark={onMarkLine} />
     </section>
   )
 }
@@ -144,7 +149,43 @@ interface LayoutProps {
   opened: ReadonlySet<number>
   onToggle: (index: number) => void
   anchor: SchemaLineDiff | undefined
+  onMark?: (line: SchemaLineRef) => void
 }
+
+/**
+ * Zeilennummer of a line of the Vergleichsstand: with `onMark` a button that marks the line in the diagram (the
+ * keyboard way to what a click on the row does).
+ */
+function LineNo({ line, muted, onMark }: { line: SchemaLine; muted: boolean; onMark?: (line: SchemaLineRef) => void }) {
+  if (!onMark) return <span className={cn(muted && 'text-muted-foreground')}>{line.lineNo}</span>
+  const label = de.compare.juxtaposition.markLine(line.lineNo)
+  return (
+    <button
+      type="button"
+      // The name stays the Zeilennummer (cells are named by it); what it does is the description.
+      title={label}
+      onClick={(event) => {
+        event.stopPropagation()
+        onMark({ schema: line.schema, lineNo: line.lineNo })
+      }}
+      className={cn(
+        'rounded-sm underline decoration-dotted underline-offset-2 hover:decoration-solid focus-visible:outline-2 focus-visible:outline-ring',
+        muted && 'text-muted-foreground',
+      )}
+    >
+      {line.lineNo}
+    </button>
+  )
+}
+
+/** Mouse: a click on a row with a line of the Vergleichsstand marks that line in the diagram. */
+const markOnClick = (row: SchemaLineDiff, onMark?: (line: SchemaLineRef) => void) =>
+  onMark && row.compare
+    ? {
+        onClick: () => onMark({ schema: row.compare!.schema, lineNo: row.compare!.lineNo }),
+        className: 'cursor-pointer',
+      }
+    : { className: '' }
 
 /** Button of a summarized run of unveränderte Zeilen, with the Zeilennummern of the Vergleichsstand. */
 function Summary({ block, open, onToggle }: { block: DiffBlock; open: boolean; onToggle: () => void }) {
@@ -164,14 +205,26 @@ function Summary({ block, open, onToggle }: { block: DiffBlock; open: boolean; o
 }
 
 /** Cells of one side of the wide table: Nr., Funktion, Parameter, Kennzeichen, Text (plus hints on the Vergleichsstand). */
-function SideCells({ line, row, hints }: { line: SchemaLine | undefined; row: SchemaLineDiff; hints?: ReactNode }) {
+function SideCells({
+  line,
+  row,
+  hints,
+  onMark,
+}: {
+  line: SchemaLine | undefined
+  row: SchemaLineDiff
+  hints?: ReactNode
+  onMark?: (line: SchemaLineRef) => void
+}) {
   const cell = 'px-1 py-0.5 align-top'
   if (!line) return <td colSpan={5} className={cell} />
   const marked = (field: SchemaLineField) => row.fields.includes(field)
   const removed = row.change === 'removed'
   return (
     <>
-      <td className={cn(cell, row.change === 'unchanged' && 'text-muted-foreground')}>{line.lineNo}</td>
+      <td className={cell}>
+        <LineNo line={line} muted={row.change === 'unchanged'} onMark={onMark} />
+      </td>
       <td className={cell}>
         <Field value={line.function} marked={marked('function')} />
       </td>
@@ -195,7 +248,7 @@ function SideCells({ line, row, hints }: { line: SchemaLine | undefined; row: Sc
   )
 }
 
-function TwoColumns({ blocks, opened, onToggle, anchor }: LayoutProps) {
+function TwoColumns({ blocks, opened, onToggle, anchor, onMark }: LayoutProps) {
   const t = de.compare.juxtaposition
   const head = 'px-1 py-0.5 text-left font-sans text-xs font-medium text-muted-foreground'
   const subHeads = [t.lineNo, t.function, t.params, t.flag, t.text]
@@ -238,7 +291,14 @@ function TwoColumns({ blocks, opened, onToggle, anchor }: LayoutProps) {
               </td>
             </tr>
           ) : (
-            <BlockRows key={index} block={block} open={opened.has(index)} onToggle={() => onToggle(index)} anchor={anchor} />
+            <BlockRows
+              key={index}
+              block={block}
+              open={opened.has(index)}
+              onToggle={() => onToggle(index)}
+              anchor={anchor}
+              onMark={onMark}
+            />
           ),
         )}
       </tbody>
@@ -264,11 +324,13 @@ function BlockRows({
   open,
   onToggle,
   anchor,
+  onMark,
 }: {
   block: DiffBlock
   open: boolean
   onToggle: () => void
   anchor: SchemaLineDiff | undefined
+  onMark?: (line: SchemaLineRef) => void
 }) {
   return (
     <>
@@ -279,19 +341,23 @@ function BlockRows({
           </td>
         </tr>
       )}
-      {block.rows.map((row) => (
-        <tr
-          key={key(row)}
-          data-anchor={row === anchor || undefined}
-          className={TINT[row.change]}
-        >
-          <td className="px-1 py-0.5 text-center align-top">
-            <ChangeSymbol change={row.change} />
-          </td>
-          <SideCells line={row.base} row={row} />
-          <SideCells line={row.compare} row={row} hints={<Hints row={row} />} />
-        </tr>
-      ))}
+      {block.rows.map((row) => {
+        const click = markOnClick(row, onMark)
+        return (
+          <tr
+            key={key(row)}
+            data-anchor={row === anchor || undefined}
+            onClick={click.onClick}
+            className={cn(TINT[row.change], click.className)}
+          >
+            <td className="px-1 py-0.5 text-center align-top">
+              <ChangeSymbol change={row.change} />
+            </td>
+            <SideCells line={row.base} row={row} />
+            <SideCells line={row.compare} row={row} hints={<Hints row={row} />} onMark={onMark} />
+          </tr>
+        )
+      })}
     </>
   )
 }
@@ -299,12 +365,20 @@ function BlockRows({
 const key = (row: SchemaLineDiff) => `${row.base?.source.line ?? ''}:${row.compare?.source.line ?? ''}`
 
 /** One side of a row in the one-column layout: Nr., Funktion, Parameter, Kennzeichen and Text, wrapping. */
-function LineFields({ line, row }: { line: SchemaLine; row: SchemaLineDiff }) {
+function LineFields({
+  line,
+  row,
+  onMark,
+}: {
+  line: SchemaLine
+  row: SchemaLineDiff
+  onMark?: (line: SchemaLineRef) => void
+}) {
   const marked = (field: SchemaLineField) => row.fields.includes(field)
   const shown = (field: SchemaLineField, value: string) => value !== '' || marked(field)
   return (
     <span className="flex min-w-0 flex-wrap gap-x-2">
-      <span className={cn(row.change === 'unchanged' && 'text-muted-foreground')}>{line.lineNo}</span>
+      <LineNo line={line} muted={row.change === 'unchanged'} onMark={onMark} />
       {shown('function', line.function) && <Field value={line.function} marked={marked('function')} />}
       {PARAMS.filter((param) => shown(param, line[param])).map((param) => (
         <Field key={param} value={line[param]} marked={marked(param)} />
@@ -319,12 +393,19 @@ function LineFields({ line, row }: { line: SchemaLine; row: SchemaLineDiff }) {
   )
 }
 
-function OneColumn({ blocks, opened, onToggle, anchor }: LayoutProps) {
+function OneColumn({ blocks, opened, onToggle, anchor, onMark }: LayoutProps) {
   const t = de.compare.juxtaposition
   return (
     <ul aria-label={t.lines} className="flex flex-col font-mono text-xs xl:hidden">
       {blocks.map((block, index) => (
-        <OneColumnBlock key={index} block={block} open={opened.has(index)} onToggle={() => onToggle(index)} anchor={anchor} />
+        <OneColumnBlock
+          key={index}
+          block={block}
+          open={opened.has(index)}
+          onToggle={() => onToggle(index)}
+          anchor={anchor}
+          onMark={onMark}
+        />
       ))}
     </ul>
   )
@@ -335,11 +416,13 @@ function OneColumnBlock({
   open,
   onToggle,
   anchor,
+  onMark,
 }: {
   block: DiffBlock
   open: boolean
   onToggle: () => void
   anchor: SchemaLineDiff | undefined
+  onMark?: (line: SchemaLineRef) => void
 }) {
   const t = de.compare.juxtaposition
   if (block.kind === 'unchanged' && !open)
@@ -355,38 +438,42 @@ function OneColumnBlock({
           <Summary block={block} open onToggle={onToggle} />
         </li>
       )}
-      {block.rows.map((row) => (
-        <li
-          key={key(row)}
-          data-anchor={row === anchor || undefined}
-          className={cn('flex gap-2 rounded-sm px-1 py-0.5', TINT[row.change])}
-        >
-          <span className="w-3 shrink-0 text-center">
-            <ChangeSymbol change={row.change} />
-          </span>
-          {row.change === 'changed' && row.base && row.compare ? (
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex gap-2">
-                <span className="w-12 shrink-0 font-sans">{t.before}</span>
+      {block.rows.map((row) => {
+        const click = markOnClick(row, onMark)
+        return (
+          <li
+            key={key(row)}
+            data-anchor={row === anchor || undefined}
+            onClick={click.onClick}
+            className={cn('flex gap-2 rounded-sm px-1 py-0.5', TINT[row.change], click.className)}
+          >
+            <span className="w-3 shrink-0 text-center">
+              <ChangeSymbol change={row.change} />
+            </span>
+            {row.change === 'changed' && row.base && row.compare ? (
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex gap-2">
+                  <span className="w-12 shrink-0 font-sans">{t.before}</span>
+                  <LineFields line={row.base} row={row} />
+                </span>
+                <span className="flex gap-2">
+                  <span className="w-12 shrink-0 font-sans">{t.after}</span>
+                  <LineFields line={row.compare} row={row} onMark={onMark} />
+                </span>
+                <Hints row={row} />
+              </span>
+            ) : row.change === 'removed' && row.base ? (
+              <del className="min-w-0 flex-1">
                 <LineFields line={row.base} row={row} />
+              </del>
+            ) : row.compare ? (
+              <span className="min-w-0 flex-1">
+                <LineFields line={row.compare} row={row} onMark={onMark} />
               </span>
-              <span className="flex gap-2">
-                <span className="w-12 shrink-0 font-sans">{t.after}</span>
-                <LineFields line={row.compare} row={row} />
-              </span>
-              <Hints row={row} />
-            </span>
-          ) : row.change === 'removed' && row.base ? (
-            <del className="min-w-0 flex-1">
-              <LineFields line={row.base} row={row} />
-            </del>
-          ) : row.compare ? (
-            <span className="min-w-0 flex-1">
-              <LineFields line={row.compare} row={row} />
-            </span>
-          ) : null}
-        </li>
-      ))}
+            ) : null}
+          </li>
+        )
+      })}
     </>
   )
 }
