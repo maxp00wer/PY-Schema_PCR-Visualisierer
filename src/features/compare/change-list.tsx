@@ -3,17 +3,19 @@ import type { Selection } from '@/features/import/selection'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import type { Stand } from '@/model'
-import { changeList, type ChangeEntry, type Comparison } from './compare'
+import { changeList, type ChangeEntry, type Comparison, type StandSide } from './compare'
 
 const TINT: Record<ChangeEntry['change'], string> = {
   changed: 'bg-diff-changed-tint',
   added: 'bg-diff-added-tint',
   removed: 'bg-diff-removed-tint',
+  noncomparable: 'bg-muted',
 }
 const SYMBOL: Record<ChangeEntry['change'], string> = {
   changed: 'text-diff-changed',
   added: 'text-diff-added',
   removed: 'text-diff-removed',
+  noncomparable: 'text-muted-foreground',
 }
 
 /** One Stand of the Vergleich: its exports and numbers. */
@@ -33,17 +35,40 @@ function StandSummary({ label, stand }: { label: string; stand: Stand }) {
   )
 }
 
-/** Änderungsart as symbol plus text, on its tint (never colour alone). */
+/** Änderungsart symbol in its colour (the text always stands beside it, never colour alone). */
+function ChangeSymbol({ change }: { change: ChangeEntry['change'] }) {
+  return (
+    <span aria-hidden className={cn('w-3 shrink-0 text-center font-mono font-semibold', SYMBOL[change])}>
+      {de.compare.changes[change].symbol}
+    </span>
+  )
+}
+
 function EntryContent({ entry }: { entry: ChangeEntry }) {
-  const { symbol, text } = de.compare.changes[entry.change]
   return (
     <>
-      <span aria-hidden className={cn('w-3 shrink-0 text-center font-mono font-semibold', SYMBOL[entry.change])}>
-        {symbol}
-      </span>
+      <ChangeSymbol change={entry.change} />
       <span className="font-mono">{entry.name}</span>
-      <span className="ml-auto text-xs">{text}</span>
+      <span className="ml-auto text-xs">{de.compare.changes[entry.change].text}</span>
     </>
+  )
+}
+
+/**
+ * Kennzeichen above the view of a neuen, entfernten or nicht vergleichbaren object (symbol plus text on its tint),
+ * with the Grund for „nicht vergleichbar“: the other Stand lacks it in its export.
+ */
+export function ChangeMark({ change, side }: { change: Exclude<ChangeEntry['change'], 'changed'>; side: StandSide }) {
+  return (
+    <div role="status" aria-label={de.compare.mark} className={cn('mb-3 rounded-sm px-2 py-1 text-sm', TINT[change])}>
+      <p className="flex items-center gap-2">
+        <ChangeSymbol change={change} />
+        <span className="font-medium">{de.compare.changes[change].text}</span>
+      </p>
+      {change === 'noncomparable' && (
+        <p className="pl-5 text-xs">{de.compare.noncomparableReason(side === 'base' ? 'compare' : 'base')}</p>
+      )}
+    </div>
   )
 }
 
@@ -68,24 +93,18 @@ function Group({
       <ul aria-labelledby={id} className="space-y-0.5">
         {entries.map((entry) => {
           const row = cn('flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-sm', TINT[entry.change])
-          const current = selection?.kind === entry.kind && selection.name === entry.name
+          const current =
+            selection?.kind === entry.kind && selection.name === entry.name && (selection.side ?? 'compare') === entry.side
           return (
             <li key={entry.name}>
-              {entry.change === 'removed' ? (
-                // Entfernte Objekte exist only in the Ausgangsstand; their view follows in a later step.
-                <div className={row}>
-                  <EntryContent entry={entry} />
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  aria-current={current || undefined}
-                  className={cn(row, 'hover:ring-1 hover:ring-ring focus-visible:outline-2', current && 'ring-2 ring-ring')}
-                  onClick={() => onSelect({ kind: entry.kind, name: entry.name })}
-                >
-                  <EntryContent entry={entry} />
-                </button>
-              )}
+              <button
+                type="button"
+                aria-current={current || undefined}
+                className={cn(row, 'hover:ring-1 hover:ring-ring focus-visible:outline-2', current && 'ring-2 ring-ring')}
+                onClick={() => onSelect({ kind: entry.kind, name: entry.name, side: entry.side })}
+              >
+                <EntryContent entry={entry} />
+              </button>
             </li>
           )
         })}
@@ -96,7 +115,7 @@ function Group({
 
 /**
  * Änderungsliste (replaces the Übersicht during a Vergleich): both Stände with their exports, then the groups
- * Schemen and PCRs with the changed, new and removed objects, or „Keine Unterschiede“.
+ * Schemen and PCRs with the changed, new, removed and nicht vergleichbaren objects, or „Keine Unterschiede“.
  */
 export function ChangeList({
   comparison,

@@ -70,6 +70,76 @@ describe('compareStands: Vergleich auf Objektebene', () => {
   })
 })
 
+const unresolved = () => standOf(fixture('compare-unresolved-base.fixed.txt'))
+const resolved = () => standOf(fixture('compare-unresolved-compare.fixed.txt'))
+
+describe('compareStands: nicht vergleichbar', () => {
+  it('marks an object that is a Fehlendes Objekt in the other Stand as nicht vergleichbar', () => {
+    const comparison = compareStands(unresolved(), resolved())
+    expect(changeOf(comparison, 'compare', 'schema', 'ZU10')).toBe('noncomparable')
+    expect(changeOf(comparison, 'compare', 'pcr', 'ZUP1')).toBe('noncomparable')
+    // Called only by a deactivated Schemazeile: a deactivated call is a call.
+    expect(changeOf(comparison, 'compare', 'schema', 'ZU20')).toBe('noncomparable')
+  })
+
+  it('continues nicht vergleichbar down the call tree, also through a GCY-Selbstaufruf', () => {
+    const comparison = compareStands(unresolved(), resolved())
+    expect(changeOf(comparison, 'compare', 'schema', 'ZU11')).toBe('noncomparable')
+    expect(changeOf(comparison, 'compare', 'pcr', 'ZUP2')).toBe('noncomparable')
+    expect(changeOf(comparison, 'compare', 'pcr', 'ZUP3')).toBe('noncomparable')
+    expect(changeOf(comparison, 'compare', 'schema', 'ZU21')).toBe('noncomparable')
+    expect(changeOf(comparison, 'compare', 'schema', 'ZU00')).toBe('unchanged')
+  })
+
+  it('lists only nicht vergleichbare entries for a Stand without against one with resolution, in both directions', () => {
+    const schemas = [
+      ['ZU10', 'noncomparable'],
+      ['ZU11', 'noncomparable'],
+      ['ZU20', 'noncomparable'],
+      ['ZU21', 'noncomparable'],
+    ]
+    const pcrs = [
+      ['ZUP1', 'noncomparable'],
+      ['ZUP2', 'noncomparable'],
+      ['ZUP3', 'noncomparable'],
+    ]
+    const forward = changeList(compareStands(unresolved(), resolved()))
+    expect(entries(forward)).toEqual({ schemas, pcrs })
+    expect(forward.schemas.every((e) => e.side === 'compare')).toBe(true)
+    const backward = changeList(compareStands(resolved(), unresolved()))
+    expect(entries(backward)).toEqual({ schemas, pcrs })
+    expect(backward.pcrs.every((e) => e.side === 'base')).toBe(true)
+  })
+
+  const copyBase = () => standOf(fixture('compare-copy-base.fixed.txt'))
+  const copyCompare = () => standOf(fixture('compare-copy-compare.fixed.txt'))
+
+  it('keeps a new copy without caller and its new objects „neu“, also with one nicht vergleichbaren caller', () => {
+    expect(entries(changeList(compareStands(copyBase(), copyCompare())))).toEqual({
+      schemas: [
+        ['ZDV0', 'added'],
+        ['ZDV1', 'added'],
+        // Called from the new ZDV0 and from ZV90, which is nicht vergleichbar.
+        ['ZV95', 'added'],
+        ['ZV90', 'noncomparable'],
+      ],
+      pcrs: [['ZDP1', 'added']],
+    })
+  })
+
+  it('makes the same objects „entfernt“ in the other direction', () => {
+    expect(entries(changeList(compareStands(copyCompare(), copyBase())))).toEqual({
+      schemas: [
+        ['ZDV0', 'removed'],
+        ['ZDV1', 'removed'],
+        ['ZV95', 'removed'],
+        ['ZV90', 'noncomparable'],
+      ],
+      pcrs: [['ZDP1', 'removed']],
+    })
+  })
+})
+
 describe('changeList: Änderungsliste', () => {
   it('groups schemas and PCRs, sorted geändert, neu, entfernt and then by name, without unveränderte Objekte', () => {
     const list = changeList(objects())

@@ -1,7 +1,13 @@
+import type { StandSide } from '@/features/compare/compare'
 import type { PcrLine, SourceRef } from '@/model'
 
-/** Detailauswahl: what the overview or the diagram selected (drives the detail column; the overview also the centre). */
-export type Selection =
+/**
+ * Detailauswahl: what the overview or the diagram selected (drives the detail column; the overview also the centre).
+ * `side`: during a Vergleich, the Stand the object comes from; missing means the shown Stand (the Vergleichsstand).
+ */
+export type Selection = SelectionTarget & { readonly side?: StandSide }
+
+type SelectionTarget =
   | { readonly kind: 'export'; readonly index: number }
   | { readonly kind: 'schema'; readonly name: string }
   /**
@@ -20,7 +26,7 @@ export type Selection =
   | { readonly kind: 'diagnoses'; readonly index?: number }
 
 export function sameSelection(a: Selection | undefined, b: Selection): boolean {
-  if (a === undefined || a.kind !== b.kind) return false
+  if (a === undefined || a.kind !== b.kind || (a.side ?? 'compare') !== (b.side ?? 'compare')) return false
   switch (b.kind) {
     case 'export':
       return a.kind === 'export' && a.index === b.index

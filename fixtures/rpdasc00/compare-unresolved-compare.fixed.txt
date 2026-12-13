@@ -1,0 +1,20 @@
+06.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZU00 001 COM                           Export ohne Aufloesung
+ZU00 002 COPY  ZU10                    Unterschema
+ZU10 001 COM                           Unterschema mit Aufloesung
+ZU10 002 COPY  ZU11                    Unterschema zweite Ebene
+ZU11 001 COM                           Unterschema zweite Ebene
+ZU11 002 PIT   ZUP2 GEN                PCR zweite Ebene
+ZUP2*****          ADDWT /201
+ZU00 003 PIT   ZUP1 GEN                PCR mit PCY-Kette
+ZUP1*****          ADDWT *   PCY ZUP3
+ZUP3*****         ZADDWT *   GCY ZUP3
+ZU00 004 COPY  ZU20                *   Deaktivierter Aufruf
+ZU20 001 COM                           Nur deaktiviert aufgerufen
+ZU20 002 COPY  ZU21                    Unter deaktiviertem Aufruf
+ZU21 001 WPBP
+ZU00 005 WPBP
+
+--------------------------------------------------------------------------------
