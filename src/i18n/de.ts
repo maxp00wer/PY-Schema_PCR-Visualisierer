@@ -75,6 +75,8 @@ export const de = {
     /** Vergleich: marker of a Lücke with entfernten Zeilen (opens the Gegenüberstellung there). */
     removed: (n: number) => `${plural(n, 'Zeile', 'Zeilen')} entfernt`,
     removedHint: 'Gegenüberstellung an dieser Stelle öffnen',
+    /** Vergleich: hint at a zugeklappten Aufruf, something in the Aufrufbaum below it differs. */
+    changesBelow: 'Änderungen darunter',
   },
   /** Legende of the diagram (top right, starts collapsed). */
   legend: {
@@ -106,6 +108,7 @@ export const de = {
       activated: 'Zeile im Vergleichsstand wieder eingeschaltet',
       deactivated: 'Zeile im Vergleichsstand mit * abgeschaltet',
       removed: 'Zeilen des Ausgangsstands fehlen hier, öffnet die Gegenüberstellung',
+      below: 'zugeklappter Aufruf: im Aufrufbaum darunter weicht etwas ab, der Aufruf selbst nicht',
     },
   },
   import: {

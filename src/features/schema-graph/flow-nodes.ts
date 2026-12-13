@@ -46,6 +46,7 @@ function statusTexts(node: DiagramNode): string[] {
     [flags.recursive, de.diagramView.recursive],
     [flags.deactivated, de.diagramView.deactivated],
     [flags.underDeactivated, de.diagramView.underDeactivated],
+    [flags.changesBelow, de.diagramView.changesBelow],
   ] as const
   return texts.filter(([on]) => on).map(([, text]) => text)
 }

@@ -65,6 +65,7 @@ const NO_FLAGS: NodeFlags = {
   callCount: 0,
   branchCount: 0,
   unclosed: false,
+  changesBelow: false,
 }
 
 const isComment = (line: SchemaLine) => line.function === 'COM' || line.function === '**'
@@ -196,6 +197,9 @@ interface Context {
   /** Vergleichsangaben (only during a Vergleich). */
   readonly marks?: DiagramMarks
 }
+
+/** „Änderungen darunter“: the called object or something below it differs (only during a Vergleich). */
+const within = (ctx: Context, kind: 'schema' | 'pcr', name: string) => ctx.marks?.changesBelow?.within(kind, name) ?? false
 
 /** `change` as an optional property (absent if there is nothing to mark). */
 const withChange = (change: NodeChange | undefined) => (change ? { change } : {})
@@ -401,7 +405,12 @@ function callingLineItem(
     const path = [...ctx.path, { from, to: { kind: 'pcr', name: '' } } as const]
     const expansionKey = callPathKey(path)
     const expanded = ctx.expanded.has(expansionKey)
-    const flags = { ...node.flags, expandable: true, expanded }
+    const flags = {
+      ...node.flags,
+      expandable: true,
+      expanded,
+      changesBelow: !expanded && pcrCalls.some((c) => within(ctx, 'pcr', c.to.name)),
+    }
     if (!expanded) return { type: 'node', node: { ...node, flags, expansionKey } }
     const groupCtx = { ...ctx, underDeactivated }
     const expansion = pcrCalls.map((call) =>
@@ -417,12 +426,15 @@ function callingLineItem(
   const recursive = ctx.onPath.has(objectKey(targetKind, call.to.name))
   // A PCR has content to show only if it calls further PCRs.
   const hasContent = targetKind === 'schema' || ctx.index.pcrCallsOf(call.to.name).length > 0
-  if (!exists || recursive || !hasContent) return { type: 'node', node: { ...node, flags: { ...node.flags, recursive } } }
+  // „Änderungen darunter“ at a call whose target is not shown: also at a PCR without calls (nothing to expand).
+  const changesBelow = !recursive && within(ctx, targetKind, call.to.name)
+  if (!exists || recursive || !hasContent)
+    return { type: 'node', node: { ...node, flags: { ...node.flags, recursive, changesBelow } } }
 
   const path = [...ctx.path, step]
   const expansionKey = callPathKey(path)
   const expanded = ctx.expanded.has(expansionKey)
-  const flags = { ...node.flags, expandable: true, expanded }
+  const flags = { ...node.flags, expandable: true, expanded, changesBelow: !expanded && changesBelow }
   if (!expanded) return { type: 'node', node: { ...node, flags, expansionKey } }
   const inner: Context = {
     ...ctx,
@@ -485,6 +497,7 @@ function pcrItem(ctx: Context, step: CallStep, callers: readonly PcrLine[]): Flo
       recursive,
       callCount: callers.length,
       branchCount: pcr?.branches.length ?? 0,
+      changesBelow: expandable && !expanded && (ctx.marks?.changesBelow?.below('pcr', name) ?? false),
     },
     ...withChange(ctx.marks?.pcr(name)),
   }

@@ -1,0 +1,24 @@
+07.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZB00 001 COM                           Aenderungen darunter
+ZB00 002 COPY  ZB10                    Erste COPY-Ebene
+ZB10 001 COM                           Erste Ebene unveraendert
+ZB10 002 COPY  ZB11                    Zweite COPY-Ebene
+ZB11 001 PRINT NP   IT                 Zweite Ebene
+ZB00 003 PIT   ZBP1 GEN                Anfang der PCY-Kette
+ZBP1*****          ADDWT *   PCY ZBP2
+ZBP2*****          ADDWT *   PCY ZBP3
+ZBP3*****          ADDWT /101
+ZB00 004 PIT   ZBP4 GEN                GCY-Selbstaufruf
+ZBP4*****         ZADDWT /401GCY ZBP4
+ZB00 005 COPY  ZB20                    Rekursion
+ZB20 001 COPY  ZB21                    Ruft ZB21
+ZB21 001 WPBP
+ZB21 002 COPY  ZB20                    Ruft ZB20 zurueck
+ZB00 006 COPY  ZB30                    Ohne Aufloesung im Ausgangsstand
+ZB00 007 PIT   ZBP6 GEN                Nur Kommentar
+ZBP6*****          ADDWT *    Kommentar alt
+ZB00 008 WPBP
+
+--------------------------------------------------------------------------------

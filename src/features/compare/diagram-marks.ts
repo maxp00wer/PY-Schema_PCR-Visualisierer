@@ -4,6 +4,7 @@
  */
 import type { DiagramMarks, NodeChange, SchemaMarks } from '@/features/schema-graph'
 import type { ObjectKind } from '@/model'
+import { changesBelowOf, type ChangesBelowOptions } from './changes-below'
 import { changeOf, pcrDiffOf, schemaDiffOf, type Comparison } from './compare'
 
 /**
@@ -23,9 +24,14 @@ const ADDED: NodeChange = { change: 'added', textOnly: false }
 /**
  * Vergleichsangaben of `comparison` for the diagram: per schema the Änderungsart of each line and the entfernten
  * Zeilen per Lücke, per PCR its Änderungsart (neu, geändert, nur Text). An object without partner is neu as a whole
- * if it is neu in the Vergleich, else (nicht vergleichbar) it is not marked. Results are computed once per object.
+ * if it is neu in the Vergleich, else (nicht vergleichbar) it is not marked. Results are computed once per object;
+ * „Änderungen darunter“ once per call of this function. `options` carry „Nur Text ausblenden“.
  */
-export function diagramMarksOf(comparison: Comparison, partnerOf: PartnerLookup = namePartner(comparison)): DiagramMarks {
+export function diagramMarksOf(
+  comparison: Comparison,
+  partnerOf: PartnerLookup = namePartner(comparison),
+  options: ChangesBelowOptions = {},
+): DiagramMarks {
   const schemas = new Map<string, SchemaMarks | undefined>()
   const pcrs = new Map<string, NodeChange | undefined>()
   const isAdded = (kind: ObjectKind, name: string) => changeOf(comparison, 'compare', kind, name) === 'added'
@@ -60,6 +66,7 @@ export function diagramMarksOf(comparison: Comparison, partnerOf: PartnerLookup 
   }
 
   return {
+    changesBelow: changesBelowOf(comparison, partnerOf, options),
     schema: (name) => {
       if (!schemas.has(name)) schemas.set(name, schemaMarks(name))
       return schemas.get(name)
