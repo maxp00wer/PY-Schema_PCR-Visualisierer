@@ -4,7 +4,8 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { ChangeList, ChangeMark } from '@/features/compare/change-list'
 import { changeOf, compareStands } from '@/features/compare/compare'
-import { diagramMarksOf, namePartner } from '@/features/compare/diagram-marks'
+import { addAssignment, effectivePartner, removeAssignment, type Assignment } from '@/features/compare/assignments'
+import { diagramMarksOf } from '@/features/compare/diagram-marks'
 import { Toaster } from '@/components/ui/sonner'
 import { DetailPanel } from '@/features/import/detail-panel'
 import { DiagnosesList } from '@/features/import/diagnoses-list'
@@ -31,10 +32,12 @@ export default function App() {
   const comparison = useMemo(() => compare && compareStands(loaded, compare), [loaded, compare])
   /** „Nur Text ausblenden“: a parameter of the queries of the Vergleich, not a new Vergleich (starts off). */
   const [hideTextOnly, setHideTextOnly] = useState(false)
+  /** Manuelle Zuordnungen: only while the Vergleich runs (in the order they were made). */
+  const [assignments, setAssignments] = useState<readonly Assignment[]>([])
   /** Vergleichsangaben for the diagram of the Vergleichsstand (every schema and PCR against its wirksamen Partner). */
   const marks = useMemo(
-    () => comparison && diagramMarksOf(comparison, namePartner(comparison), { hideTextOnly }),
-    [comparison, hideTextOnly],
+    () => comparison && diagramMarksOf(comparison, effectivePartner(comparison, assignments), { hideTextOnly }),
+    [comparison, assignments, hideTextOnly],
   )
   /** The Stand that diagram, search and details show: the Vergleichsstand during a Vergleich. */
   const stand = compare ?? loaded
@@ -86,6 +89,8 @@ export default function App() {
   const [wasComparing, setWasComparing] = useState(false)
   if (comparing !== wasComparing) {
     setWasComparing(comparing)
+    // „Vergleich beenden“ and „Neu beginnen“ discard the manual Zuordnungen.
+    setAssignments([])
     setRoot(undefined)
     selectDetail(undefined)
     setReveal(undefined)
@@ -211,10 +216,13 @@ export default function App() {
           ) : comparison ? (
             <ChangeList
               comparison={comparison}
+              assignments={assignments}
               selection={overviewSelection}
               onSelect={select}
               hideTextOnly={hideTextOnly}
               onHideTextOnlyChange={setHideTextOnly}
+              onAssign={(pair) => setAssignments((current) => addAssignment(current, pair))}
+              onRelease={(pair) => setAssignments((current) => removeAssignment(current, pair))}
             />
           ) : (
             <OverviewTree stand={stand} selection={overviewSelection} onSelect={select} reveal={reveal} />
