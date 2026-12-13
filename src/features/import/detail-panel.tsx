@@ -29,6 +29,7 @@ export function DetailPanel({
   onOpenAsDiagram,
   onJump,
   onOpenSchemaLine,
+  onMarkLine,
   onBack,
   mark,
 }: {
@@ -44,6 +45,8 @@ export function DetailPanel({
   onJump?: (target: Selection) => void
   /** Click on a calling Schemazeile: its schema becomes Diagrammwurzel with the line marked (from outside). */
   onOpenSchemaLine?: (line: SchemaLineRef) => void
+  /** Gegenüberstellung: click on a line of the Vergleichsstand marks it in the diagram (if its schema is the root). */
+  onMarkLine?: (line: SchemaLineRef) => void
   onBack?: () => void
   /** Kennzeichen above the view (Vergleich: neu, entfernt, nicht vergleichbar). */
   mark?: ReactNode
@@ -65,6 +68,7 @@ export function DetailPanel({
         onOpenAsDiagram={onOpenAsDiagram}
         onJump={onJump}
         onOpenSchemaLine={onOpenSchemaLine}
+        onMarkLine={onMarkLine}
       />
     </>
   )
@@ -78,6 +82,7 @@ function DetailContent({
   onOpenAsDiagram,
   onJump,
   onOpenSchemaLine,
+  onMarkLine,
 }: {
   stand: Stand
   comparison?: Comparison
@@ -86,6 +91,7 @@ function DetailContent({
   onOpenAsDiagram?: OpenAsDiagram
   onJump?: (target: Selection) => void
   onOpenSchemaLine?: (line: SchemaLineRef) => void
+  onMarkLine?: (line: SchemaLineRef) => void
 }) {
   if (selection?.kind === 'comparison' && selection.objectKind === 'schema' && comparison) {
     const diff = schemaDiffOf(comparison, selection.baseName, selection.compareName)
@@ -97,6 +103,7 @@ function DetailContent({
           compareName={selection.compareName}
           diff={diff}
           gapBefore={selection.gapBefore}
+          onMarkLine={onMarkLine}
         />
       )
   }

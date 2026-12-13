@@ -37,8 +37,49 @@ export type ExpansionState = ReadonlySet<string>
  * - `comment`: consecutive `COM`/`**` lines
  * - `pcr`: a PCR (PCR-Aufrufbaum, expanded PCR calls)
  * - `merge`: the Zusammenführung at `ENDIF`
+ * - `removed`: Vergleich only, the marker „n Zeilen entfernt“ at a Lücke between two nodes (no edges of its own)
  */
-export type DiagramNodeKind = 'schema' | 'process' | 'decision' | 'comment' | 'pcr' | 'merge'
+export type DiagramNodeKind = 'schema' | 'process' | 'decision' | 'comment' | 'pcr' | 'merge' | 'removed'
+
+/** Vergleichsangabe of a node or Rahmen: its Änderungsart against the wirksamen Partner (only during a Vergleich). */
+export interface NodeChange {
+  readonly change: 'added' | 'changed'
+  /** „nur Text“: only the text (comments of a PCR) differs. */
+  readonly textOnly: boolean
+  /** The Ausführungskennzeichen differs: the line was aktiviert resp. deaktiviert. */
+  readonly activation?: 'activated' | 'deactivated'
+}
+
+/** Vergleichsangaben of one schema of the Vergleichsstand against its wirksamen Partner. */
+export interface SchemaMarks {
+  /** Name of the partner in the Ausgangsstand (target of „n Zeilen entfernt“); absent for a neues Schema. */
+  readonly baseName?: string
+  /** Change per line (index as in `Schema.lines`), undefined for an unveränderte Zeile. */
+  readonly lines: readonly (NodeChange | undefined)[]
+  /** Entfernte Zeilen per Lücke: index `i` before line `i`, index `lines.length` at the end. */
+  readonly removedBefore: readonly number[]
+}
+
+/**
+ * Vergleichsangaben for the diagram of the Vergleichsstand (ADR 0005). The diagram itself knows nothing of a
+ * Vergleich: it asks per schema and per PCR, the Baustein Vergleich answers (against the wirksamen Partner).
+ */
+export interface DiagramMarks {
+  /** Undefined: nothing to mark (e.g. nicht vergleichbar). */
+  readonly schema: (name: string) => SchemaMarks | undefined
+  /** Undefined: unverändert or nothing to mark. */
+  readonly pcr: (name: string) => NodeChange | undefined
+}
+
+/** The Lücke a `removed` node stands for. */
+export interface RemovedGap {
+  /** Number of entfernten Zeilen. */
+  readonly count: number
+  /** Index of the line of the Vergleichsstand the Lücke lies before (`lines.length`: at the end). */
+  readonly gapBefore: number
+  /** Partner schema in the Ausgangsstand (for the jump to the Gegenüberstellung). */
+  readonly baseSchema: string
+}
 
 /** Status flags of a node. All false/0 unless the node has that property. */
 export interface NodeFlags {
@@ -101,6 +142,10 @@ export interface DiagramNode {
    */
   readonly expansionKey?: string
   readonly flags: NodeFlags
+  /** Vergleich: Änderungsart of the node's line(s) resp. of its PCR; absent if unverändert or outside a Vergleich. */
+  readonly change?: NodeChange
+  /** `removed` node: the Lücke it stands for. */
+  readonly removed?: RemovedGap
   readonly x: number
   readonly y: number
   readonly width: number
@@ -140,6 +185,8 @@ export interface DiagramFrame {
    */
   readonly lines: readonly SchemaLine[]
   readonly flags: NodeFlags
+  /** Vergleich: Änderungsart of the opening line. */
+  readonly change?: NodeChange
   readonly x: number
   readonly y: number
   readonly width: number

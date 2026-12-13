@@ -4,6 +4,7 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { ChangeList, ChangeMark } from '@/features/compare/change-list'
 import { changeOf, compareStands } from '@/features/compare/compare'
+import { diagramMarksOf } from '@/features/compare/diagram-marks'
 import { Toaster } from '@/components/ui/sonner'
 import { DetailPanel } from '@/features/import/detail-panel'
 import { DiagnosesList } from '@/features/import/diagnoses-list'
@@ -28,6 +29,8 @@ export default function App() {
   const { stand: loaded, compare, addFiles: importFiles, compareWith, endComparison, reset } = useImport()
   /** Vergleich: the Ausgangsstand (`loaded`) against the Vergleichsstand. */
   const comparison = useMemo(() => compare && compareStands(loaded, compare), [loaded, compare])
+  /** Vergleichsangaben for the diagram of the Vergleichsstand (every schema and PCR against its wirksamen Partner). */
+  const marks = useMemo(() => comparison && diagramMarksOf(comparison), [comparison])
   /** The Stand that diagram, search and details show: the Vergleichsstand during a Vergleich. */
   const stand = compare ?? loaded
   /** Diagrammwurzel (centre) and Detailauswahl (right column) are separate. */
@@ -227,6 +230,7 @@ export default function App() {
               onExpansionChange={changeExpansion}
               onSelect={selectDetail}
               marked={root.kind === 'schema' && markedLine?.schema === root.name ? markedLine : undefined}
+              marks={marks}
             />
           ) : (
             <p className="max-w-md text-center text-sm text-muted-foreground">{de.diagramPlaceholder}</p>
@@ -251,6 +255,8 @@ export default function App() {
             onOpenSchemaLine={
               inBase ? (line) => jump({ kind: 'schema-line', schema: line.schema, lineNo: line.lineNo }) : openSchemaLine
             }
+            // A line of the Vergleichsstand in the Gegenüberstellung: marked in the diagram if its schema is the root.
+            onMarkLine={(line) => setMarkedLine({ ...line })}
             onBack={detail.canGoBack ? detail.back : undefined}
             mark={mark}
           />
