@@ -183,11 +183,11 @@ Der Stand, der gegen den Ausgangsstand verglichen wird, z. B. das Kundenschema o
 _Avoid_: Zielstand, neuer Stand, rechts
 
 **Neu**:
-Ein Objekt oder Fall, das bzw. der nur im Vergleichsstand vorkommt.
+Ein Objekt oder Fall, das bzw. der nur im Vergleichsstand vorkommt sofern es nicht als nicht vergleichbar gilt.
 _Avoid_: hinzugefügt, angelegt
 
 **Entfernt**:
-Ein Objekt oder Fall, das bzw. der im Ausgangsstand vorkommt und im Vergleichsstand weder enthalten ist noch aufgerufen wird.
+Ein Objekt oder Fall, das bzw. der im Ausgangsstand vorkommt und im Vergleichsstand weder enthalten ist noch aufgerufen wird, sofern es nicht als nicht vergleichbar gilt.
 _Avoid_: gelöscht, fehlt (das ist das Fehlende Objekt)
 
 **Geändert**:
@@ -195,7 +195,7 @@ Ein Objekt oder Fall, das bzw. der in beiden Ständen vorkommt, dessen Inhalt ab
 _Avoid_: modifiziert, anders
 
 **Nicht vergleichbar**:
-Ein Objekt, das in einem der beiden Stände nur als Fehlendes Objekt vorkommt: Es wird aufgerufen, sein Inhalt steht aber in keinem Export. Es ist ausdrücklich nicht „entfernt“.
+Ein Objekt, das in einem der beiden Stände nur als Fehlendes Objekt vorkommt (es wird aufgerufen, sein Inhalt steht aber in keinem Export). Ebenso ein Objekt, das nur in einem Stand vorkommt und dort ausschließlich aus nicht vergleichbaren Objekten aufgerufen wird. So setzt es sich den Aufrufbaum hinunter fort. Ein nicht vergleichbares Objekt ist ausdrücklich weder „entfernt“ noch „neu“: Der Export ist nur kleiner.
 _Avoid_: unbekannt, entfernt
 
 **Änderungsliste**:
