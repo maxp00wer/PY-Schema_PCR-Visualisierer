@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
+import { ArrowLeftRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import type { Selection } from '@/features/import/selection'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
@@ -20,11 +22,37 @@ const SYMBOL: Record<ChangeEntry['change'], string> = {
   noncomparable: 'text-muted-foreground',
 }
 
-/** One Stand of the Vergleich: its exports and numbers. */
-function StandSummary({ label, stand }: { label: string; stand: Stand }) {
+/** One Stand of the Vergleich: its exports, numbers and the Zugang to its Diagnosen. */
+function StandSummary({
+  label,
+  stand,
+  side,
+  selection,
+  onSelect,
+}: {
+  label: string
+  stand: Stand
+  side: StandSide
+  selection: Selection | undefined
+  onSelect: (selection: Selection) => void
+}) {
+  const current = selection?.kind === 'diagnoses' && (selection.side ?? 'compare') === side
   return (
     <div role="group" aria-label={label} className="space-y-0.5">
-      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <div className="flex items-center gap-2">
+        <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+        <button
+          type="button"
+          aria-current={current || undefined}
+          className={cn(
+            'ml-auto rounded-sm px-1.5 py-0.5 text-xs text-primary hover:bg-accent focus-visible:outline-2',
+            current && 'ring-2 ring-ring',
+          )}
+          onClick={() => onSelect({ kind: 'diagnoses', side })}
+        >
+          {de.compare.diagnoses(stand.diagnoses.length)}
+        </button>
+      </div>
       <ul aria-label={de.compare.exports} className="space-y-0.5">
         {stand.exports.map((exp) => (
           <li key={exp.hash} className="truncate font-mono text-xs" title={exp.fileName}>
@@ -249,7 +277,8 @@ function Assignments({
 }
 
 /**
- * Änderungsliste (replaces the Übersicht during a Vergleich): both Stände with their exports, then the groups
+ * Änderungsliste (replaces the Übersicht during a Vergleich): both Stände with their exports and Diagnosen,
+ * „Tauschen“, then the groups
  * Schemen and PCRs with the changed, new, removed and nicht vergleichbaren objects, or „Keine Unterschiede“, and the
  * group Zuordnungen with the manual Zuordnungen.
  */
@@ -262,6 +291,7 @@ export function ChangeList({
   onHideTextOnlyChange,
   onAssign,
   onRelease,
+  onSwap,
 }: {
   comparison: Comparison
   assignments: readonly Assignment[]
@@ -272,6 +302,8 @@ export function ChangeList({
   onHideTextOnlyChange: (hide: boolean) => void
   onAssign: (pair: Assignment) => void
   onRelease: (pair: Assignment) => void
+  /** „Tauschen“: swaps Ausgangsstand and Vergleichsstand. */
+  onSwap: () => void
 }) {
   const list = useMemo(
     () => changeListWith(comparison, assignments, { hideTextOnly }),
@@ -281,9 +313,19 @@ export function ChangeList({
   return (
     <section aria-label={de.compare.label} className="space-y-4">
       <div className="space-y-3">
-        <StandSummary label={de.compare.base} stand={comparison.base} />
-        <StandSummary label={de.compare.compare} stand={comparison.compare} />
+        <StandSummary label={de.compare.base} stand={comparison.base} side="base" selection={selection} onSelect={onSelect} />
+        <StandSummary
+          label={de.compare.compare}
+          stand={comparison.compare}
+          side="compare"
+          selection={selection}
+          onSelect={onSelect}
+        />
       </div>
+      <Button variant="outline" size="sm" onClick={onSwap}>
+        <ArrowLeftRight aria-hidden />
+        {de.compare.swap}
+      </Button>
       <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
         <input
           type="checkbox"

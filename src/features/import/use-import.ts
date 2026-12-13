@@ -82,8 +82,14 @@ export function useImport() {
   /** „Vergleich beenden“: drops the Vergleichsstand. */
   const endComparison = useCallback(() => update({ stand: latest.current.stand }), [update])
 
+  /** „Tauschen“: the Vergleichsstand becomes the Ausgangsstand and vice versa. */
+  const swap = useCallback(() => {
+    const { stand, compare } = latest.current
+    if (compare) update({ stand: compare, compare: stand })
+  }, [update])
+
   /** „Neu beginnen“: empties the Stand (and the Vergleichsstand, which ends the Vergleich). */
   const reset = useCallback(() => update({ stand: emptyStand() }), [update])
 
-  return { stand: stands.stand, compare: stands.compare, addFiles, compareWith, endComparison, reset }
+  return { stand: stands.stand, compare: stands.compare, addFiles, compareWith, swap, endComparison, reset }
 }

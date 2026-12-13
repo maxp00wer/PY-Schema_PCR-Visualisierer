@@ -8,6 +8,7 @@ import type { ObjectKind } from '@/model'
 import { namePartner, type PartnerLookup } from './diagram-marks'
 import {
   changeList,
+  compareStands,
   pcrDiffOf,
   schemaDiffOf,
   visibleCounts,
@@ -110,3 +111,21 @@ export function assignmentCandidates(
     .filter((name) => !assignments.some((a) => samePair(a, pairOf(source, name))))
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 }
+
+/**
+ * „Tauschen“: the Vergleichsstand becomes the Ausgangsstand and vice versa, so neu and entfernt turn around. The
+ * manual Zuordnungen stay, with swapped sides.
+ */
+export function swapComparison(
+  comparison: Comparison,
+  assignments: readonly Assignment[],
+): { comparison: Comparison; assignments: readonly Assignment[] } {
+  return {
+    comparison: compareStands(comparison.compare, comparison.base),
+    assignments: swapAssignments(assignments),
+  }
+}
+
+/** The manual Zuordnungen after „Tauschen“: same pairs, swapped sides. */
+export const swapAssignments = (assignments: readonly Assignment[]): readonly Assignment[] =>
+  assignments.map(({ kind, baseName, compareName }) => ({ kind, baseName: compareName, compareName: baseName }))

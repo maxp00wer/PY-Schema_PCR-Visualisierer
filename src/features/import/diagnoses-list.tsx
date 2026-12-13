@@ -7,7 +7,16 @@ import type { Diagnosis, DiagnosisKind, Stand } from '@/model'
 const KINDS = Object.keys(de.diagnosisKinds) as DiagnosisKind[]
 
 /** Centre: all diagnoses of the Stand, grouped by kind (fixed order), each with kind, Fundstellen and original line. */
-export function DiagnosesList({ stand, current }: { stand: Stand; current: number | undefined }) {
+export function DiagnosesList({
+  stand,
+  current,
+  title = de.diagnoses.title,
+}: {
+  stand: Stand
+  current: number | undefined
+  /** Heading; during a Vergleich it names the Stand. */
+  title?: string
+}) {
   const entries = stand.diagnoses.map((diagnosis, index) => ({ diagnosis, index }))
   const groups = KINDS.map((kind) => ({ kind, entries: entries.filter((e) => e.diagnosis.kind === kind) })).filter(
     (g) => g.entries.length > 0,
@@ -15,7 +24,7 @@ export function DiagnosesList({ stand, current }: { stand: Stand; current: numbe
 
   return (
     <section aria-label={de.diagnoses.label} className="flex w-full max-w-4xl flex-col gap-5">
-      <h2 className="text-base font-semibold">{de.diagnoses.title}</h2>
+      <h2 className="text-base font-semibold">{title}</h2>
       {groups.length === 0 && <p className="text-sm text-muted-foreground">{de.diagnoses.none}</p>}
       {groups.map(({ kind, entries: groupEntries }) => {
         const headingId = `diagnoses-${kind}`

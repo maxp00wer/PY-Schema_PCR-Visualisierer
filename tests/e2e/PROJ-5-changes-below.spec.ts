@@ -74,7 +74,7 @@ test('a recursive call carries no hint', async ({ page }) => {
 test('the hint is reachable by keyboard and explained in the legend', async ({ page }) => {
   await startComparison(page)
 
-  await page.getByRole('region', { name: 'Änderungsliste' }).getByRole('button').first().focus()
+  await page.getByRole('region', { name: 'Änderungsliste' }).getByRole('button').last().focus()
   await expect
     .poll(async () => {
       await page.keyboard.press('Tab')
