@@ -64,3 +64,8 @@ Hier liegen die Eingabedateien für Parser- und E2E-Tests.
 | `empty.txt` | leere Datei |
 | `foreign-text.txt` | Fremdtext (kein RPDASC00) |
 | `binary.bin` | Binärdaten |
+| `compare-noise-base.fixed.txt` | Vergleich (PROJ-5), Paar „gleicher Inhalt, anderes Rauschen“, Ausgangsstand: Hauptschema `ZN00` ruft `ZN10` zweimal (inline wiederholt gedruckt, darin `PIT ZNP1` mit Entscheidung `AMT?0`, Kommentar in Zeile 9) und `ZN20` (mit `ZNP2`), deaktivierte Zeile `005` |
+| `compare-noise-compare-1.fixed.txt` | Vergleichsstand zum Rauschen-Paar, erster Export: anderes Datum und anderer Titel der Kopfzeile, `ZN00` und `ZN10` wie im Ausgangsstand, `ZN20` nicht gedruckt (kommt aus dem zweiten Export) |
+| `compare-noise-compare-2.fixed.txt` | Vergleichsstand zum Rauschen-Paar, zweiter Export: anderes Datum, andere Druckreihenfolge (`ZNP2` einzeln vor `ZN20`, danach `ZN10` erneut gedruckt). Erwartet zusammen mit dem ersten Export: „Keine Unterschiede“ |
+| `compare-objects-base.fixed.txt` | Vergleich (PROJ-5), kleines Paar auf Objektebene, Ausgangsstand: `ZC00` ruft `ZC10` (unverändert), `ZC20` (entfernt), `ZCP1` (geändert), `ZCP2` (entfernt), `ZCP4` (unverändert) und das Schema `ZCX1` |
+| `compare-objects-compare.fixed.txt` | Vergleichsstand dazu: `ZC00` geändert (ruft `ZC40` neu statt `ZC20`, `ZCP3` neu statt `ZCP2`, PCR `ZCX1` statt Schema `ZCX1`), `ZCP1` mit `ADDWT /102` statt `/101`. Erwartet: Schemen ~`ZC00`, +`ZC40`, −`ZC20`, −`ZCX1`; PCRs ~`ZCP1`, +`ZCP3`, +`ZCX1`, −`ZCP2` (Schema und PCR `ZCX1` nicht zugeordnet) |
