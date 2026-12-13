@@ -8,6 +8,9 @@
  * stehen am Ende des Laufs. Nach jedem Bild sucht die Überlauf- und Überlagerungserkennung (layout.ts)
  * nach Text, der über seinen Platz läuft; Treffer werden aufgelistet, lassen den Lauf aber nicht
  * scheitern. Die Bilder bewertet der Mensch.
+ * Je Vergleichspaar in `fixtures/private/vergleich/<name>/` (ausgang/*.txt, vergleich/*.txt) zusätzlich: Änderungsliste,
+ * Diagramm mit Markierungen (Hauptschema, erste Ebene aufgeklappt) und Gegenüberstellung von Schema und PCR
+ * (compare-plan.ts), in denselben Breiten und Farbmodi.
  * Ohne Dateien wird der Lauf übersprungen.
  */
 import { readFileSync } from 'node:fs'
@@ -15,8 +18,9 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
-import { privateExports, SCREENSHOT_DIR } from '../paths'
+import { privateExports, privatePairs, SCREENSHOT_DIR, type PrivatePair } from '../paths'
 import { captureView } from './capture'
+import { COMPARE_VIEW_LABELS, compareScreenshotFile, planCompareViews, type CompareViewPlan } from './compare-plan'
 import { findLayoutProblems, summarizeLayoutProblems } from './layout'
 import { planViews, screenshotFile, screenshotsViewport, THEMES, VIEW_LABELS, WIDTHS, type ViewId, type ViewPlan } from './plan'
 import {
@@ -29,6 +33,7 @@ import {
   expandFirstLevel,
   expectReadable,
   loadExport,
+  loadPair,
   main,
   search,
   SEARCH_GROUP_OF,
@@ -39,9 +44,10 @@ import {
 } from './ui'
 
 const exports = privateExports()
+const pairs = privatePairs()
 
 // Playwright fails a run without tests, so an empty fixtures/private/ gets one skipped test.
-if (exports.length === 0) test.skip('accept:real:ui: keine Exporte in fixtures/private/', () => {})
+if (exports.length === 0 && pairs.length === 0) test.skip('accept:real:ui: keine Exporte in fixtures/private/', () => {})
 
 /** Brings the view up in the UI and returns the part of the page it is about. */
 async function show(page: Page, plan: ViewPlan): Promise<Locator> {
@@ -166,6 +172,72 @@ for (const { name, path } of exports) {
       }
     } finally {
       console.log([`■ ${name}`, ...report].join('\n'))
+    }
+  })
+}
+
+const changes = (page: Page) => page.getByRole('region', { name: 'Änderungsliste' })
+const juxtaposition = (page: Page) => details(page).getByRole('region', { name: 'Gegenüberstellung' })
+
+/** Brings a view of the Vergleich up in the UI and returns the part of the page it is about. */
+async function showCompare(page: Page, plan: CompareViewPlan): Promise<Locator> {
+  if ('skipped' in plan) throw new Error(`${plan.view} skipped`)
+  await waitForToasts(page)
+  switch (plan.view) {
+    case 'change-list':
+      return changes(page)
+    case 'diagram-marks':
+      await expandFirstLevel(page)
+      return diagram(page)
+    case 'schema-comparison':
+    case 'pcr-comparison': {
+      const group = plan.view === 'schema-comparison' ? 'Schemen' : 'PCRs'
+      await changes(page)
+        .getByRole('list', { name: group })
+        .getByRole('listitem')
+        .filter({ has: page.getByText(plan.name, { exact: true }) })
+        .first()
+        .getByRole('button')
+        .first()
+        .click()
+      await expect(juxtaposition(page)).toBeVisible()
+      await page.mouse.move(0, 0)
+      return juxtaposition(page)
+    }
+  }
+}
+
+const standOf = (files: PrivatePair['base']) =>
+  files.reduce((stand, { name, path }) => {
+    const result = addExport(stand, { name, bytes: new Uint8Array(readFileSync(path)) })
+    if (result.status === 'rejected') throw new Error(`${name}: abgelehnt (${result.reason})`)
+    return result.stand
+  }, emptyStand())
+
+for (const pair of pairs) {
+  test(`Vergleichspaar ${pair.name}`, async ({ page }) => {
+    const plans = planCompareViews(standOf(pair.base), standOf(pair.compare))
+    const report: string[] = plans.flatMap((p) =>
+      'skipped' in p ? [`  übersprungen: ${COMPARE_VIEW_LABELS[p.view]} (${p.skipped})`] : [],
+    )
+    try {
+      for (const width of WIDTHS) {
+        await loadPair(page, pair.base.map((f) => f.path), pair.compare.map((f) => f.path), width)
+        for (const plan of plans) {
+          if ('skipped' in plan) continue
+          const label = COMPARE_VIEW_LABELS[plan.view]
+          const target = await test.step(`${width}px ${label}`, () => showCompare(page, plan))
+          for (const theme of THEMES) {
+            await setTheme(page, theme)
+            const file = join(SCREENSHOT_DIR, compareScreenshotFile(pair.name, plan.view, theme, width))
+            await captureView(page, target, file, { viewport: width >= 768 })
+            const findings = summarizeLayoutProblems(await findLayoutProblems(target))
+            if (findings.length > 0) report.push(`  ${label} ${theme} ${width}px:`, ...findings.map((f) => `    ${f}`))
+          }
+        }
+      }
+    } finally {
+      console.log([`■ Vergleichspaar ${pair.name}`, ...report].join('\n'))
     }
   })
 }

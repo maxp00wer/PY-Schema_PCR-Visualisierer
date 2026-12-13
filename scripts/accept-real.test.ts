@@ -6,18 +6,25 @@
  * Zahlen bewertet der Mensch, z. B. „0 fehlende Objekte“ bei aufgelösten Exporten.
  * Darunter je Export die Strukturbilanz: Schemastruktur, Aufrufe und PCRs, PCR-Innenstruktur sowie Querverweis-Index (scripts/accept-real, reine Funktionen über den Stand).
  * Ohne Dateien wird der Lauf übersprungen.
+ *
+ * Vergleichspaare in `fixtures/private/vergleich/<name>/ausgang/*.txt` und `…/vergleich/*.txt`: Je Paar werden
+ * beide Stände eingelesen, verglichen und eine Vergleichsbilanz ausgegeben (Objekte je Änderungsart, geänderte, neue
+ * und entfernte Zeilen bzw. Fälle, „Änderungen darunter“ am Hauptschema, Rechenzeit ohne Einlesen). Der Lauf schlägt
+ * fehl bei einem Absturz oder wenn der Vergleich länger als 1 s rechnet. Ohne Paare wird er übersprungen.
  */
 import { readFileSync } from 'node:fs'
-import { test } from 'vitest'
+import { expect, test } from 'vitest'
+import type { Stand } from '@/model'
 import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
+import { compareBalance } from './accept-real/compare-balance'
 import { contentBalance } from './accept-real/content-balance'
 import { countBy } from './accept-real/count'
-import { formatContentBalance, formatPcrBalance, formatStructureBalance, formatXrefBalance } from './accept-real/format'
+import { formatCompareBalance, formatContentBalance, formatPcrBalance, formatStructureBalance, formatXrefBalance } from './accept-real/format'
 import { pcrBalance } from './accept-real/pcr-balance'
 import { structureBalance } from './accept-real/structure-balance'
 import { xrefBalance } from './accept-real/xref-balance'
-import { privateExports } from './paths'
+import { privateExports, privatePairs, type PrivatePair } from './paths'
 
 const files = privateExports()
 
@@ -66,4 +73,38 @@ test.skipIf(files.length === 0)('Abnahme mit echten Exporten aus fixtures/privat
       ].join('\n'),
     )
   }
+})
+
+const pairs = privatePairs()
+
+/** Reads the exports of one side of a pair into one Stand, as „Exporte hinzufügen“ does. */
+function standOf(files: PrivatePair['base']): Stand {
+  let stand = emptyStand()
+  for (const { name, path } of files) {
+    const result = addExport(stand, { name, bytes: new Uint8Array(readFileSync(path)) })
+    if (result.status === 'rejected') throw new Error(`${name}: abgelehnt (${result.reason})`)
+    stand = result.stand
+  }
+  return stand
+}
+
+test.skipIf(pairs.length === 0)('Vergleichspaare aus fixtures/private/vergleich', () => {
+  const slow: string[] = []
+  for (const pair of pairs) {
+    const base = standOf(pair.base)
+    const compare = standOf(pair.compare)
+    const start = performance.now()
+    const balance = compareBalance(base, compare)
+    const ms = Math.round(performance.now() - start)
+    if (ms > 1_000) slow.push(`${pair.name} ${ms} ms`)
+    console.log(
+      [
+        `\n■ Paar ${pair.name}: Vergleich ${ms} ms`,
+        `  Ausgangsstand: ${pair.base.map((f) => f.name).join(', ')}`,
+        `  Vergleichsstand: ${pair.compare.map((f) => f.name).join(', ')}`,
+        ...formatCompareBalance(balance),
+      ].join('\n'),
+    )
+  }
+  expect(slow, 'Vergleich über 1 s').toEqual([])
 })
