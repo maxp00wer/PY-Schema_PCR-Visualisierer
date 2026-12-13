@@ -5,10 +5,13 @@
  * Fundstellen, print order, inhaltsgleiche Wiederholungen and the split into exports are not part of what is
  * compared. „Geändert“ means the object's own Schemazeilen or PCR-Fälle differ, not a called object.
  */
-import type { ObjectKind, Pcr, PcrCase, Schema, Stand } from '@/model'
+import type { Call, ObjectKind, Pcr, PcrCase, Schema, Stand } from '@/model'
 
-/** Änderungsart of an object. */
-export type ChangeKind = 'unchanged' | 'changed' | 'added' | 'removed'
+/**
+ * Änderungsart of an object. `noncomparable` (nicht vergleichbar): the object has content in only one Stand, but the
+ * other Stand only lacks it because less was exported.
+ */
+export type ChangeKind = 'unchanged' | 'changed' | 'added' | 'removed' | 'noncomparable'
 
 /** The Stand an object comes from: Ausgangsstand (`base`) or Vergleichsstand (`compare`). */
 export type StandSide = 'base' | 'compare'
@@ -30,6 +33,8 @@ export interface ChangeEntry {
   readonly kind: ObjectKind
   readonly name: string
   readonly change: Exclude<ChangeKind, 'unchanged'>
+  /** The Stand the entry's object comes from (geändert: the Vergleichsstand). */
+  readonly side: StandSide
 }
 
 /** Änderungsliste: groups Schemen and PCRs, without unveränderte Objekte. */
@@ -85,12 +90,58 @@ function compareKind<T>(
   }
 }
 
+/** Key of the schema or PCR a call comes from. */
+const callerKey = (call: Call) =>
+  call.from.kind === 'schema-line' ? objectKey('schema', call.from.schema) : objectKey('pcr', call.from.pcr)
+
+/**
+ * Nicht vergleichbar (GLOSSARY): an object `onlyIn` (neu bzw. entfernt so far) of `stand` is nicht vergleichbar if it
+ * is a Fehlendes Objekt of the `other` Stand, or if every caller in its Stand is nicht vergleichbar. Computed as the
+ * least fixpoint of the vergleichbare objects: everything in both Stände, then the objects only in this Stand that
+ * are not fehlend in the other one and have no caller or a vergleichbaren caller. A Selbstaufruf is no caller, so
+ * recursion terminates; deactivated calls count. What stays outside the fixpoint is nicht vergleichbar.
+ */
+function markNoncomparable(stand: Stand, other: Stand, objects: Map<string, ChangeKind>, onlyIn: ChangeKind) {
+  const missingInOther = new Set(other.missing.map((m) => objectKey(m.kind, m.name)))
+  const callers = new Map<string, Set<string>>()
+  const callees = new Map<string, Set<string>>()
+  for (const call of stand.calls) {
+    const from = callerKey(call)
+    const to = objectKey(call.to.kind, call.to.name)
+    if (from === to) continue
+    if (!callers.has(to)) callers.set(to, new Set())
+    callers.get(to)!.add(from)
+    if (!callees.has(from)) callees.set(from, new Set())
+    callees.get(from)!.add(to)
+  }
+  const candidates = new Set([...objects].filter(([, change]) => change === onlyIn).map(([key]) => key))
+  const comparable = new Set<string>()
+  const queue: string[] = []
+  const reach = (key: string) => {
+    if (comparable.has(key)) return
+    comparable.add(key)
+    queue.push(key)
+  }
+  for (const key of objects.keys()) {
+    if (!candidates.has(key)) reach(key)
+    else if (!missingInOther.has(key) && (callers.get(key)?.size ?? 0) === 0) reach(key)
+  }
+  while (queue.length > 0) {
+    for (const callee of callees.get(queue.pop()!) ?? []) {
+      if (candidates.has(callee) && !missingInOther.has(callee)) reach(callee)
+    }
+  }
+  for (const key of candidates) if (!comparable.has(key)) objects.set(key, 'noncomparable')
+}
+
 /** Compares the Ausgangsstand with the Vergleichsstand (Zuordnung over Art + Name). */
 export function compareStands(base: Stand, compare: Stand): Comparison {
   const baseObjects = new Map<string, ChangeKind>()
   const compareObjects = new Map<string, ChangeKind>()
   compareKind('schema', base.schemas, compare.schemas, schemaContent, baseObjects, compareObjects)
   compareKind('pcr', base.pcrs, compare.pcrs, pcrContent, baseObjects, compareObjects)
+  markNoncomparable(base, compare, baseObjects, 'removed')
+  markNoncomparable(compare, base, compareObjects, 'added')
   return { base, compare, baseObjects, compareObjects }
 }
 
@@ -100,23 +151,23 @@ export function changeOf(comparison: Comparison, side: StandSide, kind: ObjectKi
   return objects.get(objectKey(kind, name))
 }
 
-const ORDER: Record<ChangeEntry['change'], number> = { changed: 0, added: 1, removed: 2 }
+const ORDER: Record<ChangeEntry['change'], number> = { changed: 0, added: 1, removed: 2, noncomparable: 3 }
 
 function group(comparison: Comparison, kind: ObjectKind): ChangeEntry[] {
   const entries: ChangeEntry[] = []
   const collect = (names: Iterable<string>, side: StandSide, only: ChangeKind[]) => {
     for (const name of names) {
       const change = changeOf(comparison, side, kind, name)
-      if (change !== undefined && change !== 'unchanged' && only.includes(change)) entries.push({ kind, name, change })
+      if (change !== undefined && change !== 'unchanged' && only.includes(change)) entries.push({ kind, name, change, side })
     }
   }
   const objects = (stand: Stand) => (kind === 'schema' ? stand.schemas : stand.pcrs).keys()
-  collect(objects(comparison.compare), 'compare', ['changed', 'added'])
-  collect(objects(comparison.base), 'base', ['removed'])
+  collect(objects(comparison.compare), 'compare', ['changed', 'added', 'noncomparable'])
+  collect(objects(comparison.base), 'base', ['removed', 'noncomparable'])
   return entries.sort((a, b) => ORDER[a.change] - ORDER[b.change] || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 }
 
-/** Änderungsliste: Schemen and PCRs, sorted geändert, neu, entfernt and then by name. */
+/** Änderungsliste: Schemen and PCRs, sorted geändert, neu, entfernt, nicht vergleichbar and then by name. */
 export function changeList(comparison: Comparison): ChangeList {
   const schemas = group(comparison, 'schema')
   const pcrs = group(comparison, 'pcr')

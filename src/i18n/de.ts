@@ -146,8 +146,14 @@ export const de = {
       changed: { symbol: '~', text: 'geändert' },
       added: { symbol: '+', text: 'neu' },
       removed: { symbol: '−', text: 'entfernt' },
+      noncomparable: { symbol: '?', text: 'nicht vergleichbar' },
     },
     identical: 'Keine Unterschiede',
+    /** Kennzeichen above the view of a neuen, entfernten or nicht vergleichbaren object. */
+    mark: 'Änderungsart im Vergleich',
+    /** Grund of „nicht vergleichbar“: the Stand the object is missing from. */
+    noncomparableReason: (other: 'base' | 'compare') =>
+      `Fehlt im Export des ${other === 'base' ? 'Ausgangsstands' : 'Vergleichsstands'}.`,
   },
   badges: {
     schema: { short: 'SCH', long: 'Schema' },

@@ -26,17 +26,21 @@ export function DetailPanel({
   onJump,
   onOpenSchemaLine,
   onBack,
+  mark,
 }: {
   stand: Stand
   selection: Selection | undefined
   /** Changes with every jump and „Zurück“: a PCR shown that way starts aufgeklappt and „Lesbar“. */
   navigationCount?: number
-  onOpenAsDiagram: OpenAsDiagram
+  /** „Als Diagramm öffnen“; without it the views offer no such button (an object of the Ausgangsstand in a Vergleich). */
+  onOpenAsDiagram?: OpenAsDiagram
   /** Jump to a called PCR (or its fehlendes Objekt); not called for a Selbstaufruf. */
   onJump?: (target: Selection) => void
   /** Click on a calling Schemazeile: its schema becomes Diagrammwurzel with the line marked (from outside). */
   onOpenSchemaLine?: (line: SchemaLineRef) => void
   onBack?: () => void
+  /** Kennzeichen above the view (Vergleich: neu, entfernt, nicht vergleichbar). */
+  mark?: ReactNode
 }) {
   return (
     <>
@@ -46,6 +50,7 @@ export function DetailPanel({
           {de.detail.back}
         </Button>
       )}
+      {mark}
       <DetailContent
         stand={stand}
         selection={selection}
@@ -69,7 +74,7 @@ function DetailContent({
   stand: Stand
   selection: Selection | undefined
   navigationCount: number
-  onOpenAsDiagram: OpenAsDiagram
+  onOpenAsDiagram?: OpenAsDiagram
   onJump?: (target: Selection) => void
   onOpenSchemaLine?: (line: SchemaLineRef) => void
 }) {
@@ -83,7 +88,7 @@ function DetailContent({
           main={stand.mainSchemas.includes(schema.name)}
           lineNo={selection.kind === 'schema-line' ? selection.lineNo : undefined}
           callSites={<CallSitesSection stand={stand} object={{ kind: 'schema', name: schema.name }} onJump={onJump} onOpenSchemaLine={onOpenSchemaLine} />}
-          onOpen={() => onOpenAsDiagram({ kind: 'schema', name: schema.name })}
+          onOpen={onOpenAsDiagram && (() => onOpenAsDiagram({ kind: 'schema', name: schema.name }))}
         />
       )
   }
@@ -106,7 +111,7 @@ function DetailContent({
             />
           }
           marked={selection.source}
-          onOpen={() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name })}
+          onOpen={onOpenAsDiagram && (() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name }))}
           onJump={
             onJump &&
             ((name) =>
@@ -149,7 +154,7 @@ function SchemaDetail({
   lineNo?: string
   /** Abschnitt „Aufgerufen aus“, above the lines. */
   callSites: ReactNode
-  onOpen: () => void
+  onOpen?: () => void
 }) {
   return (
     <section className="flex min-h-0 flex-col gap-3">
@@ -195,7 +200,7 @@ function PcrDetail({
   callSites: ReactNode
   /** Fundstelle of a line: its Fall is marked in the PCR-Ansicht (shown „Lesbar“ first). */
   marked?: SourceRef
-  onOpen: () => void
+  onOpen?: () => void
   /** Click on a Verweis to another PCR. */
   onJump?: (name: string) => void
   /** Click on a Lohnart in the PCR-Ansicht. */

@@ -2,8 +2,8 @@ import { useCallback, useMemo, useState } from 'react'
 import { GitCompareArrows, Plus, X } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
-import { ChangeList } from '@/features/compare/change-list'
-import { compareStands } from '@/features/compare/compare'
+import { ChangeList, ChangeMark } from '@/features/compare/change-list'
+import { changeOf, compareStands } from '@/features/compare/compare'
 import { Toaster } from '@/components/ui/sonner'
 import { DetailPanel } from '@/features/import/detail-panel'
 import { DiagnosesList } from '@/features/import/diagnoses-list'
@@ -95,9 +95,10 @@ export default function App() {
     setSelection({ kind: 'schema', name: firstMain })
   }
 
-  // The overview sets both for a schema or PCR; export and diagnoses only change the Detailauswahl.
+  // The overview sets both for a schema or PCR; export and diagnoses only change the Detailauswahl. An object of
+  // the Ausgangsstand (Änderungsliste: entfernt, nicht vergleichbar) leaves the Diagrammwurzel unchanged.
   const select = (next: Selection) => {
-    if (next.kind === 'schema' || next.kind === 'pcr') setRoot({ kind: next.kind, name: next.name })
+    if ((next.kind === 'schema' || next.kind === 'pcr') && next.side !== 'base') setRoot({ kind: next.kind, name: next.name })
     selectDetail(next)
   }
 
@@ -128,6 +129,25 @@ export default function App() {
     // A Fehlendes Objekt is an overview entry too: its group opens and the entry is marked.
     if (found.kind === 'missing') setReveal(found)
   }
+
+  // Vergleich: the detail column shows an object of the Ausgangsstand from that Stand, without „Als Diagramm öffnen“
+  // (the diagram shows the Vergleichsstand); jumps from there stay in the Ausgangsstand.
+  const shown = detail.shown
+  const inBase = comparison !== undefined && shown?.side === 'base'
+  const detailStand = inBase ? comparison.base : stand
+  const jump = (target: Selection) => detail.jump(inBase ? { ...target, side: 'base' } : target)
+  const shownObject =
+    shown?.kind === 'schema' || shown?.kind === 'pcr'
+      ? { kind: shown.kind, name: shown.name }
+      : shown?.kind === 'schema-line'
+        ? { kind: 'schema' as const, name: shown.schema }
+        : undefined
+  const shownSide = inBase ? 'base' : 'compare'
+  const shownChange = comparison && shownObject && changeOf(comparison, shownSide, shownObject.kind, shownObject.name)
+  const mark =
+    shownChange === 'added' || shownChange === 'removed' || shownChange === 'noncomparable' ? (
+      <ChangeMark change={shownChange} side={shownSide} />
+    ) : undefined
 
   // The overview marks the schema of a calling Schemazeile, as after „Als Diagramm öffnen“.
   const overviewSelection: Selection | undefined =
@@ -213,13 +233,16 @@ export default function App() {
 
         <aside aria-label={de.shell.details} className="shrink-0 border-t bg-card p-3 md:w-[400px] md:overflow-auto md:border-t-0 md:border-l">
           <DetailPanel
-            stand={stand}
-            selection={detail.shown}
+            stand={detailStand}
+            selection={shown}
             navigationCount={detail.navigationCount}
-            onOpenAsDiagram={openAsDiagram}
-            onJump={detail.jump}
-            onOpenSchemaLine={openSchemaLine}
+            onOpenAsDiagram={inBase ? undefined : openAsDiagram}
+            onJump={jump}
+            onOpenSchemaLine={
+              inBase ? (line) => jump({ kind: 'schema-line', schema: line.schema, lineNo: line.lineNo }) : openSchemaLine
+            }
             onBack={detail.canGoBack ? detail.back : undefined}
+            mark={mark}
           />
         </aside>
       </div>

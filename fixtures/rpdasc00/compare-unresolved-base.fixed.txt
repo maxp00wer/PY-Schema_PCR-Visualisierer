@@ -1,0 +1,10 @@
+05.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZU00 001 COM                           Export ohne Aufloesung
+ZU00 002 COPY  ZU10                    Unterschema
+ZU00 003 PIT   ZUP1 GEN                PCR mit PCY-Kette
+ZU00 004 COPY  ZU20                *   Deaktivierter Aufruf
+ZU00 005 WPBP
+
+--------------------------------------------------------------------------------
