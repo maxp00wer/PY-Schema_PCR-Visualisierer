@@ -4,6 +4,7 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'rea
 import { type BadgeType, TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
 import { de } from '@/i18n/de'
+import { CHANGE_TINT } from '@/features/compare/change-tint'
 import { cn } from '@/lib/utils'
 import {
   ChangeMarker,
@@ -132,11 +133,6 @@ const CHANGES: readonly [NodeChange, string][] = [
   [{ change: 'changed', textOnly: false, activation: 'deactivated' }, de.legend.changes.deactivated],
 ]
 
-const TINT_SAMPLE: Record<NodeChange['change'], string> = {
-  changed: 'bg-diff-changed-tint',
-  added: 'bg-diff-added-tint',
-}
-
 /** Section „Vergleich“: Tönung, symbol and text of the Änderungsarten and the marker „n Zeilen entfernt“. */
 function CompareItems() {
   return (
@@ -145,7 +141,7 @@ function CompareItems() {
         <h3>{de.legend.compare}</h3>
       </li>
       {CHANGES.map(([change, hint]) => (
-        <Item key={hint} example={<Sample className={TINT_SAMPLE[change.change]} />}>
+        <Item key={hint} example={<Sample className={CHANGE_TINT[change.change]} />}>
           <ChangeMarker change={change} />
           <Hint>{hint}</Hint>
         </Item>

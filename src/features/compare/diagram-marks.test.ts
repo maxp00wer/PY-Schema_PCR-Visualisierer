@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand } from '@/model'
 import { addExport } from '@/parser'
-import { buildDiagram, callPathKey, type Diagram, type DiagramNode, type DiagramRoot } from '@/features/schema-graph'
+import {
+  buildDiagram,
+  callPathKey,
+  type Diagram,
+  type DiagramMarks,
+  type DiagramNode,
+  type DiagramRoot,
+  type NodeChange,
+} from '@/features/schema-graph'
 import { nodeLabel } from '@/features/schema-graph/flow-nodes'
 import { selectionOf } from '@/features/schema-graph/node-selection'
 import { fixture } from '@/test/fixture'
@@ -185,5 +193,41 @@ describe('diagramMarksOf + buildDiagram: Markierungen im Ablaufdiagramm des Verg
 
     const graph = diagramOf(pair('graph'), { kind: 'pcr', name: 'ZGP1' })
     expect(nodeLabel(pcrNode(graph, 'ZGP1'), '')).toBe('ZGP1\ngeändert')
+  })
+})
+
+describe('buildDiagram: Änderungsart der schließenden Klammerzeile', () => {
+  // ZT50: 002 BLOCK BEG, 003 IF, 005 ELSE, 006 LPBEG, 008 LPEND, 009 ENDIF, 010 BLOCK END.
+  const marked = (lines: Record<number, NodeChange>) => {
+    const marks: DiagramMarks = {
+      schema: (name) =>
+        name === 'ZT50'
+          ? { lines: Array.from({ length: 11 }, (_, i) => lines[i]), removedBefore: new Array<number>(12).fill(0) }
+          : undefined,
+      pcr: () => undefined,
+    }
+    return buildDiagram(standOf('brackets.fixed.txt'), { kind: 'schema', name: 'ZT50' }, new Set(), marks)
+  }
+  const frameOf = (diagram: Diagram, lineNo: string) => {
+    const found = diagram.frames.find((f) => f.lines[0]?.lineNo === lineNo)
+    if (!found) throw new Error(`no frame for ${lineNo}`)
+    return found
+  }
+
+  it('carries a deaktivierte bzw. nur im Text geänderte Endzeile onto its Rahmen', () => {
+    const diagram = marked({
+      7: { change: 'changed', textOnly: false, activation: 'deactivated' },
+      9: { change: 'changed', textOnly: true },
+    })
+
+    expect(frameOf(diagram, '006').change).toEqual({ change: 'changed', textOnly: false, activation: 'deactivated' })
+    expect(frameOf(diagram, '002').change).toEqual({ change: 'changed', textOnly: true })
+  })
+
+  it('marks a geänderte ENDIF at its own Zusammenführung', () => {
+    const diagram = marked({ 8: { change: 'changed', textOnly: false } })
+
+    expect(lineNode(diagram, 'ZT50', '009').change).toEqual({ change: 'changed', textOnly: false })
+    expect(frameOf(diagram, '002').change).toBeUndefined()
   })
 })

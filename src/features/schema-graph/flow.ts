@@ -283,7 +283,12 @@ function linesChange(ctx: SchemaContext, lines: readonly SchemaLine[]): NodeChan
   const changed = changes.filter((change) => change !== undefined)
   if (changed.length === 0) return undefined
   if (changed.length === changes.length && changed.every((c) => c.change === 'added')) return changed[0]
-  return { change: 'changed', textOnly: changed.every((c) => c.change === 'changed' && c.textOnly) }
+  const activation = changed[0]!.activation
+  return {
+    change: 'changed',
+    textOnly: changed.every((c) => c.change === 'changed' && c.textOnly),
+    ...(activation && changed.every((c) => c.activation === activation) && { activation }),
+  }
 }
 
 /**
@@ -345,15 +350,17 @@ function bracketItem(ctx: SchemaContext, bracket: Bracket, to: number): FlowItem
       },
     }
   }
+  const frameLines = bracket.end === undefined ? [start] : [start, lines[bracket.end]]
   return {
     type: 'frame',
     frame: {
       id: `${prefix}${start.schema}:${start.lineNo}`,
       kind: bracket.kind,
       path,
-      lines: bracket.end === undefined ? [start] : [start, lines[bracket.end]],
+      lines: frameLines,
       flags: { ...NO_FLAGS, unclosed, underDeactivated: ctx.underDeactivated },
-      ...withChange(linesChange(ctx, [start])),
+      // The closing line has no node of its own: its change shows on the Rahmen.
+      ...withChange(linesChange(ctx, frameLines)),
     },
     items: rangeItems(ctx, bracket.start + 1, end, bracket.children),
   }

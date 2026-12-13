@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest'
+import { emptyStand, type Stand } from '@/model'
+import { addExport } from '@/parser'
+import { fixture } from '@/test/fixture'
+import type { FileOutcome } from './load-files'
+import { createStands, type Load } from './stands'
+
+/** A Stand with the exports of the fixtures. */
+function standOf(...names: string[]): Stand {
+  let stand = emptyStand()
+  for (const name of names) {
+    const result = addExport(stand, fixture(name))
+    if (result.status !== 'accepted') throw new Error(`expected accepted, got ${result.reason}`)
+    stand = result.stand
+  }
+  return stand
+}
+
+const file = (name: string) => new File([], name)
+const exportNames = (stand: Stand | undefined) => stand?.exports.map((e) => e.fileName)
+
+/**
+ * A load that adds the fixtures named like the files, but only once `finish()` is called: so the test can act while
+ * a file is still loading.
+ */
+function pausedLoad() {
+  const waiting: (() => void)[] = []
+  const load: Load = (stand, files) =>
+    new Promise((resolve) => {
+      waiting.push(() => {
+        let next = stand
+        const outcomes: FileOutcome[] = []
+        for (const f of files) {
+          const result = addExport(next, fixture(f.name))
+          if (result.status === 'accepted') next = result.stand
+          outcomes.push({ fileName: f.name, result })
+        }
+        resolve({ stand: next, outcomes })
+      })
+    })
+  const settle = async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve()
+  }
+  /** Waits until a load has started (it then waits for `finish()`). */
+  const loading = async () => {
+    await settle()
+    if (waiting.length === 0) throw new Error('no load started')
+  }
+  const finish = async () => {
+    await loading()
+    waiting.shift()!()
+    await settle()
+  }
+  return { load, loading, finish }
+}
+
+const BASE = 'compare-objects-base.fixed.txt'
+const COMPARE = 'compare-objects-compare.fixed.txt'
+const MORE = 'compare-pcr-base.fixed.txt'
+
+describe('createStands: „Tauschen“ while a file is still loading', () => {
+  async function comparing() {
+    const paused = pausedLoad()
+    const stands = createStands(paused.load, () => {}, () => {})
+    stands.addFiles([file(BASE)])
+    await paused.finish()
+    stands.compareWith([file(COMPARE)])
+    await paused.finish()
+    return { stands, ...paused }
+  }
+
+  it('adds the files to the chosen Vergleichsstand, which is the Ausgangsstand after the swap', async () => {
+    const { stands, loading, finish } = await comparing()
+
+    stands.addFiles([file(MORE)], 'compare')
+    await loading()
+    stands.swap()
+    await finish()
+
+    expect(exportNames(stands.current().stand)).toEqual([COMPARE, MORE])
+    expect(exportNames(stands.current().compare)).toEqual([BASE])
+  })
+
+  it('adds the files to the chosen Ausgangsstand, which is the Vergleichsstand after the swap', async () => {
+    const { stands, loading, finish } = await comparing()
+
+    stands.addFiles([file(MORE)], 'base')
+    await loading()
+    stands.swap()
+    await finish()
+
+    expect(exportNames(stands.current().stand)).toEqual([COMPARE])
+    expect(exportNames(stands.current().compare)).toEqual([BASE, MORE])
+  })
+
+  it('follows the swap also while the load still waits in the queue', async () => {
+    const { stands, finish } = await comparing()
+
+    stands.addFiles([file(MORE)], 'compare')
+    stands.swap()
+    await finish()
+
+    expect(exportNames(stands.current().stand)).toEqual([COMPARE, MORE])
+    expect(exportNames(stands.current().compare)).toEqual([BASE])
+  })
+
+  it('drops the files for the Vergleichsstand if the Vergleich ended while loading', async () => {
+    const { stands, loading, finish } = await comparing()
+
+    stands.addFiles([file(MORE)], 'compare')
+    await loading()
+    stands.endComparison()
+    await finish()
+
+    expect(exportNames(stands.current().stand)).toEqual([BASE])
+    expect(stands.current().compare).toBeUndefined()
+  })
+
+  it('reports every load with the Stand it produced', async () => {
+    const { load, finish } = pausedLoad()
+    const reported: Stand[] = []
+    const stands = createStands(load, () => {}, (_, stand) => reported.push(stand))
+
+    stands.addFiles([file(BASE)])
+    await finish()
+
+    expect(exportNames(reported[0])).toEqual(exportNames(standOf(BASE)))
+  })
+})

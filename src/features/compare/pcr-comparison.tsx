@@ -25,16 +25,11 @@ import {
   type ArrangedBranchDiff,
   type ArrangedPcrDiff,
 } from './pcr-arrange'
+import { CHANGE_TINT } from './change-tint'
 import type { CaseDiff, PcrDiff } from './pcr-diff'
 import { ChangeSymbol } from './schema-comparison'
 import type { LineChange } from './schema-diff'
 
-const TINT: Record<LineChange, string> = {
-  unchanged: '',
-  changed: 'bg-diff-changed-tint',
-  added: 'bg-diff-added-tint',
-  removed: 'bg-diff-removed-tint',
-}
 
 /** Verweis-Kontext per side: Verweise of the Ausgangsstand land there, those of the Vergleichsstand there. */
 export type SideRefs = Readonly<Record<StandSide, PcrRefs>>
@@ -164,7 +159,7 @@ function UnitedTree({
                 key={branch.esg}
                 path={branch.path}
                 level={1}
-                className={cn('font-medium', TINT[branch.diff.change])}
+                className={cn('font-medium', CHANGE_TINT[branch.diff.change])}
                 row={
                   <>
                     <WholeMark change={branch.diff.change} />
@@ -194,7 +189,7 @@ function branchContent(arranged: ArrangedPcrDiff, branch: ArrangedBranchDiff, le
       key={wt.wageType}
       path={wt.path}
       level={level}
-      className={TINT[wt.diff.change]}
+      className={CHANGE_TINT[wt.diff.change]}
       row={
         <PcrRefsProvider value={refs[sideOf(wt.diff.change)]}>
           <WholeMark change={wt.diff.change} />
@@ -264,7 +259,7 @@ function CaseDiffItem({ caseDiff, level, path, refs }: { caseDiff: CaseDiff; lev
     <TreeItem
       path={path}
       level={level}
-      className={TINT[change]}
+      className={CHANGE_TINT[change]}
       row={
         <>
           <span className="w-3 shrink-0 text-center">

@@ -4,6 +4,7 @@ import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import type { SchemaLine } from '@/model'
 import type { SchemaLineRef } from '@/features/xref/call-sites'
+import { CHANGE_TINT } from './change-tint'
 import { summarizeUnchanged, type DiffBlock, type LineChange, type SchemaDiff, type SchemaLineDiff, type SchemaLineField } from './schema-diff'
 
 /**
@@ -77,12 +78,6 @@ function anchorRow(rows: readonly SchemaLineDiff[], gapBefore: number): SchemaLi
   return undefined
 }
 
-const TINT: Record<LineChange, string> = {
-  unchanged: '',
-  changed: 'bg-diff-changed-tint',
-  added: 'bg-diff-added-tint',
-  removed: 'bg-diff-removed-tint',
-}
 const SYMBOL_COLOUR: Record<LineChange, string> = {
   unchanged: '',
   changed: 'text-diff-changed',
@@ -348,7 +343,7 @@ function BlockRows({
             key={key(row)}
             data-anchor={row === anchor || undefined}
             onClick={click.onClick}
-            className={cn(TINT[row.change], click.className)}
+            className={cn(CHANGE_TINT[row.change], click.className)}
           >
             <td className="px-1 py-0.5 text-center align-top">
               <ChangeSymbol change={row.change} />
@@ -445,7 +440,7 @@ function OneColumnBlock({
             key={key(row)}
             data-anchor={row === anchor || undefined}
             onClick={click.onClick}
-            className={cn('flex gap-2 rounded-sm px-1 py-0.5', TINT[row.change], click.className)}
+            className={cn('flex gap-2 rounded-sm px-1 py-0.5', CHANGE_TINT[row.change], click.className)}
           >
             <span className="w-3 shrink-0 text-center">
               <ChangeSymbol change={row.change} />
