@@ -37,14 +37,14 @@ const details = (page: Page) => page.getByRole('complementary', { name: 'Details
 test('„Zuordnen …“ stands only at neuen and entfernten entries and offers the objects of the same Art', async ({ page }) => {
   await startComparison(page)
 
-  // Schemen: +ZDV0, +ZDV1, +ZV95, ?ZV90; PCRs: +ZDP1.
-  await expect(changes(page).getByRole('button', { name: 'Zuordnen …' })).toHaveCount(4)
-  await expect(assignButton(page, 'Schemen', 'ZV90')).toHaveCount(0)
+  // Schemen: +ZDV0, +ZDV1; PCRs: +ZDP1. The unveränderte ZV00 is not listed.
+  await expect(changes(page).getByRole('button', { name: 'Zuordnen …' })).toHaveCount(3)
+  await expect(assignButton(page, 'Schemen', 'ZV00')).toHaveCount(0)
 
   await assignButton(page, 'Schemen', 'ZDV0').click()
   await expect(picker(page)).toBeFocused()
   await expect(picker(page)).toHaveAccessibleName('Partner für ZDV0 aus dem Ausgangsstand')
-  await expect(options(page)).toHaveText([/ZV00/, /ZV10/])
+  await expect(options(page)).toHaveText([/ZV00/, /ZV10/, /ZV90/, /ZV95/])
   await page.keyboard.press('Escape')
   await expect(picker(page)).toHaveCount(0)
   await expect(assignButton(page, 'Schemen', 'ZDV0')).toBeFocused()

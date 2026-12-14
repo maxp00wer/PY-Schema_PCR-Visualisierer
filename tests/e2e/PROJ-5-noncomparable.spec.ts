@@ -52,13 +52,14 @@ test('a Stand without resolution against one with resolution lists only „? nic
 })
 
 test('nicht vergleichbar is sorted after entfernt', async ({ page }) => {
-  await compare(page, 'compare-copy-compare.fixed.txt', 'compare-copy-base.fixed.txt')
+  await compare(page, 'compare-nocaller-base.fixed.txt', 'compare-nocaller-incomplete.fixed.txt')
   await expect(items(page, 'Schemen')).toHaveText([
-    /−\s*ZDV0\s*entfernt/,
-    /−\s*ZDV1\s*entfernt/,
-    /−\s*ZV95\s*entfernt/,
-    /\?\s*ZV90\s*nicht vergleichbar/,
+    /~\s*ZN00\s*geändert/,
+    /−\s*ZN20\s*entfernt/,
+    /\?\s*ZN10\s*nicht vergleichbar/,
   ])
+  // Without any caller, but the Vergleichsstand has Fehlende Objekte: nicht vergleichbar, not entfernt.
+  await expect(items(page, 'PCRs')).toHaveText([/\?\s*ZNP9\s*nicht vergleichbar/])
 })
 
 test('a neues object becomes Diagrammwurzel and shows its view with the Kennzeichen „neu“', async ({ page }) => {

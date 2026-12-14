@@ -116,21 +116,31 @@ describe('addAssignment / removeAssignment: Zuordnen and Lösen', () => {
 describe('assignmentCandidates: choice of „Zuordnen …“', () => {
   it('offers the objects of the same Art of the Ausgangsstand for a neues Objekt, sorted, without its partners', () => {
     const comparison = copy()
-    expect(assignmentCandidates(comparison, [], { kind: 'schema', side: 'compare', name: 'ZDV0' })).toEqual(['ZV00', 'ZV10'])
+    expect(assignmentCandidates(comparison, [], { kind: 'schema', side: 'compare', name: 'ZDV0' })).toEqual([
+      'ZV00',
+      'ZV10',
+      'ZV90',
+      'ZV95',
+    ])
     expect(
       assignmentCandidates(comparison, [{ kind: 'schema', baseName: 'ZV00', compareName: 'ZDV0' }], {
         kind: 'schema',
         side: 'compare',
         name: 'ZDV0',
       }),
-    ).toEqual(['ZV10'])
+    ).toEqual(['ZV10', 'ZV90', 'ZV95'])
     expect(assignmentCandidates(comparison, [], { kind: 'pcr', side: 'compare', name: 'ZDP1' })).toEqual(['ZVP1'])
   })
 
   it('offers the objects of the Vergleichsstand for an entferntes Objekt', () => {
     const reverse = compareStands(standOf('compare-copy-compare.fixed.txt'), standOf('compare-copy-base.fixed.txt'))
     expect(assignmentCandidates(reverse, [], { kind: 'pcr', side: 'base', name: 'ZDP1' })).toEqual(['ZVP1'])
-    expect(assignmentCandidates(reverse, [], { kind: 'schema', side: 'base', name: 'ZDV0' })).toEqual(['ZV00', 'ZV10'])
+    expect(assignmentCandidates(reverse, [], { kind: 'schema', side: 'base', name: 'ZDV0' })).toEqual([
+      'ZV00',
+      'ZV10',
+      'ZV90',
+      'ZV95',
+    ])
   })
 })
 
@@ -171,7 +181,7 @@ describe('swapComparison: „Tauschen“', () => {
     const after = changeListWith(swapped.comparison, swapped.assignments)
     expect(after.schemas.find((e) => e.name === 'ZDV0')).toMatchObject({ change: 'removed', side: 'base' })
     expect(after.pcrs.find((e) => e.name === 'ZDP1')).toMatchObject({ change: 'removed', side: 'base' })
-    // ZV90 is nicht vergleichbar in the Ausgangsstand before and in the Vergleichsstand after.
+    // Every Änderungsart turns to its counterpart; geändert stays.
     const kinds = (list: typeof before) =>
       Object.fromEntries([...list.schemas, ...list.pcrs].map((e) => [e.name, e.change]))
     const flip = { added: 'removed', removed: 'added', changed: 'changed', noncomparable: 'noncomparable' } as const

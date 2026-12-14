@@ -130,11 +130,15 @@ const callerKey = (call: Call) =>
  * Nicht vergleichbar (GLOSSARY): an object `onlyIn` (neu bzw. entfernt so far) of `stand` is nicht vergleichbar if it
  * is a Fehlendes Objekt of the `other` Stand, or if every caller in its Stand is nicht vergleichbar. Computed as the
  * least fixpoint of the vergleichbare objects: everything in both Stände, then the objects only in this Stand that
- * are not fehlend in the other one and have no caller or a vergleichbaren caller. A Selbstaufruf is no caller, so
- * recursion terminates; deactivated calls count. What stays outside the fixpoint is nicht vergleichbar.
+ * are not fehlend in the other one and have a vergleichbaren caller, or no caller at all while the other Stand has no
+ * Fehlenden Objekte (vollständig). A Selbstaufruf is no caller, so recursion terminates; deactivated calls count.
+ * What stays outside the fixpoint is nicht vergleichbar.
  */
 function markNoncomparable(stand: Stand, other: Stand, objects: Map<string, ChangeKind>, onlyIn: ChangeKind) {
   const missingInOther = new Set(other.missing.map((m) => objectKey(m.kind, m.name)))
+  // A Stand with Fehlenden Objekten is a nachweislich unvollständiger Export: an object without any caller may just
+  // not have been exported there, so it only starts the fixpoint if the other Stand is vollständig.
+  const otherComplete = other.missing.length === 0
   const callers = new Map<string, Set<string>>()
   const callees = new Map<string, Set<string>>()
   for (const call of stand.calls) {
@@ -156,7 +160,7 @@ function markNoncomparable(stand: Stand, other: Stand, objects: Map<string, Chan
   }
   for (const key of objects.keys()) {
     if (!candidates.has(key)) reach(key)
-    else if (!missingInOther.has(key) && (callers.get(key)?.size ?? 0) === 0) reach(key)
+    else if (otherComplete && !missingInOther.has(key) && (callers.get(key)?.size ?? 0) === 0) reach(key)
   }
   while (queue.length > 0) {
     for (const callee of callees.get(queue.pop()!) ?? []) {

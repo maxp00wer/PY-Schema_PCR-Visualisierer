@@ -72,7 +72,7 @@ test('„Tauschen“ swaps the Stände: neu becomes entfernt, Zuordnungen and De
   await expect(exportsOf(page, 'Vergleichsstand')).toHaveText(['compare-copy-base.fixed.txt'])
   await expect(entry(page, 'Schemen', 'ZDV0')).toContainText('entfernt')
   await expect(entry(page, 'PCRs', 'ZDP1')).toContainText('entfernt')
-  await expect(entry(page, 'Schemen', 'ZV90')).toContainText('nicht vergleichbar')
+  await expect(entry(page, 'Schemen', 'ZDV1')).toContainText('entfernt')
   await expect(assignments(page)).toHaveText([/ZDV0\s*↔\s*ZV00\s*3 Abweichungen/])
   // ZDV0 is still the Detailauswahl, now from the Ausgangsstand; the diagram shows the new Vergleichsstand.
   await expect(entry(page, 'Schemen', 'ZDV0').getByRole('button', { name: /ZDV0/ })).toHaveAttribute('aria-current', 'true')

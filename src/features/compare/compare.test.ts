@@ -114,14 +114,11 @@ describe('compareStands: nicht vergleichbar', () => {
   const copyBase = () => standOf(fixture('compare-copy-base.fixed.txt'))
   const copyCompare = () => standOf(fixture('compare-copy-compare.fixed.txt'))
 
-  it('keeps a new copy without caller and its new objects „neu“, also with one nicht vergleichbaren caller', () => {
+  it('keeps a new copy without caller and its new objects „neu“ when the Ausgangsstand is vollständig', () => {
     expect(entries(changeList(compareStands(copyBase(), copyCompare())))).toEqual({
       schemas: [
         ['ZDV0', 'added'],
         ['ZDV1', 'added'],
-        // Called from the new ZDV0 and from ZV90, which is nicht vergleichbar.
-        ['ZV95', 'added'],
-        ['ZV90', 'noncomparable'],
       ],
       pcrs: [['ZDP1', 'added']],
     })
@@ -132,10 +129,44 @@ describe('compareStands: nicht vergleichbar', () => {
       schemas: [
         ['ZDV0', 'removed'],
         ['ZDV1', 'removed'],
-        ['ZV95', 'removed'],
-        ['ZV90', 'noncomparable'],
       ],
       pcrs: [['ZDP1', 'removed']],
+    })
+  })
+})
+
+describe('compareStands: Objekte ohne erkannten Aufrufer', () => {
+  const withUncalledPcr = () => standOf(fixture('compare-nocaller-base.fixed.txt'))
+  const incomplete = () => standOf(fixture('compare-nocaller-incomplete.fixed.txt'))
+  const complete = () => standOf(fixture('compare-nocaller-complete.fixed.txt'))
+
+  it('marks an object without any caller as nicht vergleichbar if the other Stand has Fehlende Objekte', () => {
+    expect(changeOf(compareStands(withUncalledPcr(), incomplete()), 'base', 'pcr', 'ZNP9')).toBe('noncomparable')
+    expect(changeOf(compareStands(incomplete(), withUncalledPcr()), 'compare', 'pcr', 'ZNP9')).toBe('noncomparable')
+  })
+
+  it('keeps an object without any caller entfernt bzw. neu if the other Stand is vollständig', () => {
+    expect(changeOf(compareStands(withUncalledPcr(), complete()), 'base', 'pcr', 'ZNP9')).toBe('removed')
+    expect(changeOf(compareStands(complete(), withUncalledPcr()), 'compare', 'pcr', 'ZNP9')).toBe('added')
+  })
+
+  it('keeps an object entfernt bzw. neu with one vergleichbaren and one nicht vergleichbaren caller', () => {
+    expect(entries(changeList(compareStands(withUncalledPcr(), incomplete())))).toEqual({
+      schemas: [
+        ['ZN00', 'changed'],
+        // Called from ZN00 (in both Stände) and from ZN10, which is nicht vergleichbar.
+        ['ZN20', 'removed'],
+        ['ZN10', 'noncomparable'],
+      ],
+      pcrs: [['ZNP9', 'noncomparable']],
+    })
+    expect(entries(changeList(compareStands(incomplete(), withUncalledPcr())))).toEqual({
+      schemas: [
+        ['ZN00', 'changed'],
+        ['ZN20', 'added'],
+        ['ZN10', 'noncomparable'],
+      ],
+      pcrs: [['ZNP9', 'noncomparable']],
     })
   })
 })

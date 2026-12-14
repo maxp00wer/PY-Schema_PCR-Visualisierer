@@ -5,7 +5,7 @@ ZV00 001 COM                           Original
 ZV00 002 COPY  ZV10                    Unterschema
 ZV10 001 COM                           Unterschema des Originals
 ZV10 002 WPBP
-ZV00 003 COPY  ZV90                    Nicht exportiertes Unterschema
+ZV00 003 COPY  ZV90                    Zweites Unterschema
 ZV90 001 COM                           Hier mit Aufloesung
 ZV90 002 COPY  ZV95                    Zwei Aufrufer
 ZV95 001 WPBP
