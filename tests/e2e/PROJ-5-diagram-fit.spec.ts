@@ -15,16 +15,18 @@ const node = (page: Page, name: string | RegExp) => diagram(page).getByRole('gro
 /** Vergleichsmarkierungen of a node: Änderungsart and „Änderungen darunter“. */
 const marks = (locator: Locator) => locator.locator('[data-change], [data-changes-below]')
 
-/** Every Vergleichsmarkierung rendered in the diagram lies within its visible area. */
+/** Every Vergleichsmarkierung rendered in the diagram lies within its visible area (retried until the fit is done). */
 async function expectMarksInView(page: Page) {
-  const view = (await diagram(page).boundingBox())!
-  const all = marks(diagram(page))
-  expect(await all.count()).toBeGreaterThan(0)
-  for (const mark of await all.all()) {
-    const box = (await mark.boundingBox())!
-    expect(box.x).toBeGreaterThanOrEqual(view.x)
-    expect(box.x + box.width).toBeLessThanOrEqual(view.x + view.width)
-  }
+  await expect(async () => {
+    const view = (await diagram(page).boundingBox())!
+    const all = marks(diagram(page))
+    expect(await all.count()).toBeGreaterThan(0)
+    for (const mark of await all.all()) {
+      const box = (await mark.boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(view.x)
+      expect(box.x + box.width).toBeLessThanOrEqual(view.x + view.width)
+    }
+  }).toPass({ timeout: 5000 })
 }
 
 test.use({ viewport: { width: 1440, height: 900 } })

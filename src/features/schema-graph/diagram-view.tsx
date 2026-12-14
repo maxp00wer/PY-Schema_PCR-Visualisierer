@@ -283,12 +283,10 @@ function useKeyboardFocus(diagram: Diagram, marked: object | undefined, markedId
   const fitWidth = useCallback(
     (diagram: Diagram) => {
       const view = container.current?.getBoundingClientRect()
-      if (!view || view.width === 0 || diagram.nodes.length === 0) return
-      const left = Math.min(...diagram.nodes.map((n) => n.x))
-      const right = Math.max(...diagram.nodes.map((n) => n.x + n.width))
-      const top = Math.min(...diagram.nodes.map((n) => n.y))
-      const zoom = Math.min(START.zoom, (view.width - 2 * REVEAL_MARGIN) / (right - left))
-      void setViewport({ x: REVEAL_MARGIN - left * zoom, y: START.y - top * zoom, zoom })
+      if (!view || view.width === 0 || diagram.width <= 0) return
+      // The Diagramm-Modell lays out from the origin; its width covers nodes and Rahmen.
+      const zoom = Math.min(START.zoom, (view.width - 2 * REVEAL_MARGIN) / diagram.width)
+      void setViewport({ x: START.x, y: START.y, zoom })
     },
     [setViewport],
   )

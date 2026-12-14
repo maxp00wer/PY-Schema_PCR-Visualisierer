@@ -150,6 +150,14 @@ describe('compareStands: Objekte ohne erkannten Aufrufer', () => {
     expect(changeOf(compareStands(complete(), withUncalledPcr()), 'compare', 'pcr', 'ZNP9')).toBe('added')
   })
 
+  it('continues down the call tree from an object without caller, a GCY-Selbstaufruf is no caller', () => {
+    // ZNP9 → PCY ZNP8, ZNP8 calls itself.
+    expect(changeOf(compareStands(withUncalledPcr(), incomplete()), 'base', 'pcr', 'ZNP8')).toBe('noncomparable')
+    expect(changeOf(compareStands(incomplete(), withUncalledPcr()), 'compare', 'pcr', 'ZNP8')).toBe('noncomparable')
+    expect(changeOf(compareStands(withUncalledPcr(), complete()), 'base', 'pcr', 'ZNP8')).toBe('removed')
+    expect(changeOf(compareStands(complete(), withUncalledPcr()), 'compare', 'pcr', 'ZNP8')).toBe('added')
+  })
+
   it('keeps an object entfernt bzw. neu with one vergleichbaren and one nicht vergleichbaren caller', () => {
     expect(entries(changeList(compareStands(withUncalledPcr(), incomplete())))).toEqual({
       schemas: [
@@ -158,7 +166,10 @@ describe('compareStands: Objekte ohne erkannten Aufrufer', () => {
         ['ZN20', 'removed'],
         ['ZN10', 'noncomparable'],
       ],
-      pcrs: [['ZNP9', 'noncomparable']],
+      pcrs: [
+        ['ZNP8', 'noncomparable'],
+        ['ZNP9', 'noncomparable'],
+      ],
     })
     expect(entries(changeList(compareStands(incomplete(), withUncalledPcr())))).toEqual({
       schemas: [
@@ -166,7 +177,10 @@ describe('compareStands: Objekte ohne erkannten Aufrufer', () => {
         ['ZN20', 'added'],
         ['ZN10', 'noncomparable'],
       ],
-      pcrs: [['ZNP9', 'noncomparable']],
+      pcrs: [
+        ['ZNP8', 'noncomparable'],
+        ['ZNP9', 'noncomparable'],
+      ],
     })
   })
 })
