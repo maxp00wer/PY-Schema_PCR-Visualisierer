@@ -195,7 +195,7 @@ Ein Objekt oder Fall, das bzw. der in beiden Ständen vorkommt, dessen Inhalt ab
 _Avoid_: modifiziert, anders
 
 **Nicht vergleichbar**:
-Ein Objekt, das in einem der beiden Stände nur als Fehlendes Objekt vorkommt (es wird aufgerufen, sein Inhalt steht aber in keinem Export). Ebenso ein Objekt, das nur in einem Stand vorkommt und dort ausschließlich aus nicht vergleichbaren Objekten aufgerufen wird. So setzt es sich den Aufrufbaum hinunter fort. Ein nicht vergleichbares Objekt ist ausdrücklich weder „entfernt“ noch „neu“: Der Export ist nur kleiner.
+Ein Objekt, das in einem der beiden Stände nur als Fehlendes Objekt vorkommt (es wird aufgerufen, sein Inhalt steht aber in keinem Export). Ebenso ein Objekt, das nur in einem Stand vorkommt und dort ausschließlich aus nicht vergleichbaren Objekten aufgerufen wird. So setzt es sich den Aufrufbaum hinunter fort. Hat ein Objekt, das nur in einem Stand vorkommt, dort gar keinen erkannten Aufrufer, ist es nicht vergleichbar, wenn der andere Stand Fehlende Objekte hat (dieser Export ist nachweislich unvollständig); ist der andere Stand vollständig, ist es entfernt bzw. neu. Ein nicht vergleichbares Objekt ist ausdrücklich weder „entfernt“ noch „neu“: Der Export ist nur kleiner.
 _Avoid_: unbekannt, entfernt
 
 **Änderungsliste**:
