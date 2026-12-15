@@ -1,0 +1,20 @@
+05.12.2026   Aufbereitung von Schemen und Zyklen                               1
+--------------------------------------------------------------------------------
+
+ZN00 001 COM                           Vergleich ohne Unterschiede
+ZN00 002 COPY  ZN10                    Erster Aufruf
+ZN10 001 COM                           Unterschema Rauschen
+ZN10 002 PIT   ZNP1 GEN                Lohnarten verarbeiten
+ZNP1*****         DAMT?0
+ZNP1*****<         ADDWT /101 Kleiner Null
+ZNP1******         ADDWT *   ELIMI *
+ZN00 003 COPY  ZN20
+ZN00 004 COPY  ZN10                    Zweiter Aufruf
+ZN10 001 COM                           Unterschema Rauschen
+ZN10 002 PIT   ZNP1 GEN                Lohnarten verarbeiten
+ZNP1*****         DAMT?0
+ZNP1*****<         ADDWT /101 Kleiner Null
+ZNP1******         ADDWT *   ELIMI *
+ZN00 005 PRINT NP   IT             *   Deaktivierter Druck
+
+--------------------------------------------------------------------------------

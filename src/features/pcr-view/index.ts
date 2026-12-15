@@ -1,4 +1,8 @@
 export { PcrView } from './pcr-view'
+export { Tree, TreeItem } from './tree-item'
+export { CaseLabel } from './case-item'
+export { OperationBlock } from './operation-block'
+export { WageTypeRef } from './wage-type-ref'
 export { ModeToggle, type PcrMode } from './mode-toggle'
 export { PcrRef, PcrRefsProvider } from './pcr-ref'
 export type { PcrRefs } from './pcr-refs'

@@ -1,3 +1,4 @@
+import type { CompareBalance, KindBalance } from './compare-balance'
 import type { ContentBalance, Longest } from './content-balance'
 import type { Frequency } from './count'
 import type { PcrBalance } from './pcr-balance'
@@ -98,5 +99,26 @@ export function formatXrefBalance(balance: XrefBalance): string[] {
     }`,
     `    Operationen in den meisten PCRs (Top 10): ${frequencies(balance.mostUsedOperations)}`,
     `    Treffer nur über deaktivierte Aufrufe erreichbar: Aufrufe ${formatNumber(d.calls)}, Operationen ${formatNumber(d.operations)}, Lohnarten ${formatNumber(d.wageTypes)}`,
+  ]
+}
+
+const CHANGE_LABELS = { changed: 'geändert', added: 'neu', removed: 'entfernt', noncomparable: 'nicht vergleichbar', unchanged: 'unverändert' } as const
+
+/** The Vergleichsbilanz of one Vergleichspaar as indented console lines. */
+export function formatCompareBalance(balance: CompareBalance): string[] {
+  const kind = (label: string, unit: string, { objects, counts }: KindBalance) =>
+    `    ${label}: ${(['changed', 'added', 'removed', 'noncomparable', 'unchanged'] as const)
+      .map((c) => `${CHANGE_LABELS[c]} ${formatNumber(objects[c])}`)
+      .join(', ')}; ${unit} geändert ${formatNumber(counts.changed)}, neu ${formatNumber(counts.added)}, entfernt ${formatNumber(counts.removed)}`
+  return [
+    `  Vergleichsbilanz${balance.identical ? ': Keine Unterschiede' : ':'}`,
+    kind('Schemen', 'Zeilen', balance.schemas),
+    kind('PCRs', 'Fälle', balance.pcrs),
+    ...(balance.mainSchemas.length === 0
+      ? ['    Hauptschemen: keine']
+      : balance.mainSchemas.map(
+          (m) =>
+            `    Hauptschema ${m.name}: ${CHANGE_LABELS[m.change]}, ${m.below ? 'Änderungen darunter' : 'keine Änderungen darunter'}`,
+        )),
   ]
 }

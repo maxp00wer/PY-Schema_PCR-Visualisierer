@@ -1,6 +1,9 @@
 import { type ReactNode, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { TypeBadge } from '@/components/type-badge'
+import { pcrDiffOf, schemaDiffOf, type Comparison, type StandSide } from '@/features/compare/compare'
+import { PcrComparison, type SideRefs } from '@/features/compare/pcr-comparison'
+import { SchemaComparison } from '@/features/compare/schema-comparison'
 import { Button } from '@/components/ui/button'
 import { ModeToggle, type PcrMode, PcrRefsProvider, PcrView } from '@/features/pcr-view'
 import { de } from '@/i18n/de'
@@ -20,23 +23,33 @@ export type OpenAsDiagram = (root: { readonly kind: 'schema' | 'pcr'; readonly n
  */
 export function DetailPanel({
   stand,
+  comparison,
   selection,
   navigationCount = 0,
   onOpenAsDiagram,
   onJump,
   onOpenSchemaLine,
+  onMarkLine,
   onBack,
+  mark,
 }: {
   stand: Stand
+  /** The Vergleich, if any: source of the Gegenüberstellung. */
+  comparison?: Comparison
   selection: Selection | undefined
   /** Changes with every jump and „Zurück“: a PCR shown that way starts aufgeklappt and „Lesbar“. */
   navigationCount?: number
-  onOpenAsDiagram: OpenAsDiagram
+  /** „Als Diagramm öffnen“; without it the views offer no such button (an object of the Ausgangsstand in a Vergleich). */
+  onOpenAsDiagram?: OpenAsDiagram
   /** Jump to a called PCR (or its fehlendes Objekt); not called for a Selbstaufruf. */
   onJump?: (target: Selection) => void
   /** Click on a calling Schemazeile: its schema becomes Diagrammwurzel with the line marked (from outside). */
   onOpenSchemaLine?: (line: SchemaLineRef) => void
+  /** Gegenüberstellung: click on a line of the Vergleichsstand marks it in the diagram (if its schema is the root). */
+  onMarkLine?: (line: SchemaLineRef) => void
   onBack?: () => void
+  /** Kennzeichen above the view (Vergleich: neu, entfernt, nicht vergleichbar). */
+  mark?: ReactNode
 }) {
   return (
     <>
@@ -46,13 +59,16 @@ export function DetailPanel({
           {de.detail.back}
         </Button>
       )}
+      {mark}
       <DetailContent
         stand={stand}
+        comparison={comparison}
         selection={selection}
         navigationCount={navigationCount}
         onOpenAsDiagram={onOpenAsDiagram}
         onJump={onJump}
         onOpenSchemaLine={onOpenSchemaLine}
+        onMarkLine={onMarkLine}
       />
     </>
   )
@@ -60,19 +76,52 @@ export function DetailPanel({
 
 function DetailContent({
   stand,
+  comparison,
   selection,
   navigationCount,
   onOpenAsDiagram,
   onJump,
   onOpenSchemaLine,
+  onMarkLine,
 }: {
   stand: Stand
+  comparison?: Comparison
   selection: Selection | undefined
   navigationCount: number
-  onOpenAsDiagram: OpenAsDiagram
+  onOpenAsDiagram?: OpenAsDiagram
   onJump?: (target: Selection) => void
   onOpenSchemaLine?: (line: SchemaLineRef) => void
+  onMarkLine?: (line: SchemaLineRef) => void
 }) {
+  if (selection?.kind === 'comparison' && selection.objectKind === 'schema' && comparison) {
+    const diff = schemaDiffOf(comparison, selection.baseName, selection.compareName)
+    if (diff)
+      return (
+        <SchemaComparison
+          key={`${selection.baseName}:${selection.compareName}`}
+          baseName={selection.baseName}
+          compareName={selection.compareName}
+          diff={diff}
+          gapBefore={selection.gapBefore}
+          onMarkLine={onMarkLine}
+        />
+      )
+  }
+  if (selection?.kind === 'comparison' && selection.objectKind === 'pcr' && comparison) {
+    const diff = pcrDiffOf(comparison, selection.baseName, selection.compareName)
+    const base = comparison.base.pcrs.get(selection.baseName)
+    const compare = comparison.compare.pcrs.get(selection.compareName)
+    if (diff && base && compare)
+      return (
+        <PcrComparison
+          key={`${selection.baseName}:${selection.compareName}:${navigationCount}`}
+          base={base}
+          compare={compare}
+          diff={diff}
+          refs={sideRefs(comparison, onJump)}
+        />
+      )
+  }
   if (selection?.kind === 'schema' || selection?.kind === 'schema-line') {
     const name = selection.kind === 'schema' ? selection.name : selection.schema
     const schema = stand.schemas.get(name)
@@ -83,7 +132,7 @@ function DetailContent({
           main={stand.mainSchemas.includes(schema.name)}
           lineNo={selection.kind === 'schema-line' ? selection.lineNo : undefined}
           callSites={<CallSitesSection stand={stand} object={{ kind: 'schema', name: schema.name }} onJump={onJump} onOpenSchemaLine={onOpenSchemaLine} />}
-          onOpen={() => onOpenAsDiagram({ kind: 'schema', name: schema.name })}
+          onOpen={onOpenAsDiagram && (() => onOpenAsDiagram({ kind: 'schema', name: schema.name }))}
         />
       )
   }
@@ -106,7 +155,7 @@ function DetailContent({
             />
           }
           marked={selection.source}
-          onOpen={() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name })}
+          onOpen={onOpenAsDiagram && (() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name }))}
           onJump={
             onJump &&
             ((name) =>
@@ -136,6 +185,25 @@ function DetailContent({
   return <p className="text-xs text-muted-foreground">{de.shell.emptyDetails}</p>
 }
 
+/**
+ * Verweis-Kontext of both sides of a PCR-Gegenüberstellung: a Verweis lands in the Stand of its side (the Ausgangsstand
+ * with `side: 'base'`).
+ */
+function sideRefs(comparison: Comparison, onJump?: (target: Selection) => void): SideRefs {
+  const refsOf = (side: StandSide) => {
+    const stand = side === 'base' ? comparison.base : comparison.compare
+    const go = onJump && ((target: Selection) => onJump(side === 'base' ? { ...target, side } : target))
+    return {
+      isMissing: (name: string) => !stand.pcrs.has(name),
+      onOpen:
+        go && ((name: string) => go(stand.pcrs.has(name) ? { kind: 'pcr', name } : { kind: 'missing', objectKind: 'pcr', name })),
+      onOpenWageType: go && ((name: string) => go({ kind: 'wage-type', name })),
+      onOpenOperation: go && ((name: string) => go({ kind: 'operation', name })),
+    }
+  }
+  return { base: refsOf('base'), compare: refsOf('compare') }
+}
+
 function SchemaDetail({
   schema,
   main,
@@ -149,7 +217,7 @@ function SchemaDetail({
   lineNo?: string
   /** Abschnitt „Aufgerufen aus“, above the lines. */
   callSites: ReactNode
-  onOpen: () => void
+  onOpen?: () => void
 }) {
   return (
     <section className="flex min-h-0 flex-col gap-3">
@@ -195,7 +263,7 @@ function PcrDetail({
   callSites: ReactNode
   /** Fundstelle of a line: its Fall is marked in the PCR-Ansicht (shown „Lesbar“ first). */
   marked?: SourceRef
-  onOpen: () => void
+  onOpen?: () => void
   /** Click on a Verweis to another PCR. */
   onJump?: (name: string) => void
   /** Click on a Lohnart in the PCR-Ansicht. */

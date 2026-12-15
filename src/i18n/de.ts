@@ -28,6 +28,9 @@ export const de = {
   header: {
     addFiles: 'Datei hinzufügen',
     reset: 'Neu beginnen',
+    /** Starts a Vergleich: the chosen exports form the Vergleichsstand (only with a loaded Stand). */
+    compareWith: 'Vergleichen mit …',
+    endComparison: 'Vergleich beenden',
   },
   resetDialog: {
     title: 'Neu beginnen?',
@@ -35,6 +38,15 @@ export const de = {
       'Der Stand wird geleert, alle geladenen Exporte verschwinden. Es ist nichts gespeichert: Um weiterzuarbeiten, musst du die Dateien erneut laden.',
     cancel: 'Abbrechen',
     confirm: 'Neu beginnen',
+  },
+  /** Zielabfrage: during a Vergleich, added and dropped files ask for the Stand they go to. */
+  targetDialog: {
+    title: 'Zu welchem Stand?',
+    description: (n: number) =>
+      `${n === 1 ? 'Die Datei kommt' : `Die ${n} Dateien kommen`} zum gewählten Stand, der Vergleich wird danach neu berechnet.`,
+    base: 'Ausgangsstand',
+    compare: 'Vergleichsstand',
+    cancel: 'Abbrechen',
   },
   dropOverlay: 'Dateien loslassen, um sie zum Stand hinzuzufügen',
   diagramPlaceholder: 'Wähle links ein Schema oder eine PCR aus, um das Ablaufdiagramm zu sehen.',
@@ -69,6 +81,11 @@ export const de = {
     calls: (n: number) => `${n} Aufrufe`,
     /** Marker of the Schemazeile a jump from „Aufgerufen aus“ led to (text next to the highlight, not only colour). */
     marked: 'markiert',
+    /** Vergleich: marker of a Lücke with entfernten Zeilen (opens the Gegenüberstellung there). */
+    removed: (n: number) => `${plural(n, 'Zeile', 'Zeilen')} entfernt`,
+    removedHint: 'Gegenüberstellung an dieser Stelle öffnen',
+    /** Vergleich: hint at a zugeklappten Aufruf, something in the Aufrufbaum below it differs. */
+    changesBelow: 'Änderungen darunter',
   },
   /** Legende of the diagram (top right, starts collapsed). */
   legend: {
@@ -91,6 +108,17 @@ export const de = {
     loopHint: 'LPBEG … LPEND, mit Rücksprungpfeil',
     decision: 'Gabelung',
     decisionHint: 'IF … ELSE … ENDIF, Pfade „ja“ und „nein“',
+    /** Section of the Vergleichsmarkierungen (only during a Vergleich). */
+    compare: 'Vergleich',
+    changes: {
+      changed: 'Zeile bzw. PCR weicht vom Ausgangsstand ab',
+      added: 'Zeile bzw. PCR nur im Vergleichsstand',
+      textOnly: 'nur der Text bzw. Kommentar weicht ab',
+      activated: 'Zeile im Vergleichsstand wieder eingeschaltet',
+      deactivated: 'Zeile im Vergleichsstand mit * abgeschaltet',
+      removed: 'Zeilen des Ausgangsstands fehlen hier, öffnet die Gegenüberstellung',
+      below: 'zugeklappter Aufruf: im Aufrufbaum darunter weicht etwas ab, der Aufruf selbst nicht',
+    },
   },
   import: {
     summary: (c: { exports: number; schemas: number; pcrs: number; diagnoses: number }) =>
@@ -125,6 +153,115 @@ export const de = {
     /** Text of an export entry whose list header has no date. */
     noDate: 'ohne Datum',
   },
+  /** Vergleich zweier Stände (PROJ-5). */
+  compare: {
+    /** Änderungsliste: replaces the Übersicht during a Vergleich. */
+    label: 'Änderungsliste',
+    base: 'Ausgangsstand',
+    compare: 'Vergleichsstand',
+    exports: 'Exporte',
+    /** „Tauschen“: swaps Ausgangsstand and Vergleichsstand. */
+    swap: 'Tauschen',
+    /** Zugang to the Diagnosen of one Stand (with their number). */
+    diagnoses: (n: number) => `Diagnosen ${n}`,
+    counts: (schemas: number, pcrs: number) =>
+      `${plural(schemas, 'Schema', 'Schemen')} · ${plural(pcrs, 'PCR', 'PCRs')}`,
+    groups: {
+      schemas: 'Schemen',
+      pcrs: 'PCRs',
+      assignments: 'Zuordnungen',
+    },
+    /** Manuelle Zuordnung: „Zuordnen …“ at neuen and entfernten entries, the group „Zuordnungen“ with „Lösen“. */
+    assignment: {
+      assign: 'Zuordnen …',
+      /** Accessible name of the Auswahl: the object and the Stand its partners come from. */
+      picker: (name: string, from: 'base' | 'compare') =>
+        `Partner für ${name} aus dem ${from === 'base' ? 'Ausgangsstand' : 'Vergleichsstand'}`,
+      placeholder: 'Name eingeben …',
+      options: 'Mögliche Partner',
+      none: 'Kein passendes Objekt',
+      more: (n: number) => `${n} weitere – tippen zum Eingrenzen`,
+      pair: (base: string, compare: string) => `${base} ↔ ${compare}`,
+      release: 'Lösen',
+      releaseTitle: (pair: string) => `Zuordnung ${pair} lösen`,
+    },
+    /** Änderungsart: symbol and text (never colour alone). */
+    changes: {
+      changed: { symbol: '~', text: 'geändert' },
+      added: { symbol: '+', text: 'neu' },
+      removed: { symbol: '−', text: 'entfernt' },
+      noncomparable: { symbol: '?', text: 'nicht vergleichbar' },
+    },
+    identical: 'Keine Unterschiede',
+    /** Schalter: takes Nur-Text-Änderungen out of the Änderungsliste, the Markierungen and „Änderungen darunter“. */
+    hideTextOnly: 'Nur Text ausblenden',
+    /** Kennzeichen above the view of a neuen, entfernten or nicht vergleichbaren object. */
+    mark: 'Änderungsart im Vergleich',
+    /** Grund of „nicht vergleichbar“: the Stand the object is missing from. */
+    noncomparableReason: (other: 'base' | 'compare') =>
+      `Fehlt im Export des ${other === 'base' ? 'Ausgangsstands' : 'Vergleichsstands'}.`,
+    /** Zahlen of a geändertes Schema: geänderte, neue, entfernte Zeilen (zeros left out). */
+    lineCounts: (changed: number, added: number, removed: number) =>
+      [
+        changed > 0 && `${changed} geändert`,
+        added > 0 && `${added} neu`,
+        removed > 0 && `${removed} entfernt`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    textOnly: 'nur Text',
+    activated: 'aktiviert',
+    deactivated: 'deaktiviert',
+    /** Gegenüberstellung of a schema in the detail column. */
+    juxtaposition: {
+      label: 'Gegenüberstellung',
+      title: (base: string, compare: string) => (base === compare ? base : `${base} ↔ ${compare}`),
+      base: (name: string) => `Ausgangsstand: ${name}`,
+      compare: (name: string) => `Vergleichsstand: ${name}`,
+      differences: (n: number) => plural(n, 'Abweichung', 'Abweichungen'),
+      lines: 'Schemazeilen',
+      change: 'Änderungsart',
+      lineNo: 'Nr.',
+      function: 'Fkt.',
+      params: 'Parameter',
+      flag: 'Kz.',
+      text: 'Text',
+      before: 'vorher',
+      after: 'nachher',
+      /** Summarized run of unveränderte Zeilen with the Zeilennummern of the Vergleichsstand. */
+      unchanged: (n: number, from: string, to: string) =>
+        `${plural(n, 'unveränderte Zeile', 'unveränderte Zeilen')} (${from}–${to})`,
+      fields: {
+        function: 'Funktion',
+        par1: 'Par1',
+        par2: 'Par2',
+        par3: 'Par3',
+        par4: 'Par4',
+        flag: 'Kennzeichen',
+        text: 'Text',
+      },
+      changedFields: (fields: string) => `abweichend: ${fields}`,
+      /** Button on the Zeilennummer of a line of the Vergleichsstand. */
+      markLine: (lineNo: string) => `Zeile ${lineNo} im Diagramm markieren`,
+      /** An empty abweichendes Feld. */
+      empty: '(leer)',
+      emptySymbol: '–',
+    },
+    /** Zusatz of a PCR in the Änderungsliste whose Entscheidungsoperation of a Fall differs. */
+    decisionChangedSuffix: '(Entscheidung geändert)',
+    /** Gegenüberstellung of a PCR in the detail column. */
+    pcr: {
+      tree: 'Vereinigter Baum',
+      /** Text alternative of an abweichende Operation (it is also bold and underlined). */
+      changedOperation: 'abweichend:',
+      decisionChanged: 'Entscheidung geändert',
+      lineTypeChanged: 'Zeilentyp geändert',
+      /** An ESG-Zweig or Lohnart that exists on one side only. */
+      whole: (change: 'neu' | 'entfernt') => `als Ganzes ${change}`,
+      /** Rohzeilen of one Stand. */
+      rawLines: (stand: string) => `Rohzeilen ${stand}`,
+    },
+  },
   badges: {
     schema: { short: 'SCH', long: 'Schema' },
     subSchema: { short: 'USC', long: 'Unterschema' },
@@ -149,6 +286,8 @@ export const de = {
     label: 'Diagnosenliste',
     title: 'Diagnosen',
     group: (kind: string, n: number) => `${kind} (${n})`,
+    /** Title during a Vergleich: the Stand the diagnoses come from. */
+    titleOf: (stand: string) => `Diagnosen – ${stand}`,
     none: 'Keine Diagnosen. Jede Zeile wurde erkannt.',
   },
   detail: {

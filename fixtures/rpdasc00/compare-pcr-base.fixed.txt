@@ -1,0 +1,26 @@
+01.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZW00 001 COM                           Vergleich von PCRs
+ZW00 002 PIT   ZWP1 GEN                Gegenueberstellung
+ZWP1*****         DVWTCL 71
+ZWP1*****1        DADDWT *   AMT?0
+ZWP1*****1 <       ADDWT /110
+ZWP1*****1 *       ELIMI *
+ZWP1*****2         ADDWT /101
+ZWP1*****3        PADDWT *   PCY ZWP3
+ZWP1******         ADDWT *    Sonst alt
+ZWP1*/101         DAMT?0
+ZWP1*/101<         ADDWT /201ELIMI *
+ZWP1*/101*         QQQ12
+ZWP1*/102          ADDWT *
+ZWP1*/105         DAMT?0
+ZWP1*/105<         ADDWT /205
+ZWP1*/105*         ADDWT *
+--------------------------------------------------------------------------------
+ZWP11****          ADDWT *
+--------------------------------------------------------------------------------
+ZWP3*****          ADDWT /301
+ZW00 003 PIT   ZWP2 GEN                Nur Kommentar
+ZWP2*****          ADDWT *    Kommentar alt
+ZW00 004 COM                           Ende

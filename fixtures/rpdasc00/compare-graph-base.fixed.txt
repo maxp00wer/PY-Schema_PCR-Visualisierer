@@ -1,0 +1,19 @@
+01.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZG00 001 COM                           Markierungen im Diagramm
+ZG00 002 COPY  ZG10                    Geaendertes Unterschema
+ZG10 001 WPBP
+ZG10 002 IF    ZGP4                    Bedingung
+ZGP4*****          ADDWT *
+ZG10 003 PRINT NP   IT                 Ja-Zweig
+ZG10 004 GON                           Am Ende des Ja-Zweigs entfernt
+ZG10 005 ELSE                          Sonst
+ZG10 006 WPBP
+ZG10 007 ENDIF
+ZG00 003 PIT   ZGP1 GEN                Geaenderte PCR
+ZGP1*****          ADDWT /101
+ZG00 004 PIT   ZGP2 GEN                Nur Kommentar
+ZGP2*****          ADDWT *    Kommentar alt
+
+--------------------------------------------------------------------------------

@@ -14,7 +14,7 @@
 | Text | `#0F172A` | `#E5E7EB` |
 | Text gedämpft | `#64748B` | `#9CA3AF` |
 | Fehler | `#DC2626` | `#F87171` |
-| Warnung (z. B. unbekannte Zeile) | `#CA8A04` | `#FACC15` |
+| Warnung (z. B. unbekannte Zeile) | `#A16207` | `#FACC15` |
 | Erfolg | `#16A34A` | `#4ADE80` |
 
 ### Elementtypen (überall gleich: Diagramm-Knoten, Badges, Suchtreffer, Legende)
@@ -27,7 +27,20 @@
 | Operation | `#B45309` | `#FBBF24` | |
 | Lohnart | `#15803D` | `#4ADE80` | |
 
-Farben nie allein als Bedeutungsträger: Jeder Typ hat zusätzlich ein Kürzel-Badge (SCH, USC, PCR, FKT, OP, LA). Kontrast mind. WCAG AA. Später (Diff): hinzugefügt/entfernt/geändert als Hintergrundtönung + Symbol (+ − ~).
+Farben nie allein als Bedeutungsträger: Jeder Typ hat zusätzlich ein Kürzel-Badge (SCH, USC, PCR, FKT, OP, LA). Kontrast mind. WCAG AA.
+
+### Vergleich (Diff)
+Änderungsarten als Hintergrundtönung + Symbol + Text (+ neu, − entfernt, ~ geändert). Text auf der Tönung in der normalen Schriftfarbe, das Symbol in der Symbolfarbe (Tokens `--diff-*` bzw. `--diff-*-tint` in `src/index.css`).
+
+| Änderungsart | Symbol | Hell Symbol / Tönung | Dunkel Symbol / Tönung |
+|---|---|---|---|
+| neu | `+` | `#15803D` / `#F0FDF4` | `#4ADE80` / `#052E16` |
+| entfernt | `−` | `#B91C1C` / `#FFF7F7` | `#F87171` / `#450A0A` |
+| geändert | `~` | `#92400E` / `#FFFBEB` | `#FBBF24` / `#422006` |
+
+**Gegenüberstellung:** Zeilen auf ihrer Tönung mit Symbol (Text für Screenreader). Abweichende Felder fett und unterstrichen (`<mark>`), dazu als Text „abweichend: Par2“ bzw. „nur Text“, „aktiviert“, „deaktiviert“. Ein leeres abweichendes Feld steht als `–`. In der Spalte untereinander ist eine entfernte Zeile durchgestrichen.
+
+**Ablaufdiagramm im Vergleich:** Knoten geänderter und neuer Zeilen (und PCR-Knoten) auf ihrer Tönung, dazu rechts im Knoten Symbol plus Text („~ geändert“, „+ neu“, Zusätze „nur Text“, „aktiviert“/„deaktiviert“ mit Ein/Aus-Symbol). Text auf der Tönung in der normalen Schriftfarbe, auch bei deaktivierten Zeilen. Entfernte Zeilen stehen als kleine Pille „− n Zeilen entfernt“ (Rahmen und Symbol in der Entfernt-Farbe, Tönung) mittig auf der Kante zwischen zwei Knoten; sie ist ein Button und öffnet die Gegenüberstellung an dieser Stelle. Zugeklappte Aufrufe, unter denen etwas abweicht, tragen rechts im Knoten den Hinweis „Änderungen darunter“ (Symbol in der Geändert-Farbe plus Text, ohne Tönung, denn der Aufruf selbst ist nicht geändert). Die Legende hat im Vergleich einen Abschnitt „Vergleich“.
 
 ## Typografie
 - **Oberfläche:** Inter (via `@fontsource/inter`), 14 px Basis, Gewichte 400/500/600

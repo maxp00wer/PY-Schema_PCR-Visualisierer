@@ -142,7 +142,7 @@ function* calledObjects(stand: Stand) {
     }
 }
 
-const THEME_NAMES: Record<Theme, string> = { light: 'hell', dark: 'dunkel' }
+export const THEME_NAMES: Record<Theme, string> = { light: 'hell', dark: 'dunkel' }
 
 /** File name of a screenshot: export (without extension), view, theme, width. */
 export function screenshotFile(exportName: string, view: ViewId, theme: Theme, width: number): string {

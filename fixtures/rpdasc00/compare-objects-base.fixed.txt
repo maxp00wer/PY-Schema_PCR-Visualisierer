@@ -1,0 +1,23 @@
+01.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZC00 001 COM                           Vergleich auf Objektebene
+ZC00 002 COPY  ZC10                    Unveraendertes Unterschema
+ZC10 001 COM                           Unveraendertes Unterschema
+ZC10 002 WPBP
+ZC00 003 COPY  ZC20                    Entferntes Unterschema
+ZC20 001 COM                           Entferntes Unterschema
+ZC20 002 WPBP
+ZC00 004 PIT   ZCP1 GEN                Geaenderte PCR
+ZCP1*****         DAMT?0
+ZCP1*****<         ADDWT /101
+ZCP1******         ADDWT *
+ZC00 005 PIT   ZCP2 GEN                Entfernte PCR
+ZCP2*****          ADDWT /201
+ZC00 006 PIT   ZCP4 GEN                Unveraenderte PCR
+ZCP4*****          ADDWT *
+ZC00 007 COPY  ZCX1                    Schema heisst wie PCR
+ZCX1 001 COM                           Schema ZCX1
+ZCX1 002 WPBP
+
+--------------------------------------------------------------------------------

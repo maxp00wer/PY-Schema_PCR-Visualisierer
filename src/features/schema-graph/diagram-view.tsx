@@ -18,12 +18,13 @@ import {
   MergeNode,
   PcrNode,
   ProcessNode,
+  RemovedNode,
   SchemaNode,
 } from './diagram-nodes'
 import { toFlowEdges, toFlowNodes } from './flow-nodes'
 import { firstChildNode, nextNode, parentNode, previousNode, rootLineNode } from './navigation'
 import { selectionOf } from './node-selection'
-import type { Diagram, DiagramNode, DiagramRoot, ExpansionState } from './types'
+import type { Diagram, DiagramMarks, DiagramNode, DiagramRoot, ExpansionState } from './types'
 
 const nodeTypes = {
   schema: SchemaNode,
@@ -32,6 +33,7 @@ const nodeTypes = {
   comment: CommentNode,
   decision: DecisionNode,
   merge: MergeNode,
+  removed: RemovedNode,
   frame: FrameNode,
 }
 
@@ -60,6 +62,11 @@ interface DiagramViewProps {
    * tab stop. A new object centres it again.
    */
   readonly marked?: { readonly lineNo: string }
+  /**
+   * Vergleich: Vergleichsangaben of the shown Stand (the Vergleichsstand). Nodes carry their Änderungsart, Lücken with
+   * entfernten Zeilen a marker „n Zeilen entfernt“, the legend explains them. Absent: the diagram as without Vergleich.
+   */
+  readonly marks?: DiagramMarks
 }
 
 /**
@@ -79,8 +86,8 @@ export function DiagramView({ root, ...props }: DiagramViewProps) {
   )
 }
 
-function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect, marked }: DiagramViewProps) {
-  const diagram = useMemo(() => buildDiagram(stand, root, expanded), [stand, root, expanded])
+function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect, marked, marks }: DiagramViewProps) {
+  const diagram = useMemo(() => buildDiagram(stand, root, expanded, marks), [stand, root, expanded, marks])
   const { nodes, edges } = useFlowElements(stand, diagram)
   const markedId = marked ? rootLineNode(diagram, marked.lineNo)?.id : undefined
   const keyboard = useKeyboardFocus(diagram, marked, markedId)
@@ -120,6 +127,8 @@ function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect, mar
               ? onExpansionChange((state) => toggleExpansion(state, key))
               : keyboard.moveTo(parentNode(diagram, node.id)),
           Enter: () => onSelect(selectionOf(stand, node)),
+          // „n Zeilen entfernt“ is a button: Space opens it as well.
+          ...(node.kind === 'removed' && { ' ': () => onSelect(selectionOf(stand, node)) }),
         }
         const handler = handlers[event.key]
         if (!handler) return
@@ -130,13 +139,24 @@ function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect, mar
     [keyboard.tabStop, markedId],
   )
 
-  // A (new) Markierte Schemazeile is centred once; later Klappzustände and clicks leave the view alone.
+  // Vergleich: at its start and with each new root (a new canvas, once React Flow is ready) the diagram is fitted
+  // to the width, so the Vergleichsmarkierungen at the right edge of the nodes are visible. Later Klappzustände
+  // leave the view alone.
+  const comparing = marks !== undefined
+  const fitWidth = keyboard.fitWidth
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    if (ready && comparing) fitWidth(latest.current.diagram)
+  }, [ready, comparing, fitWidth])
+
+  // A (new) Markierte Schemazeile is centred once (again once React Flow is ready, after fitting the width);
+  // later Klappzustände and clicks leave the view alone.
   const centre = keyboard.centre
   useEffect(() => {
     if (!marked) return
     const node = rootLineNode(latest.current.diagram, marked.lineNo)
     if (node) centre(node)
-  }, [marked, centre])
+  }, [marked, centre, ready])
 
   return (
     <DiagramActionsContext value={actions}>
@@ -148,6 +168,7 @@ function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect, mar
         edgeTypes={edgeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
         defaultViewport={START}
+        onInit={() => setReady(true)}
         onNodeClick={(_, flowNode) => {
           // A click only sets the Detailauswahl; Rahmen select nothing.
           if ('node' in flowNode.data) onSelect(selectionOf(stand, flowNode.data.node))
@@ -169,7 +190,7 @@ function DiagramCanvas({ stand, root, expanded, onExpansionChange, onSelect, mar
         className="[&_.react-flow\_\_node:not(.react-flow\_\_node-frame)]:cursor-pointer [--xy-background-color:var(--background)] [--xy-edge-stroke:var(--muted-foreground)] [--xy-attribution-background-color:transparent] [&_.diagram-edge-deactivated_.react-flow\_\_edge-path]:[stroke-dasharray:4_4] [&_.react-flow\_\_edge-text]:fill-muted-foreground [&_.react-flow\_\_edge-text]:text-xs [&_.react-flow\_\_edge-textbg]:fill-background"
       >
         <ZoomControls />
-        <DiagramLegend />
+        <DiagramLegend comparing={marks !== undefined} />
       </ReactFlow>
     </DiagramActionsContext>
   )
@@ -258,6 +279,18 @@ function useKeyboardFocus(diagram: Diagram, marked: object | undefined, markedId
     [getViewport, setViewport],
   )
 
+  /** Zooms out (never in) until the whole width of the diagram fits, top left as at the start. */
+  const fitWidth = useCallback(
+    (diagram: Diagram) => {
+      const view = container.current?.getBoundingClientRect()
+      if (!view || view.width === 0 || diagram.width <= 0) return
+      // The Diagramm-Modell lays out from the origin; its width covers nodes and Rahmen.
+      const zoom = Math.min(START.zoom, (view.width - 2 * REVEAL_MARGIN) / diagram.width)
+      void setViewport({ x: START.x, y: START.y, zoom })
+    },
+    [setViewport],
+  )
+
   const onNodeFocus = useCallback(
     (node: DiagramNode) => {
       setFocused(node.id)
@@ -297,8 +330,8 @@ function useKeyboardFocus(diagram: Diagram, marked: object | undefined, markedId
   }, [pending, diagram])
 
   return useMemo(
-    () => ({ container, tabStop, onNodeFocus, moveTo, centre }),
-    [tabStop, onNodeFocus, moveTo, centre],
+    () => ({ container, tabStop, onNodeFocus, moveTo, centre, fitWidth }),
+    [tabStop, onNodeFocus, moveTo, centre, fitWidth],
   )
 }
 

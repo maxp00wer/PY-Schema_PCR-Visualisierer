@@ -4,8 +4,19 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'rea
 import { type BadgeType, TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
 import { de } from '@/i18n/de'
+import { CHANGE_TINT } from '@/features/compare/change-tint'
 import { cn } from '@/lib/utils'
-import { MARKED, MarkedMarker, StatusMarkers, UnclosedMarker } from './diagram-nodes'
+import {
+  ChangeMarker,
+  ChangesBelowMarker,
+  MARKED,
+  MarkedMarker,
+  REMOVED_MARKER,
+  RemovedSymbol,
+  StatusMarkers,
+  UnclosedMarker,
+} from './diagram-nodes'
+import type { NodeChange } from './types'
 
 const BADGES: readonly [BadgeType, string][] = [
   ['schema', de.legend.mainSchema],
@@ -17,9 +28,10 @@ const BADGES: readonly [BadgeType, string][] = [
 /**
  * Legende top right of the diagram, collapsed at the start. Explains the Kürzel-Badges and
  * how states and Klammern look, with the same badges, symbols and line styles as the nodes.
+ * During a Vergleich (`comparing`) a section explains the Vergleichsmarkierungen.
  * Escape closes it and returns the focus to its button.
  */
-export function DiagramLegend() {
+export function DiagramLegend({ comparing = false }: { comparing?: boolean }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
@@ -106,9 +118,49 @@ export function DiagramLegend() {
             {de.legend.decision}
             <Hint>{de.legend.decisionHint}</Hint>
           </Item>
+          {comparing && <CompareItems />}
         </ul>
       )}
     </Panel>
+  )
+}
+
+const CHANGES: readonly [NodeChange, string][] = [
+  [{ change: 'changed', textOnly: false }, de.legend.changes.changed],
+  [{ change: 'added', textOnly: false }, de.legend.changes.added],
+  [{ change: 'changed', textOnly: true }, de.legend.changes.textOnly],
+  [{ change: 'changed', textOnly: false, activation: 'activated' }, de.legend.changes.activated],
+  [{ change: 'changed', textOnly: false, activation: 'deactivated' }, de.legend.changes.deactivated],
+]
+
+/** Section „Vergleich“: Tönung, symbol and text of the Änderungsarten and the marker „n Zeilen entfernt“. */
+function CompareItems() {
+  return (
+    <>
+      <li className="mt-1 border-t pt-1.5 font-medium">
+        <h3>{de.legend.compare}</h3>
+      </li>
+      {CHANGES.map(([change, hint]) => (
+        <Item key={hint} example={<Sample className={CHANGE_TINT[change.change]} />}>
+          <ChangeMarker change={change} />
+          <Hint>{hint}</Hint>
+        </Item>
+      ))}
+      <Item
+        example={
+          <span className={cn('h-4 w-10', REMOVED_MARKER)}>
+            <RemovedSymbol />
+          </span>
+        }
+      >
+        {de.diagramView.removed(2)}
+        <Hint>{de.legend.changes.removed}</Hint>
+      </Item>
+      <Item example={<Sample />}>
+        <ChangesBelowMarker />
+        <Hint>{de.legend.changes.below}</Hint>
+      </Item>
+    </>
   )
 }
 

@@ -1,8 +1,9 @@
 import { BaseEdge, Handle, Position, type EdgeProps, type NodeProps } from '@xyflow/react'
-import { Ban, ChevronDown, MapPin, ChevronRight, ChevronsDown, ChevronsUp, CircleOff, Diamond, Repeat, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Ban, ChevronDown, MapPin, ChevronRight, ChevronsDown, ChevronsUp, CircleOff, CornerDownRight, Diamond, Power, PowerOff, Repeat, RotateCcw, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
+import { CHANGE_TINT } from '@/features/compare/change-tint'
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import { NODE_FOCUS_RING, useDiagramActions, useNodeFocus } from './diagram-actions'
@@ -19,7 +20,7 @@ import {
 } from './flow-nodes'
 import { LAYOUT } from './layout'
 import { lineLabel } from './line-label'
-import type { DiagramNode } from './types'
+import type { DiagramNode, NodeChange } from './types'
 
 /** Invisible handles: edges attach at the top and bottom centre, nothing can be connected by hand. */
 function Handles() {
@@ -70,6 +71,7 @@ export function PcrNode({ data }: NodeProps<DiagramFlowNode>) {
         NODE_FOCUS_RING,
         'flex h-full w-full items-center gap-1.5 rounded-md border border-el-pcr bg-card pr-2 pl-0.5',
         node.flags.missing && 'border-warning',
+        tinted(node.change),
         dimmed(node),
       )}
     >
@@ -83,6 +85,8 @@ export function PcrNode({ data }: NodeProps<DiagramFlowNode>) {
           </span>
         ))}
         <StatusMarkers flags={node.flags} />
+        {node.change && <ChangeMarker change={node.change} />}
+        {node.flags.changesBelow && <ChangesBelowMarker />}
         <NodeActions node={node} />
       </span>
       <Handles />
@@ -108,6 +112,7 @@ export function ProcessNode({ data }: NodeProps<DiagramFlowNode>) {
         'flex h-full w-full items-center gap-1.5 rounded-md border bg-background pr-2 pl-0.5',
         node.flags.deactivated && 'border-dashed text-muted-foreground',
         node.flags.missing && 'border-warning',
+        tinted(node.change),
         dimmed(node),
         marked && MARKED,
       )}
@@ -163,6 +168,8 @@ function LineContent({ node, icon, marked = false }: { node: DiagramNode; icon?:
       </code>
       {marked && <MarkedMarker />}
       <StatusMarkers flags={node.flags} />
+      {node.change && <ChangeMarker change={node.change} />}
+      {node.flags.changesBelow && <ChangesBelowMarker />}
       <NodeActions node={node} />
     </>
   )
@@ -274,7 +281,12 @@ export function CommentNode({ data }: NodeProps<DiagramFlowNode>) {
       aria-label={label}
       title={label}
       {...focus}
-      className={cn('flex h-full w-full items-center gap-1.5 rounded-md px-2 text-muted-foreground', NODE_FOCUS_RING, dimmed(node))}
+      className={cn(
+        'flex h-full w-full items-center gap-1.5 rounded-md px-2 text-muted-foreground',
+        NODE_FOCUS_RING,
+        tinted(node.change),
+        dimmed(node),
+      )}
     >
       <span className="flex min-w-0 flex-1 flex-col">
         {node.lines.map((line) => (
@@ -284,6 +296,7 @@ export function CommentNode({ data }: NodeProps<DiagramFlowNode>) {
         ))}
       </span>
       <StatusMarkers flags={node.flags} />
+      {node.change && <ChangeMarker change={node.change} />}
       <Handles />
     </div>
   )
@@ -309,6 +322,7 @@ export function DecisionNode({ data }: NodeProps<DiagramFlowNode>) {
         node.flags.deactivated && 'border-dashed text-muted-foreground',
         (unclosed || node.flags.missing) && 'border-warning',
         unclosed && 'border-dashed',
+        tinted(node.change),
         dimmed(node),
         marked && MARKED,
       )}
@@ -338,7 +352,7 @@ export function MergeNode({ data }: NodeProps<DiagramFlowNode>) {
       aria-label={label}
       title={label}
       {...focus}
-      className={cn('relative h-full w-full rounded-md', NODE_FOCUS_RING, dimmed(node))}
+      className={cn('relative h-full w-full rounded-md', NODE_FOCUS_RING, tinted(node.change), dimmed(node))}
     >
       <span
         className={cn(
@@ -349,6 +363,11 @@ export function MergeNode({ data }: NodeProps<DiagramFlowNode>) {
       {text && (
         <span className="absolute top-1/2 right-[calc(50%+16px)] max-w-[calc(50%-16px)] -translate-y-1/2 truncate text-xs text-muted-foreground">
           {text}
+        </span>
+      )}
+      {node.change && (
+        <span className="absolute top-1/2 left-[calc(50%+16px)] -translate-y-1/2">
+          <ChangeMarker change={node.change} />
         </span>
       )}
       <Handle type="target" position={Position.Top} isConnectable={false} className="invisible" />
@@ -383,14 +402,99 @@ export function FrameNode({ data }: NodeProps<FrameFlowNode>) {
       )}
     >
       {/* h-7 = LAYOUT.frameHeader */}
-      <div className="flex h-7 items-center gap-1.5 px-2 text-xs">
+      <div className={cn('flex h-7 items-center gap-1.5 rounded-t-md px-2 text-xs', tinted(frame.change))}>
         {frame.kind === 'loop' && <Repeat aria-hidden className="size-3.5 shrink-0 text-el-function" />}
         <span className="truncate font-medium text-muted-foreground">{frameTitle(frame)}</span>
         {unclosed && <UnclosedMarker className="ml-auto" />}
-        <span className={cn('flex shrink-0', !unclosed && 'ml-auto')}>
+        <span className={cn('flex shrink-0 gap-2', !unclosed && 'ml-auto')}>
           <StatusMarkers flags={frame.flags} />
+          {frame.change && <ChangeMarker change={frame.change} />}
         </span>
       </div>
+    </div>
+  )
+}
+
+/** Vergleich: Tönung of a geänderten or neuen node; text on it in the normal colour (design system, WCAG AA). */
+const tinted = (change: NodeChange | undefined) => change && cn(CHANGE_TINT[change.change], 'text-foreground')
+
+const SYMBOL_COLOUR: Record<NodeChange['change'] | 'removed', string> = {
+  changed: 'text-diff-changed',
+  added: 'text-diff-added',
+  removed: 'text-diff-removed',
+}
+
+/**
+ * Vergleich: Änderungsart of a node as symbol (~ geändert, + neu) plus text, with „nur Text“ and „aktiviert“ /
+ * „deaktiviert“ as text, so it is never told by the Tönung alone.
+ */
+export function ChangeMarker({ change }: { change: NodeChange }) {
+  const { symbol, text } = de.compare.changes[change.change]
+  const Activation = change.activation === 'activated' ? Power : PowerOff
+  return (
+    <span data-change={change.change} className="flex shrink-0 items-center gap-1.5 text-xs text-foreground">
+      <span className="flex items-center gap-1">
+        <span aria-hidden className={cn('font-mono text-[13px] font-semibold', SYMBOL_COLOUR[change.change])}>
+          {symbol}
+        </span>
+        {text}
+      </span>
+      {change.textOnly && <span className="font-semibold">{de.compare.textOnly}</span>}
+      {change.activation && (
+        <span className="flex items-center gap-1 font-semibold">
+          <Activation aria-hidden className="size-3.5" />
+          {de.compare[change.activation]}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/**
+ * Vergleich: hint „Änderungen darunter“ at a zugeklappten Aufruf, symbol in the Geändert-Farbe plus text, without
+ * Tönung (the call itself is not geändert).
+ */
+export function ChangesBelowMarker() {
+  return (
+    <span data-changes-below className="flex shrink-0 items-center gap-1 text-xs font-medium text-foreground">
+      <CornerDownRight aria-hidden className={cn('size-3.5', SYMBOL_COLOUR.changed)} />
+      {de.diagramView.changesBelow}
+    </span>
+  )
+}
+
+/** Look of „n Zeilen entfernt“ (marker in the diagram and its legend example). */
+export const REMOVED_MARKER =
+  'flex items-center justify-center gap-1 rounded-full border border-diff-removed bg-diff-removed-tint px-2 text-xs text-foreground'
+
+/** Symbol − of entfernten Zeilen (the text says it too). */
+export function RemovedSymbol() {
+  return (
+    <span aria-hidden className={cn('font-mono text-[13px] font-semibold', SYMBOL_COLOUR.removed)}>
+      {de.compare.changes.removed.symbol}
+    </span>
+  )
+}
+
+/**
+ * Vergleich: marker „n Zeilen entfernt“ at a Lücke between two nodes. A button in the diagram's keyboard order;
+ * click, Enter or Space opens the Gegenüberstellung of the schema at this place.
+ */
+export function RemovedNode({ data }: NodeProps<DiagramFlowNode>) {
+  const { node } = data
+  const focus = useNodeFocus(node)
+  const label = nodeLabel(node, '')
+  return (
+    <div
+      role="button"
+      aria-label={label}
+      title={`${label}: ${de.diagramView.removedHint}`}
+      {...focus}
+      className={cn('h-full w-full', REMOVED_MARKER, NODE_FOCUS_RING, dimmed(node))}
+    >
+      <RemovedSymbol />
+      <span>{label}</span>
+      <Handles />
     </div>
   )
 }
