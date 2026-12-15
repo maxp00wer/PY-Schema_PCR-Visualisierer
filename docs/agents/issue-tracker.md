@@ -10,6 +10,7 @@ Dieses Repo läuft über die Software Factory im Workflow **pocock** (Matt Pococ
 - `/to-spec` setzt dabei das Label `factory` (Rolle `ready-for-agent`, siehe `triage-labels.md`). Ein Issue mit `factory` startet sofort die Factory: Prüfung, `/to-tickets`, Umsetzung, Abnahme, Pull Request.
 - `factory` nur auf vollständige Specs setzen, sonst lehnt die Factory ab. Bugs gehen ohne Spec: Issue mit `factory`, beschreiben, was falsch ist und was erwartet wird.
 - Die `factory:*`-Status-Labels nie selbst setzen oder entfernen, und Issues mit `factory` weder schließen noch ihren Text ändern. Das macht die Factory.
+- **Korrektur an einer Spec, während die Factory baut:** Der laufende Schritt sieht nur den Stand vom Start. Gibt es schon Tickets, die Korrektur als Kommentar an das betroffene Ticket schreiben und zusätzlich an das Spec-Issue. Gibt es noch keine, nach der Zerlegung prüfen, ob die Tickets sie enthalten.
 - `/write-spec` und `/to-factory` gehören zum alten Workflow und werden hier nicht benutzt.
 - Issue-Titel und -Texte auf Deutsch, wie die übrige Projekt-Doku.
 

@@ -107,8 +107,13 @@ Aufbau des 10-Zeichen-Operationsfelds:
 
 Beispiele: Aus `GCY X312*` wird `X312`, aus `PCY DV25A` wird `DV25` und aus `GCYGD005B` wird `D005`.
 
+## PCRs ohne Aufrufzeile
+
+Nicht jede gedruckte PCR wird im Export aufgerufen. Im echten D000 (gemessen 15.12.2026) haben 4 von 494 PCRs keinen Aufrufer, weder in einer Schemazeile noch per `PCY`/`GCY`. Sie stehen bei jedem Nachdruck an derselben Stelle: `XW01` und `XW02` hinter `XW0`, `X017` und `X018` hinter `X115`. Wer aus Aufrufen ableitet, was zu einem Stand gehört, muss diesen Fall eigens behandeln (Vergleich: `GLOSSARY.md`, „Nicht vergleichbar“).
+
 ## Offen
 
+- Wodurch druckt RPDASC00 die PCRs ohne Aufrufzeile mit? **Vermutung, nicht bestätigt:** Sie sind im Customizing eingetragen, etwa als Regel einer Durchschnittsberechnung (`XW01` und `X017` enthalten `MEANV REL`).
 - Was bedeuten der Zeilentyp `*`, das nachgestellte `*` hinter der letzten Operation, das Kennzeichen `G` und das Zusatzzeichen bei `PCY`/`GCY`? Der Import liest sie und behält sie im Rohtext, deutet sie aber nicht.
 - **Vermutung, nicht bestätigt:** Das Zusatzzeichen bei `PCY`/`GCY` ist die ESG, mit der die aufgerufene PCR läuft. Beispiel aus dem echten D000 (05.12.2026): `D0143****1 * N    ZGCY D014A` ruft `D014` auf, und `D014` hat einen eigenen ESG-Block `A` (`D014A****  DPPPAR E`). Bestätigen ließe sich das an der SAP-Dokumentation zu `PCY`/`GCY` oder an weiteren Aufrufen, deren Zusatzzeichen eine ESG der aufgerufenen PCR ist.
 - Nummeriert SAP die folgenden Schemazeilen neu, wenn in PE01 eine Zeile eingefügt wird, oder bleiben die Nummern stehen (Lücken wie `011` sprechen eher dafür)? Wichtig für den Vergleich (ADR 0005), zu prüfen an einem echten Paar aus zwei Ständen.
