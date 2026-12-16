@@ -9,10 +9,16 @@
  *
  * Vergleichspaare in `fixtures/private/vergleich/<name>/ausgang/*.txt` und `…/vergleich/*.txt`: Je Paar werden
  * beide Stände eingelesen, verglichen und eine Vergleichsbilanz ausgegeben (Objekte je Änderungsart, geänderte, neue
- * und entfernte Zeilen bzw. Fälle, „Änderungen darunter“ am Hauptschema, Rechenzeit ohne Einlesen). Der Lauf schlägt
- * fehl bei einem Absturz oder wenn der Vergleich länger als 1 s rechnet. Ohne Paare wird er übersprungen.
+ * und entfernte Zeilen bzw. Fälle, „Änderungen darunter“ am Hauptschema, Rechenzeit ohne Einlesen). Hat das Paar eine
+ * `erwartet.json`, wird die Bilanz Ausgangsstand → Vergleichsstand gegen diese Sollwerte geprüft und danach die Bilanz
+ * eines zweiten Vergleichs mit getauschten Ständen („Tauschen“) gegen die daraus abgeleiteten Sollwerte, bei denen
+ * „neu“ und „entfernt“ den Platz tauschen (accept-real/expected.ts).
+ * Der Lauf schlägt fehl bei einem Absturz, wenn der Vergleich der Hinrichtung länger als 1 s rechnet, bei einer fehlerhaften
+ * `erwartet.json` oder einer Abweichung von den Sollwerten, und zwar erst, nachdem alle Paare geprüft sind.
+ * Ohne Paare wird er übersprungen.
  */
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import type { Stand } from '@/model'
 import { emptyStand } from '@/model/stand'
@@ -20,6 +26,7 @@ import { addExport } from '@/parser'
 import { compareBalance } from './accept-real/compare-balance'
 import { contentBalance } from './accept-real/content-balance'
 import { countBy } from './accept-real/count'
+import { checkPairBothWays, readExpected } from './accept-real/expected'
 import { formatCompareBalance, formatContentBalance, formatPcrBalance, formatStructureBalance, formatXrefBalance } from './accept-real/format'
 import { pcrBalance } from './accept-real/pcr-balance'
 import { structureBalance } from './accept-real/structure-balance'
@@ -90,6 +97,7 @@ function standOf(files: PrivatePair['base']): Stand {
 
 test.skipIf(pairs.length === 0)('Vergleichspaare aus fixtures/private/vergleich', () => {
   const slow: string[] = []
+  const failures: string[] = []
   for (const pair of pairs) {
     const base = standOf(pair.base)
     const compare = standOf(pair.compare)
@@ -97,14 +105,20 @@ test.skipIf(pairs.length === 0)('Vergleichspaare aus fixtures/private/vergleich'
     const balance = compareBalance(base, compare)
     const ms = Math.round(performance.now() - start)
     if (ms > 1_000) slow.push(`${pair.name} ${ms} ms`)
+    // Getauschte Richtung wie „Tauschen“ in der App: ein eigener Vergleich, ohne 1-s-Grenze.
+    const swapped = compareBalance(compare, base)
+    const check = checkPairBothWays(readExpected(join(pair.dir, 'erwartet.json')), balance, swapped, pair.name)
+    failures.push(...check.failures)
     console.log(
       [
         `\n■ Paar ${pair.name}: Vergleich ${ms} ms`,
         `  Ausgangsstand: ${pair.base.map((f) => f.name).join(', ')}`,
         `  Vergleichsstand: ${pair.compare.map((f) => f.name).join(', ')}`,
         ...formatCompareBalance(balance),
+        ...check.lines,
       ].join('\n'),
     )
   }
-  expect(slow, 'Vergleich über 1 s').toEqual([])
+  expect.soft(slow, 'Vergleich über 1 s').toEqual([])
+  expect(failures, 'Sollwerte aus erwartet.json').toEqual([])
 })

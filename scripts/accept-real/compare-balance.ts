@@ -14,6 +14,8 @@ export interface KindBalance {
   readonly objects: Record<ChangeKind, number>
   /** Geänderte, neue and entfernte Zeilen (Schemen) bzw. Fälle (PCRs), over all geänderten objects. */
   readonly counts: DiffCounts
+  /** Object names per Änderungsart except unverändert, in the order of the Änderungsliste. */
+  readonly names: Record<Exclude<ChangeKind, 'unchanged'>, readonly string[]>
 }
 
 export interface CompareBalance {
@@ -35,7 +37,9 @@ function kindBalance(entries: readonly ChangeEntry[], all: Iterable<ChangeKind>)
     counts.added += e.counts?.added ?? 0
     counts.removed += e.counts?.removed ?? 0
   }
-  return { objects, counts }
+  const names = { changed: [] as string[], added: [] as string[], removed: [] as string[], noncomparable: [] as string[] }
+  for (const e of entries) names[e.change].push(e.name)
+  return { objects, counts, names }
 }
 
 /** Compares `base` (Ausgangsstand) with `compare` (Vergleichsstand) as the app does and sums up the result. */
