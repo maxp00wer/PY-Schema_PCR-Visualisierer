@@ -1,0 +1,120 @@
+import { copyFile, mkdir, readdir, rm } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { join } from 'node:path'
+import type { AcceptPrHooks } from './accept-pr.ts'
+
+/**
+ * The steps of `accept:pr` around `accept:real:ui` (#101): a port on which no server listens yet, so the UI run checks
+ * the worktree's dev server and not a foreign one, and copying the screenshots into the calling checkout.
+ */
+
+/** The usual port of `accept:real:ui` (`playwright.accept.config.ts`). */
+export const DEFAULT_UI_PORT = 4183
+
+/** Looking at local ports; injected so tests need no real network. */
+export interface PortProbe {
+  /** Whether nothing listens on `port` (127.0.0.1, where the dev server listens). */
+  isFree(port: number): Promise<boolean>
+  /** A port the system currently hands out as free. */
+  freePort(): Promise<number>
+}
+
+/** Listens briefly on 127.0.0.1:`port` (0: any) and returns the port it got, or `undefined` if it is taken. */
+function tryListen(port: number): Promise<number | undefined> {
+  return new Promise((resolve, reject) => {
+    const server = createServer()
+    server.once('error', (error: NodeJS.ErrnoException) =>
+      error.code === 'EADDRINUSE' || error.code === 'EACCES' ? resolve(undefined) : reject(error),
+    )
+    server.listen({ port, host: '127.0.0.1', exclusive: true }, () => {
+      const address = server.address()
+      server.close(() => resolve(typeof address === 'object' && address ? address.port : undefined))
+    })
+  })
+}
+
+/** The real {@link PortProbe}: tries to listen on 127.0.0.1 itself. */
+export const localPorts: PortProbe = {
+  isFree: async (port) => (await tryListen(port)) === port,
+  freePort: async () => {
+    const port = await tryListen(0)
+    if (port === undefined) throw new Error('Das System hat keinen freien Port vergeben.')
+    return port
+  },
+}
+
+/** How many ports the system may offer before the UI run is given up. */
+const ATTEMPTS = 3
+
+/**
+ * The port for `accept:real:ui`: {@link DEFAULT_UI_PORT} if nothing listens there, else a free one. Each offered port is
+ * checked again; throws a German message when none is free, so the UI run never lands on a foreign server.
+ */
+export async function chooseUiPort(probe: PortProbe, log: (msg: string) => void): Promise<number> {
+  if (await probe.isFree(DEFAULT_UI_PORT)) return DEFAULT_UI_PORT
+  for (let i = 0; i < ATTEMPTS; i++) {
+    let port: number
+    try {
+      port = await probe.freePort()
+    } catch {
+      break
+    }
+    if (port !== DEFAULT_UI_PORT && (await probe.isFree(port))) {
+      log(`Port ${DEFAULT_UI_PORT} ist belegt (läuft dort schon ein Server?). accept:real:ui nutzt stattdessen Port ${port}.`)
+      return port
+    }
+  }
+  throw new Error(
+    `Port ${DEFAULT_UI_PORT} ist belegt und es ließ sich kein freier Port für accept:real:ui finden. ` +
+      'accept:real:ui läuft nicht, damit kein fremder Server geprüft wird.',
+  )
+}
+
+/** Folder of the screenshots, in the worktree as in the calling checkout (`scripts/paths.ts`, gitignored). */
+const SCREENSHOTS = 'accept-screenshots'
+
+/**
+ * Copies the screenshots of `accept:real:ui` from the worktree to `accept-screenshots/pr-<Nummer>/` in the calling
+ * checkout `root`, replacing an earlier version of that folder. Only the PNGs of the screenshot folder: the real exports
+ * (`fixtures/private/`) stay where they are. Without screenshots an earlier folder is left as it is.
+ */
+export async function copyScreenshots(
+  { worktree, root, number }: { readonly worktree: string; readonly root: string; readonly number: number },
+  log: (msg: string) => void,
+): Promise<void> {
+  const from = join(worktree, SCREENSHOTS)
+  const files = (await readdir(from, { withFileTypes: true }).catch(() => []))
+    .filter((f) => f.isFile() && f.name.endsWith('.png'))
+    .map((f) => f.name)
+  if (files.length === 0) {
+    log(`Keine Screenshots entstanden; ${SCREENSHOTS}/pr-${number}/ bleibt unverändert.`)
+    return
+  }
+  const to = join(root, SCREENSHOTS, `pr-${number}`)
+  await rm(to, { recursive: true, force: true })
+  await mkdir(to, { recursive: true })
+  for (const f of files) await copyFile(join(from, f), join(to, f))
+  log(`Screenshots (${files.length}) liegen in ${to}.`)
+}
+
+/**
+ * Read by `playwright.accept.config.ts`: `1` turns off `reuseExistingServer`, so Playwright starts the worktree's own
+ * dev server and fails instead of checking a server that took the port in the meantime.
+ */
+export const FRESH_SERVER_ENV = 'ACCEPT_UI_FRESH_SERVER'
+
+/** The hooks of {@link acceptPr}: a free port for `accept:real:ui`, then the screenshots into `root` (calling checkout). */
+export function uiRunHooks({
+  root,
+  probe,
+  log,
+}: {
+  readonly root: string
+  readonly probe: PortProbe
+  readonly log: (msg: string) => void
+}): AcceptPrHooks {
+  return {
+    uiEnv: async () => ({ ACCEPT_UI_PORT: String(await chooseUiPort(probe, log)), [FRESH_SERVER_ENV]: '1' }),
+    afterRuns: ({ worktree, number }) => copyScreenshots({ worktree, root, number }, log),
+  }
+}
