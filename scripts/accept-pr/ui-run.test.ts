@@ -119,6 +119,7 @@ describe('uiRunHooks in acceptPr', () => {
         if (line.startsWith('gh pr view')) {
           return { code: 0, stderr: '', stdout: JSON.stringify({ headRefOid: SHA, isCrossRepository: false }) }
         }
+        if (line === 'git rev-parse FETCH_HEAD') return { code: 0, stderr: '', stdout: `${SHA}\n` }
         if (line.startsWith('git worktree add')) mkdirSync(args[3], { recursive: true })
         if (line === 'npm run accept:real:ui') {
           uiCalls.push(opts)
@@ -161,7 +162,7 @@ describe('uiRunHooks in acceptPr', () => {
   })
 })
 
-describe('localPorts (real ports on 127.0.0.1)', () => {
+describe('localPorts (real ports on 127.0.0.1 and ::1)', () => {
   it('sees a port as busy while a server listens there, and as free after it closed', async () => {
     const server = createServer()
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -169,6 +170,19 @@ describe('localPorts (real ports on 127.0.0.1)', () => {
     expect(await localPorts.isFree(port)).toBe(false)
     await new Promise((resolve) => server.close(resolve))
     expect(await localPorts.isFree(port)).toBe(true)
+  })
+
+  it('sees a port as busy while a server listens on ::1 only', async () => {
+    const server = createServer()
+    const listened = await new Promise<boolean>((resolve) => {
+      server.once('error', () => resolve(false))
+      server.listen(0, '::1', () => resolve(true))
+    })
+    // Without IPv6 on this machine there is nothing to check.
+    if (!listened) return
+    const { port } = server.address() as { port: number }
+    expect(await localPorts.isFree(port)).toBe(false)
+    await new Promise((resolve) => server.close(resolve))
   })
 
   it('hands out a port that is free', async () => {

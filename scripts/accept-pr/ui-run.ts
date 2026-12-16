@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
+import { DEFAULT_UI_PORT, FRESH_SERVER_ENV, UI_PORT_ENV } from '../accept-ui-env.ts'
 import type { AcceptPrHooks } from './accept-pr.ts'
 
 /**
@@ -8,37 +9,49 @@ import type { AcceptPrHooks } from './accept-pr.ts'
  * the worktree's dev server and not a foreign one, and copying the screenshots into the calling checkout.
  */
 
-/** The usual port of `accept:real:ui` (`playwright.accept.config.ts`). */
-export const DEFAULT_UI_PORT = 4183
-
 /** Looking at local ports; injected so tests need no real network. */
 export interface PortProbe {
-  /** Whether nothing listens on `port` (127.0.0.1, where the dev server listens). */
+  /**
+   * Whether nothing listens on `port`, neither on 127.0.0.1 (where the dev server listens) nor on ::1: a server on
+   * `localhost` may have taken only one of them.
+   */
   isFree(port: number): Promise<boolean>
   /** A port the system currently hands out as free. */
   freePort(): Promise<number>
 }
 
-/** Listens briefly on 127.0.0.1:`port` (0: any) and returns the port it got, or `undefined` if it is taken. */
-function tryListen(port: number): Promise<number | undefined> {
+/** Errors meaning the address family is missing on this machine (no IPv6), not that the port is taken. */
+const NO_ADDRESS = ['EADDRNOTAVAIL', 'EAFNOSUPPORT']
+
+/**
+ * Listens briefly on `host`:`port` (0: any) and returns the port it got, `undefined` if it is taken, or `null` if
+ * `host` does not exist on this machine.
+ */
+function tryListen(port: number, host: string): Promise<number | undefined | null> {
   return new Promise((resolve, reject) => {
     const server = createServer()
-    server.once('error', (error: NodeJS.ErrnoException) =>
-      error.code === 'EADDRINUSE' || error.code === 'EACCES' ? resolve(undefined) : reject(error),
-    )
-    server.listen({ port, host: '127.0.0.1', exclusive: true }, () => {
+    server.once('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'EADDRINUSE' || error.code === 'EACCES') resolve(undefined)
+      else if (NO_ADDRESS.includes(error.code ?? '')) resolve(null)
+      else reject(error)
+    })
+    server.listen({ port, host, exclusive: true }, () => {
       const address = server.address()
       server.close(() => resolve(typeof address === 'object' && address ? address.port : undefined))
     })
   })
 }
 
-/** The real {@link PortProbe}: tries to listen on 127.0.0.1 itself. */
+/** The real {@link PortProbe}: tries to listen on 127.0.0.1 and ::1 itself; ::1 is skipped without IPv6. */
 export const localPorts: PortProbe = {
-  isFree: async (port) => (await tryListen(port)) === port,
+  isFree: async (port) => {
+    if ((await tryListen(port, '127.0.0.1')) !== port) return false
+    const v6 = await tryListen(port, '::1')
+    return v6 === port || v6 === null
+  },
   freePort: async () => {
-    const port = await tryListen(0)
-    if (port === undefined) throw new Error('Das System hat keinen freien Port vergeben.')
+    const port = await tryListen(0, '127.0.0.1')
+    if (typeof port !== 'number') throw new Error('Das System hat keinen freien Port vergeben.')
     return port
   },
 }
@@ -97,12 +110,6 @@ export async function copyScreenshots(
   log(`Screenshots (${files.length}) liegen in ${to}.`)
 }
 
-/**
- * Read by `playwright.accept.config.ts`: `1` turns off `reuseExistingServer`, so Playwright starts the worktree's own
- * dev server and fails instead of checking a server that took the port in the meantime.
- */
-export const FRESH_SERVER_ENV = 'ACCEPT_UI_FRESH_SERVER'
-
 /** The hooks of {@link acceptPr}: a free port for `accept:real:ui`, then the screenshots into `root` (calling checkout). */
 export function uiRunHooks({
   root,
@@ -114,7 +121,7 @@ export function uiRunHooks({
   readonly log: (msg: string) => void
 }): AcceptPrHooks {
   return {
-    uiEnv: async () => ({ ACCEPT_UI_PORT: String(await chooseUiPort(probe, log)), [FRESH_SERVER_ENV]: '1' }),
+    uiEnv: async () => ({ [UI_PORT_ENV]: String(await chooseUiPort(probe, log)), [FRESH_SERVER_ENV]: '1' }),
     afterRuns: ({ worktree, number }) => copyScreenshots({ worktree, root, number }, log),
   }
 }

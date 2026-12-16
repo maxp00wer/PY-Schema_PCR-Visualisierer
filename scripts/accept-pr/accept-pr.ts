@@ -75,14 +75,22 @@ export async function acceptPr(args: readonly string[], deps: AcceptPrDeps): Pro
   }
 
   let interrupt: () => void = () => {}
+  let isInterrupted = false
   const interrupted = new Promise<never>((_, reject) => {
-    interrupt = () => reject(new Interrupted())
+    interrupt = () => {
+      isInterrupted = true
+      reject(new Interrupted())
+    }
   })
   // Avoids an unhandled rejection when Strg+C comes while nothing is waiting on it.
   interrupted.catch(() => {})
   const off = deps.onInterrupt(() => interrupt())
-  /** Waits for `promise` unless Strg+C comes first; after that nothing new starts. */
-  const guard: Guard = (promise) => Promise.race([interrupted, promise])
+  const guard: Guard = {
+    race: (promise) => Promise.race([interrupted, promise]),
+    stopIfInterrupted: () => {
+      if (isInterrupted) throw new Interrupted()
+    },
+  }
 
   try {
     return await check(deps, Number(args[0]), guard)
@@ -91,17 +99,32 @@ export async function acceptPr(args: readonly string[], deps: AcceptPrDeps): Pro
       deps.log('Abgebrochen (Strg+C).')
       return INTERRUPTED
     }
-    throw error
+    deps.log(unexpected(error))
+    return 1
   } finally {
     off()
   }
 }
 
-type Guard = <T>(promise: Promise<T>) => Promise<T>
+interface Guard {
+  /** Waits for `promise` unless Strg+C comes first. */
+  race<T>(promise: Promise<T>): Promise<T>
+  /** Throws {@link Interrupted} if Strg+C came: after that nothing new starts. */
+  stopIfInterrupted(): void
+}
+
+const NOT_RUN: RunResults = { real: 'nicht gelaufen', ui: 'nicht gelaufen' }
 
 async function check(raw: AcceptPrDeps, number: number, guard: Guard): Promise<number> {
-  // Every command races against Strg+C, except the cleanup, which uses `raw` and must finish.
-  const deps: AcceptPrDeps = { ...raw, run: (cmd, args, opts) => guard(raw.run(cmd, args, opts)) }
+  // Every command races against Strg+C and does not start after it, except the cleanup, which uses `raw` and must
+  // finish.
+  const deps: AcceptPrDeps = {
+    ...raw,
+    run: (cmd, args, opts) => {
+      guard.stopIfInterrupted()
+      return guard.race(raw.run(cmd, args, opts))
+    },
+  }
   const pr = await findPr(number, deps)
   if (typeof pr === 'string') {
     deps.log(pr)
@@ -110,39 +133,12 @@ async function check(raw: AcceptPrDeps, number: number, guard: Guard): Promise<n
   const title = `accept:pr: Pull Request #${pr.number}, Commit ${pr.sha}`
   deps.log(`${title}${pr.branch ? ` (${pr.branch})` : ''}`)
 
-  const fetch = await deps.run('git', ['fetch', 'origin', `pull/${pr.number}/head`])
-  if (fetch.code !== 0) {
-    deps.log(`Der Kopf von Pull Request #${pr.number} konnte nicht geholt werden (git fetch: ${fetch.stderr.trim()}).`)
-    return 1
-  }
-
-  const tmp = await guard(deps.makeTempDir())
-  const worktree = join(tmp, 'worktree')
-  const ctx: PrRunContext = { number: pr.number, sha: pr.sha, worktree }
-  let results: RunResults = { real: 'nicht gelaufen', ui: 'nicht gelaufen' }
-  let added = false
+  let results = NOT_RUN
   try {
-    const add = await deps.run('git', ['worktree', 'add', '--detach', worktree, pr.sha])
-    if (add.code !== 0) {
-      deps.log(`Der Worktree für Commit ${pr.sha} konnte nicht angelegt werden (git: ${add.stderr.trim()}).`)
-      return 1
-    }
-    added = true
-    results = await runAll(deps, ctx)
-    if (deps.hooks?.afterRuns) {
-      try {
-        await guard(deps.hooks.afterRuns({ ...ctx, results }))
-      } catch (error) {
-        if (error instanceof Interrupted) throw error
-        deps.log(`Warnung: ${message(error)}`)
-      }
-    }
-  } finally {
-    if (added) {
-      const remove = await raw.run('git', ['worktree', 'remove', '--force', worktree])
-      if (remove.code !== 0) raw.log(`Warnung: Worktree ${worktree} konnte nicht entfernt werden (${remove.stderr.trim()}).`)
-    }
-    await raw.removeDir(tmp)
+    results = await inWorktree(deps, raw, pr, guard)
+  } catch (error) {
+    if (error instanceof Interrupted) throw error
+    deps.log(unexpected(error))
   }
 
   const green = results.real === 'grün' && results.ui === 'grün'
@@ -152,6 +148,67 @@ async function check(raw: AcceptPrDeps, number: number, guard: Guard): Promise<n
   deps.log(green ? 'Ergebnis: beide Läufe grün.' : 'Ergebnis: nicht grün.')
   return green ? 0 : 1
 }
+
+/** Fetches the PR head, runs everything in a detached worktree on it and removes worktree and temp folder again. */
+async function inWorktree(deps: AcceptPrDeps, raw: AcceptPrDeps, pr: PrHead, guard: Guard): Promise<RunResults> {
+  const fetch = await deps.run('git', ['fetch', 'origin', `pull/${pr.number}/head`])
+  if (fetch.code !== 0) {
+    deps.log(`Der Kopf von Pull Request #${pr.number} konnte nicht geholt werden (git fetch: ${fetch.stderr.trim()}).`)
+    return NOT_RUN
+  }
+  // gh named the head a moment ago; a push in between would put another commit under the checked name.
+  const fetched = (await deps.run('git', ['rev-parse', 'FETCH_HEAD'])).stdout.trim()
+  if (fetched !== pr.sha) {
+    deps.log(
+      `Pull Request #${pr.number} hat inzwischen einen neuen Stand (${fetched || 'unbekannt'} statt ${pr.sha}). ` +
+        'Bitte accept:pr erneut starten.',
+    )
+    return NOT_RUN
+  }
+
+  // Not raced against Strg+C: the folder must exist to be removed again, and mkdtemp is quick.
+  const tmp = await raw.makeTempDir()
+  const worktree = join(tmp, 'worktree')
+  const ctx: PrRunContext = { number: pr.number, sha: pr.sha, worktree }
+  let added: 'no' | 'started' | 'yes' = 'no'
+  try {
+    guard.stopIfInterrupted()
+    added = 'started'
+    const add = await deps.run('git', ['worktree', 'add', '--detach', worktree, pr.sha])
+    if (add.code !== 0) {
+      deps.log(`Der Worktree für Commit ${pr.sha} konnte nicht angelegt werden (git: ${add.stderr.trim()}).`)
+      return NOT_RUN
+    }
+    added = 'yes'
+    const results = await runAll(deps, ctx)
+    if (deps.hooks?.afterRuns) {
+      try {
+        await guard.race(deps.hooks.afterRuns({ ...ctx, results }))
+      } catch (error) {
+        if (error instanceof Interrupted) throw error
+        deps.log(`Warnung: ${message(error)}`)
+      }
+    }
+    return results
+  } finally {
+    // Also after a failed or interrupted `git worktree add`: it may have registered the worktree already.
+    if (added !== 'no') {
+      const remove = await quietly(raw.run('git', ['worktree', 'remove', '--force', worktree]))
+      if (added === 'yes' && remove.code !== 0) {
+        raw.log(`Warnung: Worktree ${worktree} konnte nicht entfernt werden (${remove.stderr.trim()}).`)
+      }
+    }
+    await raw.removeDir(tmp)
+    // After the folder is gone: drops the entry of a worktree that `remove` did not get (add still running).
+    if (added !== 'no') await quietly(raw.run('git', ['worktree', 'prune']))
+  }
+}
+
+/** A cleanup command that throws counts as failed, so the rest of the cleanup still happens. */
+const quietly = (promise: Promise<CommandResult>): Promise<CommandResult> =>
+  promise.catch((error: unknown) => ({ code: 1, stdout: '', stderr: message(error) }))
+
+const unexpected = (error: unknown) => `Unerwarteter Fehler: ${message(error)}`
 
 /** `npm ci`, then `accept:real` and `accept:real:ui` in the worktree; the UI run also when `accept:real` is red. */
 async function runAll(deps: AcceptPrDeps, ctx: PrRunContext): Promise<RunResults> {

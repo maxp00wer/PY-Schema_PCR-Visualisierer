@@ -143,21 +143,17 @@ export interface PairCheck {
   readonly failures: readonly string[]
 }
 
-/**
- * Checks one direction of a Vergleichspaar against the read `erwartet.json`: without file the pair only gets the note
- * „keine Sollwerte (erwartet.json fehlt)“; a fehlerhafte file and every Abweichung are failures.
- */
-export function checkPair(result: ExpectedResult, balance: CompareBalance, context: CheckContext): PairCheck {
-  const head = `  Sollwerte ${context.direction}:`
-  const listed = (summary: string, failures: readonly string[]) => ({
-    lines: [`${head} ${summary}`, ...failures.map((f) => `    ${f}`)],
-    failures,
-  })
-  if (result.status === 'missing') return { lines: [`${head} keine Sollwerte (erwartet.json fehlt)`], failures: [] }
-  if (result.status === 'invalid') return listed('erwartet.json fehlerhaft', result.errors)
-  const deviations = checkBalance(result.expected, balance, context)
-  if (deviations.length === 0) return { lines: [`${head} passend`], failures: [] }
-  return listed(`${deviations.length} ${deviations.length === 1 ? 'Abweichung' : 'Abweichungen'}`, deviations)
+/** Console lines `<head> <summary>`, then one indented line per failure. */
+const listed = (head: string, summary: string, failures: readonly string[]): PairCheck => ({
+  lines: [`${head} ${summary}`, ...failures.map((f) => `    ${f}`)],
+  failures,
+})
+
+/** Checks one direction of a Vergleichspaar against its Sollwerte: every Abweichung is a failure. */
+export function checkPair(expected: Expected, balance: CompareBalance, context: CheckContext): PairCheck {
+  const deviations = checkBalance(expected, balance, context)
+  const n = deviations.length
+  return listed(`  Sollwerte ${context.direction}:`, n === 0 ? 'passend' : `${n} ${n === 1 ? 'Abweichung' : 'Abweichungen'}`, deviations)
 }
 
 /** The two directions `accept:real` checks: as compared, and swapped as „Tauschen“ in the app shows it. */
@@ -181,7 +177,8 @@ export function swapExpected(expected: Expected): Expected {
 /**
  * Checks a Vergleichspaar in both directions against the read `erwartet.json`: `forward` is the Vergleichsbilanz
  * Ausgangsstand → Vergleichsstand, `swapped` that of the Vergleich with both Stände swapped; the Sollwerte of the
- * latter come from `swapExpected`. A missing or fehlerhafte file is noted once, not per direction.
+ * latter come from `swapExpected`. Without file the pair only gets the note „keine Sollwerte (erwartet.json fehlt)“;
+ * a fehlerhafte file is a failure, noted once, not per direction.
  */
 export function checkPairBothWays(
   result: ExpectedResult,
@@ -189,12 +186,11 @@ export function checkPairBothWays(
   swapped: CompareBalance,
   pair: string,
 ): PairCheck {
-  if (result.status === 'missing') return { lines: ['  Sollwerte: keine Sollwerte (erwartet.json fehlt)'], failures: [] }
-  if (result.status === 'invalid')
-    return { lines: ['  Sollwerte: erwartet.json fehlerhaft', ...result.errors.map((e) => `    ${e}`)], failures: result.errors }
+  if (result.status === 'missing') return listed('  Sollwerte:', 'keine Sollwerte (erwartet.json fehlt)', [])
+  if (result.status === 'invalid') return listed('  Sollwerte:', 'erwartet.json fehlerhaft', result.errors)
   const checks = [
-    checkPair(result, forward, { pair, direction: FORWARD }),
-    checkPair({ status: 'ok', expected: swapExpected(result.expected) }, swapped, { pair, direction: SWAPPED }),
+    checkPair(result.expected, forward, { pair, direction: FORWARD }),
+    checkPair(swapExpected(result.expected), swapped, { pair, direction: SWAPPED }),
   ]
   return { lines: checks.flatMap((c) => c.lines), failures: checks.flatMap((c) => c.failures) }
 }
