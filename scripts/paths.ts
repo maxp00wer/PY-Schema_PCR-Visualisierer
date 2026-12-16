@@ -23,6 +23,8 @@ export function privateExports(): { name: string; path: string }[] {
 /** A Vergleichspaar: the exports of the Ausgangsstand and of the Vergleichsstand, each sorted by name. */
 export interface PrivatePair {
   readonly name: string
+  /** The folder of the pair (`fixtures/private/vergleich/<name>`), home of its `erwartet.json`. */
+  readonly dir: string
   readonly base: { name: string; path: string }[]
   readonly compare: { name: string; path: string }[]
 }
@@ -45,7 +47,12 @@ export function privatePairs(): PrivatePair[] {
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
     .sort()
-    .map((name) => ({ name, base: txt(join(root, name, 'ausgang')), compare: txt(join(root, name, 'vergleich')) }))
+    .map((name) => ({
+      name,
+      dir: join(root, name),
+      base: txt(join(root, name, 'ausgang')),
+      compare: txt(join(root, name, 'vergleich')),
+    }))
     .filter((p) => p.base.length > 0 && p.compare.length > 0)
 }
 
