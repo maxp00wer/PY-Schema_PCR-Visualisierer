@@ -18,7 +18,7 @@ Dieses Projekt läuft über die **Software Factory**.
 - `features/INDEX.md`: Feature-Karte (Specs liegen als GitHub-Issues mit Label `factory`)
 - `GLOSSARY.md`, `docs/adr/`: Begriffe und Entscheidungen (aus `/grill-with-docs`)
 - `docs/rpdasc00-format.md`: an echten Exporten bestätigtes Druckbild von RPDASC00. Lesen vor jeder Änderung am Import (`src/parser/`) oder an seinen Fixtures.
-- `docs/abnahme.md`: Prüfung mit echten Exporten vor dem Merge (`accept:real`, `accept:real:ui`, Vergleichspaare)
+- `docs/abnahme.md`: Prüfung mit echten Exporten vor dem Merge (`accept:pr` für einen PR, `accept:real`, `accept:real:ui`, Vergleichspaare mit `erwartet.json`)
 - `.factory/setup.json`: wie installiert, gestartet und geprüft wird
 - `.factory/Dockerfile` (optional): zusätzliche Werkzeuge für die Factory, falls der Stack nicht auf Node läuft
 
