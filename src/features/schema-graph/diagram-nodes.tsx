@@ -17,6 +17,7 @@ import {
   HANDLE,
   nodeLabel,
   pcrSummary,
+  showsDeactivated,
 } from './flow-nodes'
 import { LAYOUT } from './layout'
 import { lineLabel } from './line-label'
@@ -84,7 +85,7 @@ export function PcrNode({ data }: NodeProps<DiagramFlowNode>) {
             {text}
           </span>
         ))}
-        <StatusMarkers flags={node.flags} />
+        <StatusMarkers flags={node.flags} change={node.change} />
         {node.change && <ChangeMarker change={node.change} />}
         {node.flags.changesBelow && <ChangesBelowMarker />}
         <NodeActions node={node} />
@@ -167,7 +168,7 @@ function LineContent({ node, icon, marked = false }: { node: DiagramNode; icon?:
         )}
       </code>
       {marked && <MarkedMarker />}
-      <StatusMarkers flags={node.flags} />
+      <StatusMarkers flags={node.flags} change={node.change} />
       {node.change && <ChangeMarker change={node.change} />}
       {node.flags.changesBelow && <ChangesBelowMarker />}
       <NodeActions node={node} />
@@ -239,10 +240,10 @@ function ExpandToggle({ node, target }: { node: DiagramNode; target: string }) {
  * Status of a node beyond colour and line style: deaktiviert, fehlend and Rekursion as
  * symbol plus text, „unter deaktiviertem Aufruf“ as a symbol (name in its tooltip).
  */
-export function StatusMarkers({ flags }: { flags: Partial<DiagramNode['flags']> }) {
+export function StatusMarkers({ flags, change }: { flags: Partial<DiagramNode['flags']>; change?: NodeChange }) {
   return (
     <>
-      {flags.deactivated && <Marker icon={CircleOff} text={de.diagramView.deactivated} />}
+      {showsDeactivated(flags, change) && <Marker icon={CircleOff} text={de.diagramView.deactivated} />}
       {!flags.deactivated && flags.underDeactivated && <UnderDeactivatedMarker />}
       {flags.missing && <Marker icon={TriangleAlert} text={de.diagramView.missing} className="text-warning" />}
       {flags.recursive && <Marker icon={RotateCcw} text={de.diagramView.recursive} />}
@@ -295,7 +296,7 @@ export function CommentNode({ data }: NodeProps<DiagramFlowNode>) {
           </code>
         ))}
       </span>
-      <StatusMarkers flags={node.flags} />
+      <StatusMarkers flags={node.flags} change={node.change} />
       {node.change && <ChangeMarker change={node.change} />}
       <Handles />
     </div>
@@ -407,7 +408,7 @@ export function FrameNode({ data }: NodeProps<FrameFlowNode>) {
         <span className="truncate font-medium text-muted-foreground">{frameTitle(frame)}</span>
         {unclosed && <UnclosedMarker className="ml-auto" />}
         <span className={cn('flex shrink-0 gap-2', !unclosed && 'ml-auto')}>
-          <StatusMarkers flags={frame.flags} />
+          <StatusMarkers flags={frame.flags} change={frame.change} />
           {frame.change && <ChangeMarker change={frame.change} />}
         </span>
       </div>

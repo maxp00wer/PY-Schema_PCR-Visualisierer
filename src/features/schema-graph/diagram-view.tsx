@@ -42,8 +42,11 @@ const edgeTypes = { loop: LoopEdge }
 /** Every edge ends in an arrow (the Rücksprungpfeil of a Schleife included). */
 const defaultEdgeOptions = { markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 } }
 
-/** Margin between the top-left corner of the view and the diagram at the start. */
-const START = { x: 24, y: 24, zoom: 1 }
+/**
+ * Margin between the top-left corner of the view and the diagram at the start. The top margin leaves room for the
+ * collapsed Legende top right (panel margin 15 px plus its button), so it does not cover the root node.
+ */
+const START = { x: 24, y: 56, zoom: 1 }
 
 /** Space kept between a node scrolled into view and the edge of the diagram. */
 const REVEAL_MARGIN = 24
