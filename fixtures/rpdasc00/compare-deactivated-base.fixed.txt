@@ -1,0 +1,16 @@
+01.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZQ00 001 COM                           Ausfuehrungskennzeichen
+ZQ00 002 CHECK ABR                     Pruefung
+ZQ00 003 BLOCK BEG                     Block
+ZQ00 004 WPBP
+ZQ00 005 BLOCK END                     Blockende
+ZQ00 006 ZLIM                      *   Grenze alt
+ZQ00 007 PRINT NP                  *   Druck
+ZQ00 008 BLOCK BEG                     Zweiter Block
+ZQ00 009 WPBP
+ZQ00 010 BLOCK END                     Blockende alt
+ZQ00 011 COM                           Ende
+
+--------------------------------------------------------------------------------

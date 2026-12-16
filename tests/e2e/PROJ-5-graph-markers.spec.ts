@@ -10,7 +10,7 @@ async function choose(page: Page, button: string, name: string) {
 }
 
 /** Loads the pair `compare-<pair>-*` as Ausgangsstand and Vergleichsstand (tall window: the whole diagram renders). */
-async function startComparison(page: Page, pair: 'schema' | 'graph') {
+async function startComparison(page: Page, pair: 'schema' | 'graph' | 'deactivated') {
   await page.setViewportSize({ width: 1600, height: 1400 })
   await page.goto('/')
   await choose(page, 'Datei auswählen', `compare-${pair}-base.fixed.txt`)
@@ -66,10 +66,40 @@ test('geänderte, neue, nur im Text geänderte, aktivierte and deaktivierte Zeil
   await expect(node(page, /^006 RAB/)).toContainText('+neu')
   await expect(node(page, /^015 P0003/)).toContainText('+neu')
   await expect(node(page, /^010 ZLIM/)).toContainText('~geändertnur Text')
-  await expect(node(page, /^008 CHECK/)).toHaveAccessibleName(/ deaktiviert geändert deaktiviert$/)
+  await expect(node(page, /^008 CHECK/)).toHaveAccessibleName(/ Pruefung geändert deaktiviert$/)
   await expect(node(page, /^009 OPT/)).toContainText('~geändertaktiviert')
   // Unveränderte Zeilen stay as they are.
   await expect(node(page, /^003 WPBP/).locator('[data-change]')).toHaveCount(0)
+})
+
+/** How often the word „deaktiviert“ occurs (not „deaktiviertem“). */
+const deactivatedCount = (text: string) => text.match(/\bdeaktiviert\b/g)?.length ?? 0
+
+test('a line deaktiviert im Vergleich names „deaktiviert“ once, other deactivated lines keep their status', async ({ page }) => {
+  await startComparison(page, 'deactivated')
+  await expect(node(page, /^ZQ00/)).toBeVisible()
+
+  // 002 CHECK and the Klammeranfang 003 BLOCK BEG were deaktiviert im Vergleich: only the Vergleichsangabe says so.
+  for (const name of [/^002 CHECK/, /^003 BLOCK/]) {
+    const deactivated = node(page, name)
+    await expect(deactivated).toContainText('~geändertdeaktiviert')
+    expect(deactivatedCount(await deactivated.innerText())).toBe(1)
+    await expect(deactivated).toHaveAccessibleName(/ geändert deaktiviert$/)
+    expect(deactivatedCount((await deactivated.getAttribute('aria-label'))!)).toBe(1)
+    expect(deactivatedCount((await deactivated.getAttribute('title'))!)).toBe(1)
+    // Still drawn as a deactivated node.
+    await expect(deactivated).toHaveClass(/border-dashed/)
+  }
+
+  // Deactivated lines whose Ausführungskennzeichen did not change keep the status „deaktiviert“.
+  await expect(node(page, /^006 ZLIM/)).toContainText('deaktiviert~geändertnur Text')
+  await expect(node(page, /^007 PRINT/)).toContainText('deaktiviert')
+  await expect(node(page, /^007 PRINT/).locator('[data-change]')).toHaveCount(0)
+  await expect(node(page, /^008 OPT/)).toContainText('deaktiviert+neu')
+  for (const name of [/^006 ZLIM/, /^007 PRINT/, /^008 OPT/]) {
+    expect(deactivatedCount(await node(page, name).innerText())).toBe(1)
+    await expect(node(page, name)).toHaveClass(/border-dashed/)
+  }
 })
 
 test('„n Zeilen entfernt“ stands at the start, in the middle and at the end, and opens the Gegenüberstellung there', async ({

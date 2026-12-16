@@ -10,7 +10,7 @@ import {
   type DiagramRoot,
   type NodeChange,
 } from '@/features/schema-graph'
-import { nodeLabel } from '@/features/schema-graph/flow-nodes'
+import { frameLabel, nodeLabel } from '@/features/schema-graph/flow-nodes'
 import { selectionOf } from '@/features/schema-graph/node-selection'
 import { fixture } from '@/test/fixture'
 import { compareStands, type Comparison } from './compare'
@@ -22,7 +22,7 @@ function standOf(name: string): Stand {
   return result.stand
 }
 
-const pair = (name: 'schema' | 'graph'): Comparison =>
+const pair = (name: 'schema' | 'graph' | 'deactivated'): Comparison =>
   compareStands(standOf(`compare-${name}-base.fixed.txt`), standOf(`compare-${name}-compare.fixed.txt`))
 
 /** Diagram of the Vergleichsstand with the Vergleichsangaben of `comparison`. */
@@ -186,13 +186,56 @@ describe('diagramMarksOf + buildDiagram: Markierungen im Ablaufdiagramm des Verg
     expect(nodeLabel(lineNode(schema, 'ZS00', '004'), '')).toMatch(/\ngeändert$/)
     expect(nodeLabel(lineNode(schema, 'ZS00', '006'), '')).toMatch(/\nneu$/)
     expect(nodeLabel(lineNode(schema, 'ZS00', '010'), '')).toMatch(/\ngeändert\nnur Text$/)
-    expect(nodeLabel(lineNode(schema, 'ZS00', '008'), '')).toMatch(/\ngeändert\ndeaktiviert$/)
+    expect(nodeLabel(lineNode(schema, 'ZS00', '008'), '')).toMatch(/Pruefung\ngeändert\ndeaktiviert$/)
     expect(nodeLabel(lineNode(schema, 'ZS00', '009'), '')).toMatch(/\ngeändert\naktiviert$/)
     const marker = schema.nodes.find((n) => n.kind === 'removed')!
     expect(nodeLabel(marker, '')).toBe('1 Zeile entfernt')
 
     const graph = diagramOf(pair('graph'), { kind: 'pcr', name: 'ZGP1' })
     expect(nodeLabel(pcrNode(graph, 'ZGP1'), '')).toBe('ZGP1\ngeändert')
+  })
+})
+
+/** How often the word „deaktiviert“ occurs in `text` (not „deaktiviertem“). */
+const deactivatedCount = (text: string) => text.match(/\bdeaktiviert\b/g)?.length ?? 0
+
+describe('nodeLabel / frameLabel: „deaktiviert“ of a line deaktiviert im Vergleich', () => {
+  // ZQ00: 002 CHECK and 003 BLOCK BEG deaktiviert im Vergleich, 006 ZLIM deaktiviert and nur Text geändert,
+  // 007 PRINT deaktiviert and unverändert, 008 OPT neu and deaktiviert, Rahmen 009–011 with nur Text geändertem Ende.
+  const diagram = diagramOf(pair('deactivated'), { kind: 'schema', name: 'ZQ00' })
+
+  it('names „deaktiviert“ once, as part of the Vergleichsangabe', () => {
+    const label = nodeLabel(lineNode(diagram, 'ZQ00', '002'), '')
+    expect(label).toMatch(/Pruefung\ngeändert\ndeaktiviert$/)
+    expect(deactivatedCount(label)).toBe(1)
+  })
+
+  it('a Klammeranfang deaktiviert im Vergleich forms no Rahmen; its node names „deaktiviert“ once', () => {
+    expect(diagram.frames.some((f) => f.lines[0]?.lineNo === '003')).toBe(false)
+    const label = nodeLabel(lineNode(diagram, 'ZQ00', '003'), '')
+    expect(label).toMatch(/Block\ngeändert\ndeaktiviert$/)
+    expect(deactivatedCount(label)).toBe(1)
+  })
+
+  it('names the Vergleichsangabe of a Rahmen, „deaktiviert“ once', () => {
+    const frame = diagram.frames.find((f) => f.lines[0]?.lineNo === '009')!
+    expect(frameLabel(frame)).toBe('Zweiter Block\ngeändert\nnur Text')
+    const deactivated = { ...frame, change: { change: 'changed', textOnly: false, activation: 'deactivated' } as const }
+    expect(frameLabel(deactivated)).toBe('Zweiter Block\ngeändert\ndeaktiviert')
+  })
+
+  it('keeps the status „deaktiviert“ of lines whose Ausführungskennzeichen did not change', () => {
+    expect(nodeLabel(lineNode(diagram, 'ZQ00', '006'), '')).toMatch(/\ndeaktiviert\ngeändert\nnur Text$/)
+    expect(nodeLabel(lineNode(diagram, 'ZQ00', '007'), '')).toMatch(/\ndeaktiviert$/)
+    expect(nodeLabel(lineNode(diagram, 'ZQ00', '008'), '')).toMatch(/\ndeaktiviert\nneu$/)
+    for (const lineNo of ['006', '007', '008']) {
+      expect(lineNode(diagram, 'ZQ00', lineNo).flags.deactivated).toBe(true)
+      expect(deactivatedCount(nodeLabel(lineNode(diagram, 'ZQ00', lineNo), ''))).toBe(1)
+    }
+  })
+
+  it('keeps the node deaktiviert (gedämpft), only the status text is not repeated', () => {
+    expect(lineNode(diagram, 'ZQ00', '002').flags.deactivated).toBe(true)
   })
 })
 

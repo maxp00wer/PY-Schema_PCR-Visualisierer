@@ -37,6 +37,14 @@ export function changeTexts(change: NodeChange | undefined): string[] {
   ]
 }
 
+/**
+ * Whether the status „deaktiviert“ is named. Not for a line deaktiviert im Vergleich: its Vergleichsangabe
+ * already says „deaktiviert“, which is named only once. The node still looks deactivated.
+ */
+export function showsDeactivated(flags: Partial<DiagramNode['flags']>, change: NodeChange | undefined): boolean {
+  return Boolean(flags.deactivated) && change?.activation !== 'deactivated'
+}
+
 /** Status of a node as text (tooltip, accessible name): colour and line style never carry meaning alone. */
 function statusTexts(node: DiagramNode): string[] {
   const { flags } = node
@@ -44,7 +52,7 @@ function statusTexts(node: DiagramNode): string[] {
     [flags.unclosed, de.diagramView.unclosed],
     [flags.missing, de.diagramView.missing],
     [flags.recursive, de.diagramView.recursive],
-    [flags.deactivated, de.diagramView.deactivated],
+    [showsDeactivated(flags, node.change), de.diagramView.deactivated],
     [flags.underDeactivated, de.diagramView.underDeactivated],
     [flags.changesBelow, de.diagramView.changesBelow],
   ] as const
@@ -82,7 +90,9 @@ export function frameTitle(frame: DiagramFrame): string {
 
 /** Accessible name and tooltip of a Rahmen. */
 export function frameLabel(frame: DiagramFrame): string {
-  return [frameTitle(frame), ...(frame.flags.unclosed ? [de.diagramView.unclosed] : [])].join('\n')
+  return [frameTitle(frame), ...(frame.flags.unclosed ? [de.diagramView.unclosed] : []), ...changeTexts(frame.change)].join(
+    '\n',
+  )
 }
 
 /**
