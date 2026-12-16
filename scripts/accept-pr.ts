@@ -1,0 +1,38 @@
+// `npm run accept:pr -- <Nummer>`: checks the pushed head of a PR with real exports (docs/abnahme.md).
+// Thin entry: the logic and its tests are in scripts/accept-pr/. Runs with Node's built-in type stripping.
+import { spawn } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { acceptPr, NOT_FOUND, type AcceptPrDeps, type CommandResult } from './accept-pr/accept-pr.ts'
+
+const run: AcceptPrDeps['run'] = (cmd, args, opts = {}) =>
+  new Promise<CommandResult>((resolve) => {
+    const child = spawn(cmd, args, {
+      cwd: opts.cwd,
+      env: { ...process.env, ...opts.env },
+      stdio: opts.inherit ? 'inherit' : ['ignore', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let stderr = ''
+    child.stdout?.on('data', (chunk: Buffer) => (stdout += chunk.toString()))
+    child.stderr?.on('data', (chunk: Buffer) => (stderr += chunk.toString()))
+    child.on('error', (error: NodeJS.ErrnoException) =>
+      resolve({ code: error.code === 'ENOENT' ? NOT_FOUND : 1, stdout, stderr: stderr + error.message }),
+    )
+    child.on('close', (code, signal) => resolve({ code: code ?? (signal ? 128 : 1), stdout, stderr }))
+  })
+
+const deps: AcceptPrDeps = {
+  run,
+  makeTempDir: () => mkdtemp(join(tmpdir(), 'accept-pr-')),
+  removeDir: (dir) => rm(dir, { recursive: true, force: true }),
+  log: (msg) => console.log(msg),
+  onInterrupt: (handler) => {
+    process.on('SIGINT', handler)
+    return () => process.off('SIGINT', handler)
+  },
+}
+
+// process.exit: an interrupted child may still be running; it got the same Strg+C from the terminal.
+process.exit(await acceptPr(process.argv.slice(2), deps))
