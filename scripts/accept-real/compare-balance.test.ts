@@ -31,6 +31,12 @@ describe('compareBalance: Vergleichsbilanz eines Paars', () => {
     expect(changed + added + removed).toBeGreaterThan(0)
   })
 
+  it('lists the object names per Änderungsart', () => {
+    const balance = compareBalance(load('compare-objects-base.fixed.txt'), load('compare-objects-compare.fixed.txt'))
+    expect(balance.schemas.names).toEqual({ changed: ['ZC00'], added: ['ZC40'], removed: ['ZC20', 'ZCX1'], noncomparable: [] })
+    expect(balance.pcrs.names).toEqual({ changed: ['ZCP1'], added: ['ZCP3', 'ZCX1'], removed: ['ZCP2'], noncomparable: [] })
+  })
+
   it('shows „Änderungen darunter“ at the Hauptschema when only an Unterschema differs', () => {
     const balance = compareBalance(load('compare-below-base.fixed.txt'), load('compare-below-compare.fixed.txt'))
     expect(balance.mainSchemas).toContainEqual({ name: 'ZB00', change: 'unchanged', below: true })
