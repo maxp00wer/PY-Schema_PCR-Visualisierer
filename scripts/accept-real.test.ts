@@ -10,8 +10,10 @@
  * Vergleichspaare in `fixtures/private/vergleich/<name>/ausgang/*.txt` und `…/vergleich/*.txt`: Je Paar werden
  * beide Stände eingelesen, verglichen und eine Vergleichsbilanz ausgegeben (Objekte je Änderungsart, geänderte, neue
  * und entfernte Zeilen bzw. Fälle, „Änderungen darunter“ am Hauptschema, Rechenzeit ohne Einlesen). Hat das Paar eine
- * `erwartet.json`, wird die Bilanz Ausgangsstand → Vergleichsstand gegen diese Sollwerte geprüft (accept-real/expected.ts).
- * Der Lauf schlägt fehl bei einem Absturz, wenn der Vergleich länger als 1 s rechnet, bei einer fehlerhaften
+ * `erwartet.json`, wird die Bilanz Ausgangsstand → Vergleichsstand gegen diese Sollwerte geprüft und danach die Bilanz
+ * eines zweiten Vergleichs mit getauschten Ständen („Tauschen“) gegen die daraus abgeleiteten Sollwerte, bei denen
+ * „neu“ und „entfernt“ den Platz tauschen (accept-real/expected.ts).
+ * Der Lauf schlägt fehl bei einem Absturz, wenn der Vergleich der Hinrichtung länger als 1 s rechnet, bei einer fehlerhaften
  * `erwartet.json` oder einer Abweichung von den Sollwerten, und zwar erst, nachdem alle Paare geprüft sind.
  * Ohne Paare wird er übersprungen.
  */
@@ -24,7 +26,7 @@ import { addExport } from '@/parser'
 import { compareBalance } from './accept-real/compare-balance'
 import { contentBalance } from './accept-real/content-balance'
 import { countBy } from './accept-real/count'
-import { checkPair, readExpected } from './accept-real/expected'
+import { checkPairBothWays, readExpected } from './accept-real/expected'
 import { formatCompareBalance, formatContentBalance, formatPcrBalance, formatStructureBalance, formatXrefBalance } from './accept-real/format'
 import { pcrBalance } from './accept-real/pcr-balance'
 import { structureBalance } from './accept-real/structure-balance'
@@ -103,10 +105,9 @@ test.skipIf(pairs.length === 0)('Vergleichspaare aus fixtures/private/vergleich'
     const balance = compareBalance(base, compare)
     const ms = Math.round(performance.now() - start)
     if (ms > 1_000) slow.push(`${pair.name} ${ms} ms`)
-    const check = checkPair(readExpected(join(pair.dir, 'erwartet.json')), balance, {
-      pair: pair.name,
-      direction: 'Ausgangsstand → Vergleichsstand',
-    })
+    // Getauschte Richtung wie „Tauschen“ in der App: ein eigener Vergleich, ohne 1-s-Grenze.
+    const swapped = compareBalance(compare, base)
+    const check = checkPairBothWays(readExpected(join(pair.dir, 'erwartet.json')), balance, swapped, pair.name)
     failures.push(...check.failures)
     console.log(
       [

@@ -159,3 +159,42 @@ export function checkPair(result: ExpectedResult, balance: CompareBalance, conte
   if (deviations.length === 0) return { lines: [`${head} passend`], failures: [] }
   return listed(`${deviations.length} ${deviations.length === 1 ? 'Abweichung' : 'Abweichungen'}`, deviations)
 }
+
+/** The two directions `accept:real` checks: as compared, and swapped as „Tauschen“ in the app shows it. */
+export const FORWARD = 'Ausgangsstand → Vergleichsstand'
+export const SWAPPED = 'getauscht (Vergleichsstand → Ausgangsstand)'
+
+const swapCounts = <T extends { readonly neu: number; readonly entfernt: number }>(values: T): T => ({
+  ...values,
+  neu: values.entfernt,
+  entfernt: values.neu,
+})
+
+/** Sollwerte of the getauschte Richtung: „neu“ and „entfernt“ swap places (objects and Zeilen/Fälle), the rest stays. */
+export function swapExpected(expected: Expected): Expected {
+  return {
+    schemen: { objekte: swapCounts(expected.schemen.objekte), zeilen: swapCounts(expected.schemen.zeilen) },
+    pcrs: { objekte: swapCounts(expected.pcrs.objekte), faelle: swapCounts(expected.pcrs.faelle) },
+  }
+}
+
+/**
+ * Checks a Vergleichspaar in both directions against the read `erwartet.json`: `forward` is the Vergleichsbilanz
+ * Ausgangsstand → Vergleichsstand, `swapped` that of the Vergleich with both Stände swapped; the Sollwerte of the
+ * latter come from `swapExpected`. A missing or fehlerhafte file is noted once, not per direction.
+ */
+export function checkPairBothWays(
+  result: ExpectedResult,
+  forward: CompareBalance,
+  swapped: CompareBalance,
+  pair: string,
+): PairCheck {
+  if (result.status === 'missing') return { lines: ['  Sollwerte: keine Sollwerte (erwartet.json fehlt)'], failures: [] }
+  if (result.status === 'invalid')
+    return { lines: ['  Sollwerte: erwartet.json fehlerhaft', ...result.errors.map((e) => `    ${e}`)], failures: result.errors }
+  const checks = [
+    checkPair(result, forward, { pair, direction: FORWARD }),
+    checkPair({ status: 'ok', expected: swapExpected(result.expected) }, swapped, { pair, direction: SWAPPED }),
+  ]
+  return { lines: checks.flatMap((c) => c.lines), failures: checks.flatMap((c) => c.failures) }
+}
