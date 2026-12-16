@@ -20,7 +20,7 @@ const prJson = (over: Record<string, unknown> = {}) =>
   })
 
 /** A fake world: every command succeeds unless a responder overrides it (key: `cmd arg0 arg1 …`, prefix match). */
-function world(responders: Record<string, Responder> = {}) {
+function world(responders: Record<string, Responder> = {}, { honorsAbort = true } = {}) {
   const calls: { line: string; opts: RunOptions }[] = []
   const logs: string[] = []
   const removedDirs: string[] = []
@@ -38,7 +38,15 @@ function world(responders: Record<string, Responder> = {}) {
       const key = Object.keys(all)
         .filter((k) => line.startsWith(k))
         .sort((a, b) => b.length - a.length)[0]
-      return key ? all[key](opts) : ok()
+      const result = Promise.resolve(key ? all[key](opts) : ok())
+      const signal = opts.signal
+      if (!honorsAbort || !signal) return result
+      // Like the real runner: an aborted program is stopped and ends with 128 + SIGTERM.
+      const stopped = new Promise<CommandResult>((resolve) => {
+        if (signal.aborted) resolve(fail('', 143))
+        signal.addEventListener('abort', () => resolve(fail('', 143)))
+      })
+      return Promise.race([result, stopped])
     },
     makeTempDir: async () => TMP,
     removeDir: async (dir) => {
@@ -306,10 +314,61 @@ describe('acceptPr: Abbruch mit Strg+C', () => {
     expect(w.lines().slice(-2)).toEqual(CLEANUP)
     expect(w.removedDirs).toEqual([TMP])
     expect(w.output()).toMatch(/Abgebrochen/)
-    // The interrupted command ends late: nothing starts after the cleanup.
+    // The stopped command reports late: nothing starts after the cleanup.
     p.finish(ok())
     await new Promise((r) => setTimeout(r, 0))
     expect(w.lines().slice(-2)).toEqual(CLEANUP)
+  })
+
+  it('stops the running command on SIGINT and waits until it has ended before removing anything', async () => {
+    const p = pending()
+    const w = world({ 'npm ci': p.responder }, { honorsAbort: false })
+    const order: string[] = []
+    let aborted = false
+    const run = w.deps.run
+    w.deps.run = (cmd, args, opts = {}) => {
+      opts.signal?.addEventListener('abort', () => (aborted = true))
+      return run(cmd, args, opts)
+    }
+    w.deps.removeDir = async (dir) => {
+      order.push(`rm ${dir}`)
+    }
+    const result = acceptPr(['42'], w.deps)
+    await p.started
+    w.interrupt()
+    await new Promise((r) => setTimeout(r, 10))
+    // npm ci still writes into node_modules: nothing is removed yet.
+    expect(aborted).toBe(true)
+    expect(order).toEqual([])
+    expect(w.lines()).not.toContain(REMOVE)
+    p.finish(fail('', 130))
+    expect(await result).toBe(130)
+    expect(order).toEqual([`rm ${TMP}`])
+    expect(w.lines().slice(-2)).toEqual(CLEANUP)
+    expect(w.output()).toMatch(/Abgebrochen \(Strg\+C\)\./)
+    expect(w.output()).not.toMatch(/Unerwarteter Fehler/)
+  })
+
+  it('keeps "Abgebrochen" and exit code 130 and still prunes when removing the temp folder fails', async () => {
+    const p = pending()
+    const w = world({ 'npm ci': p.responder })
+    w.deps.removeDir = () => Promise.reject(new Error(`ENOTEMPTY: directory not empty, rmdir '${WORKTREE}/node_modules'`))
+    const result = acceptPr(['42'], w.deps)
+    await p.started
+    w.interrupt()
+    expect(await result).toBe(130)
+    expect(w.output()).toMatch(/Abgebrochen \(Strg\+C\)\./)
+    expect(w.output()).not.toMatch(/Unerwarteter Fehler/)
+    expect(w.output()).toContain(`Warnung: Der temporäre Ordner ${TMP} konnte nicht entfernt werden (ENOTEMPTY`)
+    expect(w.lines().slice(-2)).toEqual(CLEANUP)
+  })
+
+  it('keeps the result of both runs when removing the temp folder fails after a normal run', async () => {
+    const w = world()
+    w.deps.removeDir = () => Promise.reject(new Error('EBUSY'))
+    expect(await acceptPr(['42'], w.deps)).toBe(0)
+    expect(w.output()).toContain(`Warnung: Der temporäre Ordner ${TMP} konnte nicht entfernt werden (EBUSY)`)
+    expect(w.logs.at(-1)).toBe('Ergebnis: beide Läufe grün.')
   })
 
   it('removes and prunes the worktree on SIGINT during git worktree add, after removing the temp folder', async () => {

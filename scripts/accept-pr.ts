@@ -18,10 +18,24 @@ const run: AcceptPrDeps['run'] = (cmd, args, opts = {}) =>
     let stderr = ''
     child.stdout?.on('data', (chunk: Buffer) => (stdout += chunk.toString()))
     child.stderr?.on('data', (chunk: Buffer) => (stderr += chunk.toString()))
+    // Strg+C: the child usually got the same SIGINT from the terminal; this also stops it when it did not (another
+    // process group, an ignored SIGINT). The promise only settles on `close`, so the cleanup waits for its end.
+    let killTimer: NodeJS.Timeout | undefined
+    const stop = () => {
+      child.kill('SIGTERM')
+      killTimer = setTimeout(() => child.kill('SIGKILL'), 5000)
+    }
+    if (opts.signal?.aborted) stop()
+    else opts.signal?.addEventListener('abort', stop, { once: true })
+    const done = (result: CommandResult) => {
+      clearTimeout(killTimer)
+      opts.signal?.removeEventListener('abort', stop)
+      resolve(result)
+    }
     child.on('error', (error: NodeJS.ErrnoException) =>
-      resolve({ code: error.code === 'ENOENT' ? NOT_FOUND : 1, stdout, stderr: stderr + error.message }),
+      done({ code: error.code === 'ENOENT' ? NOT_FOUND : 1, stdout, stderr: stderr + error.message }),
     )
-    child.on('close', (code, signal) => resolve({ code: code ?? (signal ? 128 : 1), stdout, stderr }))
+    child.on('close', (code, signal) => done({ code: code ?? (signal ? 128 : 1), stdout, stderr }))
   })
 
 const log = (msg: string) => console.log(msg)
@@ -31,7 +45,8 @@ const root = join(import.meta.dirname, '..')
 const deps: AcceptPrDeps = {
   run,
   makeTempDir: () => mkdtemp(join(tmpdir(), 'accept-pr-')),
-  removeDir: (dir) => rm(dir, { recursive: true, force: true }),
+  // Retries: a program that just ended may leave files behind for a moment (ENOTEMPTY, EBUSY).
+  removeDir: (dir) => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
   log,
   onInterrupt: (handler) => {
     process.on('SIGINT', handler)

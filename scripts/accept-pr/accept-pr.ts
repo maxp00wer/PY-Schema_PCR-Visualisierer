@@ -20,6 +20,8 @@ export interface RunOptions {
   readonly env?: Readonly<Record<string, string>>
   /** Show the output live instead of capturing it (npm). */
   readonly inherit?: boolean
+  /** When aborted (Strg+C), the runner stops the program; the promise still settles only once it has ended. */
+  readonly signal?: AbortSignal
 }
 
 /** What the checked PR looks like to the hooks. */
@@ -76,19 +78,34 @@ export async function acceptPr(args: readonly string[], deps: AcceptPrDeps): Pro
 
   let interrupt: () => void = () => {}
   let isInterrupted = false
+  const abort = new AbortController()
   const interrupted = new Promise<never>((_, reject) => {
     interrupt = () => {
       isInterrupted = true
+      abort.abort()
       reject(new Interrupted())
     }
   })
   // Avoids an unhandled rejection when Strg+C comes while nothing is waiting on it.
   interrupted.catch(() => {})
   const off = deps.onInterrupt(() => interrupt())
+  const pending = new Set<Promise<unknown>>()
   const guard: Guard = {
-    race: (promise) => Promise.race([interrupted, promise]),
+    signal: abort.signal,
+    race: (promise) => {
+      const settled = promise.then(
+        () => {},
+        () => {},
+      )
+      pending.add(settled)
+      void settled.then(() => pending.delete(settled))
+      return Promise.race([interrupted, promise])
+    },
     stopIfInterrupted: () => {
       if (isInterrupted) throw new Interrupted()
+    },
+    settle: async () => {
+      while (pending.size > 0) await Promise.all(pending)
     },
   }
 
@@ -96,6 +113,8 @@ export async function acceptPr(args: readonly string[], deps: AcceptPrDeps): Pro
     return await check(deps, Number(args[0]), guard)
   } catch (error) {
     if (error instanceof Interrupted) {
+      // Programs started before Strg+C (e.g. before the worktree existed) end before the process exits.
+      await guard.settle()
       deps.log('Abgebrochen (Strg+C).')
       return INTERRUPTED
     }
@@ -107,8 +126,12 @@ export async function acceptPr(args: readonly string[], deps: AcceptPrDeps): Pro
 }
 
 interface Guard {
-  /** Waits for `promise` unless Strg+C comes first. */
+  /** Aborted on Strg+C: tells the runner to stop the running program. */
+  readonly signal: AbortSignal
+  /** Waits for `promise` unless Strg+C comes first. The promise is still tracked until it settles. */
   race<T>(promise: Promise<T>): Promise<T>
+  /** Waits until every promise given to {@link race} has settled, also those Strg+C left behind. */
+  settle(): Promise<void>
   /** Throws {@link Interrupted} if Strg+C came: after that nothing new starts. */
   stopIfInterrupted(): void
 }
@@ -122,7 +145,7 @@ async function check(raw: AcceptPrDeps, number: number, guard: Guard): Promise<n
     ...raw,
     run: (cmd, args, opts) => {
       guard.stopIfInterrupted()
-      return guard.race(raw.run(cmd, args, opts))
+      return guard.race(raw.run(cmd, args, { ...opts, signal: guard.signal }))
     },
   }
   const pr = await findPr(number, deps)
@@ -191,6 +214,9 @@ async function inWorktree(deps: AcceptPrDeps, raw: AcceptPrDeps, pr: PrHead, gua
     }
     return results
   } finally {
+    // After Strg+C the interrupted program (e.g. `npm ci`) may still be writing into the worktree: removing it now
+    // would fail with ENOTEMPTY. The runner stops it (signal), and the cleanup waits until it has ended.
+    await guard.settle()
     // Also after a failed or interrupted `git worktree add`: it may have registered the worktree already.
     if (added !== 'no') {
       const remove = await quietly(raw.run('git', ['worktree', 'remove', '--force', worktree]))
@@ -198,7 +224,12 @@ async function inWorktree(deps: AcceptPrDeps, raw: AcceptPrDeps, pr: PrHead, gua
         raw.log(`Warnung: Worktree ${worktree} konnte nicht entfernt werden (${remove.stderr.trim()}).`)
       }
     }
-    await raw.removeDir(tmp)
+    try {
+      await raw.removeDir(tmp)
+    } catch (error) {
+      // Not fatal: the result of the runs (or "Abgebrochen") stays, and the prune below still happens.
+      raw.log(`Warnung: Der temporäre Ordner ${tmp} konnte nicht entfernt werden (${message(error)}).`)
+    }
     // After the folder is gone: drops the entry of a worktree that `remove` did not get (add still running).
     if (added !== 'no') await quietly(raw.run('git', ['worktree', 'prune']))
   }
