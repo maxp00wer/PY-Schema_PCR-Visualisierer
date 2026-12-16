@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { acceptPr, NOT_FOUND, type AcceptPrDeps, type CommandResult } from './accept-pr/accept-pr.ts'
+import { localPorts, uiRunHooks } from './accept-pr/ui-run.ts'
 
 const run: AcceptPrDeps['run'] = (cmd, args, opts = {}) =>
   new Promise<CommandResult>((resolve) => {
@@ -23,15 +24,20 @@ const run: AcceptPrDeps['run'] = (cmd, args, opts = {}) =>
     child.on('close', (code, signal) => resolve({ code: code ?? (signal ? 128 : 1), stdout, stderr }))
   })
 
+const log = (msg: string) => console.log(msg)
+// The calling checkout: the screenshots land in its accept-screenshots/pr-<Nummer>/.
+const root = join(import.meta.dirname, '..')
+
 const deps: AcceptPrDeps = {
   run,
   makeTempDir: () => mkdtemp(join(tmpdir(), 'accept-pr-')),
   removeDir: (dir) => rm(dir, { recursive: true, force: true }),
-  log: (msg) => console.log(msg),
+  log,
   onInterrupt: (handler) => {
     process.on('SIGINT', handler)
     return () => process.off('SIGINT', handler)
   },
+  hooks: uiRunHooks({ root, probe: localPorts, log }),
 }
 
 // process.exit: an interrupted child may still be running; it got the same Strg+C from the terminal.

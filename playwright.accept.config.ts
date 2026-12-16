@@ -5,6 +5,8 @@ import { privateExports, privatePairs } from './scripts/paths.ts'
 // Nur für `npm run accept:real:ui`: Screenshots fester Ansichten echter Exporte aus fixtures/private
 // (siehe scripts/accept-real-ui/accept-real-ui.spec.ts). Eigener Port, damit er neben `npm run e2e` läuft.
 const PORT = Number(process.env.ACCEPT_UI_PORT ?? 4183)
+// `accept:pr` sets ACCEPT_UI_FRESH_SERVER=1: never reuse a server already on the port, it might run foreign code.
+const freshServer = process.env.ACCEPT_UI_FRESH_SERVER === '1'
 const hasExports = privateExports().length > 0 || privatePairs().length > 0
 
 export default defineConfig({
@@ -20,5 +22,5 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${PORT}` },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   // Without exports and pairs nothing runs, so no dev server is started either.
-  webServer: hasExports ? devServer(PORT) : undefined,
+  webServer: hasExports ? { ...devServer(PORT), ...(freshServer && { reuseExistingServer: false }) } : undefined,
 })
