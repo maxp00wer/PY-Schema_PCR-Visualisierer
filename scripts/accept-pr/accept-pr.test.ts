@@ -1,0 +1,311 @@
+import { describe, expect, it } from 'vitest'
+import { acceptPr, type AcceptPrDeps, type CommandResult, type RunOptions } from './accept-pr'
+
+const SHA = '0123456789abcdef0123456789abcdef01234567'
+const TMP = '/tmp/accept-pr-x'
+const WORKTREE = `${TMP}/worktree`
+
+type Responder = (opts: RunOptions) => CommandResult | Promise<CommandResult>
+const ok = (stdout = ''): CommandResult => ({ code: 0, stdout, stderr: '' })
+const fail = (stderr = '', code = 1): CommandResult => ({ code, stdout: '', stderr })
+
+const prJson = (over: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    number: 42,
+    headRefOid: SHA,
+    headRefName: 'factory/42',
+    isCrossRepository: false,
+    headRepositoryOwner: { login: 'maxp00wer' },
+    ...over,
+  })
+
+/** A fake world: every command succeeds unless a responder overrides it (key: `cmd arg0 arg1 …`, prefix match). */
+function world(responders: Record<string, Responder> = {}) {
+  const calls: { line: string; opts: RunOptions }[] = []
+  const logs: string[] = []
+  const removedDirs: string[] = []
+  let interrupt: (() => void) | undefined
+  const defaults: Record<string, Responder> = {
+    'gh auth status': () => ok(),
+    'gh pr view': () => ok(prJson()),
+  }
+  const deps: AcceptPrDeps = {
+    run: async (cmd, args, opts = {}) => {
+      const line = [cmd, ...args].join(' ')
+      calls.push({ line, opts })
+      const all = { ...defaults, ...responders }
+      const key = Object.keys(all)
+        .filter((k) => line.startsWith(k))
+        .sort((a, b) => b.length - a.length)[0]
+      return key ? all[key](opts) : ok()
+    },
+    makeTempDir: async () => TMP,
+    removeDir: async (dir) => {
+      removedDirs.push(dir)
+    },
+    log: (msg) => logs.push(msg),
+    onInterrupt: (handler) => {
+      interrupt = handler
+      return () => {
+        interrupt = undefined
+      }
+    },
+  }
+  return {
+    deps,
+    calls,
+    lines: () => calls.map((c) => c.line),
+    logs,
+    output: () => logs.join('\n'),
+    removedDirs,
+    interrupt: () => interrupt?.(),
+  }
+}
+
+describe('acceptPr: Aufruf', () => {
+  it.each([[[]], [['abc']], [['0']], [['-3']], [['12x']], [['1', '2']]])(
+    'rejects a missing or invalid number %j with a German message',
+    async (args) => {
+      const w = world()
+      expect(await acceptPr(args, w.deps)).not.toBe(0)
+      expect(w.output()).toMatch(/Nummer/)
+      expect(w.output()).toMatch(/npm run accept:pr -- <Nummer>/)
+      expect(w.calls).toEqual([])
+    },
+  )
+})
+
+describe('acceptPr: Pull Request ermitteln', () => {
+  it('stops with a German message when gh is not logged in', async () => {
+    const w = world({ 'gh auth status': () => fail('You are not logged into any GitHub hosts.') })
+    expect(await acceptPr(['42'], w.deps)).not.toBe(0)
+    expect(w.output()).toMatch(/gh ist nicht angemeldet.*gh auth login/)
+    expect(w.lines()).toEqual(['gh auth status'])
+  })
+
+  it('stops with a German message when gh is not installed', async () => {
+    const w = world({ 'gh auth status': () => fail('spawn gh ENOENT', 127) })
+    expect(await acceptPr(['42'], w.deps)).not.toBe(0)
+    expect(w.output()).toMatch(/gh .*nicht gefunden/)
+  })
+
+  it('stops with a German message when the PR does not exist', async () => {
+    const w = world({ 'gh pr view': () => fail('GraphQL: Could not resolve to a PullRequest with the number of 4711.') })
+    expect(await acceptPr(['4711'], w.deps)).not.toBe(0)
+    expect(w.output()).toMatch(/Pull Request #4711 nicht gefunden/)
+    expect(w.lines().some((l) => l.startsWith('git'))).toBe(false)
+  })
+
+  it('asks gh for the PR head and whether it comes from a fork', async () => {
+    const w = world()
+    await acceptPr(['42'], w.deps)
+    const view = w.lines().find((l) => l.startsWith('gh pr view'))
+    expect(view).toMatch(/^gh pr view 42 --json \S*headRefOid/)
+    expect(view).toMatch(/isCrossRepository/)
+  })
+
+  it('rejects a PR from a fork before any worktree or install', async () => {
+    const w = world({
+      'gh pr view': () => ok(prJson({ isCrossRepository: true, headRepositoryOwner: { login: 'stranger' } })),
+    })
+    expect(await acceptPr(['42'], w.deps)).not.toBe(0)
+    expect(w.output()).toMatch(/Fork.*stranger/)
+    expect(w.lines()).toEqual(['gh auth status', expect.stringMatching(/^gh pr view 42/)])
+    expect(w.removedDirs).toEqual([])
+  })
+})
+
+const REMOVE = `git worktree remove --force ${WORKTREE}`
+
+describe('acceptPr: Worktree und Läufe', () => {
+  it('fetches the head, checks it out detached in a fresh temp folder and runs ci, accept:real, accept:real:ui there', async () => {
+    const w = world()
+    expect(await acceptPr(['42'], w.deps)).toBe(0)
+    expect(w.lines().slice(2)).toEqual([
+      'git fetch origin pull/42/head',
+      `git worktree add --detach ${WORKTREE} ${SHA}`,
+      'npm ci',
+      'npm run accept:real',
+      'npm run accept:real:ui',
+      REMOVE,
+    ])
+    for (const c of w.calls.filter((c) => c.line.startsWith('npm'))) expect(c.opts.cwd).toBe(WORKTREE)
+    // Git runs in the calling checkout (no cwd): it only adds a worktree, branch and files stay.
+    for (const c of w.calls.filter((c) => c.line.startsWith('git'))) expect(c.opts.cwd).toBeUndefined()
+    expect(w.lines().some((l) => /checkout|switch|reset/.test(l))).toBe(false)
+    expect(w.removedDirs).toEqual([TMP])
+  })
+
+  it('names PR and commit at the start and at the end, at the end with both results', async () => {
+    const w = world()
+    await acceptPr(['42'], w.deps)
+    expect(w.logs[0]).toContain('#42')
+    expect(w.logs[0]).toContain(SHA)
+    const end = w.logs.slice(-4).join('\n')
+    expect(end).toContain('#42')
+    expect(end).toContain(SHA)
+    expect(end).toMatch(/accept:real: grün/)
+    expect(end).toMatch(/accept:real:ui: grün/)
+  })
+
+  it.each([
+    [0, 0, 0],
+    [1, 0, 1],
+    [0, 1, 1],
+    [1, 1, 1],
+  ])('accept:real exits %i, accept:real:ui exits %i → exit code %i', async (real, ui, expected) => {
+    const w = world({
+      'npm run accept:real:ui': () => (ui ? fail() : ok()),
+      'npm run accept:real': () => (real ? fail() : ok()),
+    })
+    const code = await acceptPr(['42'], w.deps)
+    expect(code === 0).toBe(expected === 0)
+    expect(w.lines()).toContain('npm run accept:real:ui')
+    expect(w.lines().at(-1)).toBe(REMOVE)
+    expect(w.removedDirs).toEqual([TMP])
+    const end = w.logs.slice(-4).join('\n')
+    expect(end).toMatch(real ? /accept:real: rot/ : /accept:real: grün/)
+    expect(end).toMatch(ui ? /accept:real:ui: rot/ : /accept:real:ui: grün/)
+  })
+
+  it('starts accept:real:ui even when accept:real fails', async () => {
+    const w = world({ 'npm run accept:real': () => fail('', 1), 'npm run accept:real:ui': () => ok() })
+    await acceptPr(['42'], w.deps)
+    expect(w.lines()).toContain('npm run accept:real:ui')
+  })
+
+  it('removes the worktree when a run throws', async () => {
+    const w = world({
+      'npm run accept:real:ui': () => {
+        throw new Error('kaputt')
+      },
+    })
+    expect(await acceptPr(['42'], w.deps)).not.toBe(0)
+    expect(w.lines().at(-1)).toBe(REMOVE)
+    expect(w.removedDirs).toEqual([TMP])
+  })
+
+  it('removes the worktree and skips both runs when npm ci fails', async () => {
+    const w = world({ 'npm ci': () => fail('', 1) })
+    expect(await acceptPr(['42'], w.deps)).not.toBe(0)
+    expect(w.lines()).not.toContain('npm run accept:real')
+    expect(w.lines()).not.toContain('npm run accept:real:ui')
+    expect(w.lines().at(-1)).toBe(REMOVE)
+    expect(w.removedDirs).toEqual([TMP])
+    expect(w.output()).toMatch(/npm ci.*fehlgeschlagen/)
+    expect(w.logs.slice(-4).join('\n')).toMatch(/accept:real: nicht gelaufen/)
+  })
+
+  it('stops with a German message before any worktree when fetching the head fails', async () => {
+    const w = world({ 'git fetch': () => fail('fatal: could not read from remote') })
+    expect(await acceptPr(['42'], w.deps)).not.toBe(0)
+    expect(w.output()).toMatch(/Kopf von Pull Request #42 konnte nicht geholt werden/)
+    expect(w.lines().some((l) => l.startsWith('npm'))).toBe(false)
+  })
+
+  it('stops with a German message when the worktree cannot be created', async () => {
+    const w = world({ 'git worktree add': () => fail('fatal: bad object') })
+    expect(await acceptPr(['42'], w.deps)).not.toBe(0)
+    expect(w.output()).toMatch(/Worktree.*konnte nicht angelegt werden/)
+    expect(w.lines().some((l) => l.startsWith('npm'))).toBe(false)
+    expect(w.removedDirs).toEqual([TMP])
+  })
+})
+
+describe('acceptPr: Abbruch mit Strg+C', () => {
+  /** A command that only finishes when the test says so. */
+  function pending() {
+    let finish: (r: CommandResult) => void = () => {}
+    let started: () => void = () => {}
+    const startedP = new Promise<void>((r) => (started = r))
+    const responder: Responder = () => {
+      started()
+      return new Promise<CommandResult>((r) => (finish = r))
+    }
+    return { responder, started: startedP, finish: (r: CommandResult) => finish(r) }
+  }
+
+  it.each(['npm ci', 'npm run accept:real'])('removes the worktree and exits non-zero on SIGINT during %s', async (cmd) => {
+    const p = pending()
+    const w = world({ [cmd]: p.responder })
+    const result = acceptPr(['42'], w.deps)
+    await p.started
+    w.interrupt()
+    const code = await result
+    expect(code).not.toBe(0)
+    expect(w.lines().at(-1)).toBe(REMOVE)
+    expect(w.removedDirs).toEqual([TMP])
+    expect(w.output()).toMatch(/Abgebrochen/)
+    // The interrupted command ends late: nothing starts after the cleanup.
+    p.finish(ok())
+    await new Promise((r) => setTimeout(r, 0))
+    expect(w.lines().at(-1)).toBe(REMOVE)
+  })
+
+  it('exits non-zero on SIGINT before the worktree exists, without leaving anything behind', async () => {
+    const p = pending()
+    const w = world({ 'git fetch': p.responder })
+    const result = acceptPr(['42'], w.deps)
+    await p.started
+    w.interrupt()
+    expect(await result).not.toBe(0)
+    p.finish(ok())
+    await new Promise((r) => setTimeout(r, 0))
+    expect(w.lines().some((l) => l.startsWith('git worktree add'))).toBe(false)
+    expect(w.removedDirs).toEqual([])
+  })
+
+  it('unregisters its SIGINT handler when done', async () => {
+    const w = world()
+    let registered = 0
+    const onInterrupt = w.deps.onInterrupt
+    w.deps.onInterrupt = (h) => {
+      registered++
+      const off = onInterrupt(h)
+      return () => {
+        registered--
+        off()
+      }
+    }
+    await acceptPr(['42'], w.deps)
+    expect(registered).toBe(0)
+  })
+})
+
+describe('acceptPr: Haken für die Schritte um die Läufe', () => {
+  it('passes the environment from uiEnv to accept:real:ui only', async () => {
+    const w = world()
+    const deps = { ...w.deps, hooks: { uiEnv: async () => ({ ACCEPT_UI_PORT: '4999' }) } }
+    await acceptPr(['42'], deps)
+    const ui = w.calls.find((c) => c.line === 'npm run accept:real:ui')
+    expect(ui?.opts.env).toEqual({ ACCEPT_UI_PORT: '4999' })
+    expect(w.calls.find((c) => c.line === 'npm run accept:real')?.opts.env).toBeUndefined()
+  })
+
+  it('counts a failing uiEnv as a red UI run and still cleans up', async () => {
+    const w = world()
+    const deps = { ...w.deps, hooks: { uiEnv: () => Promise.reject(new Error('Kein freier Port gefunden.')) } }
+    expect(await acceptPr(['42'], deps)).not.toBe(0)
+    expect(w.lines()).not.toContain('npm run accept:real:ui')
+    expect(w.output()).toMatch(/Kein freier Port gefunden/)
+    expect(w.lines().at(-1)).toBe(REMOVE)
+  })
+
+  it('calls afterRuns with worktree and results before the worktree is removed, also when a run is red', async () => {
+    const w = world({ 'npm run accept:real:ui': () => fail() })
+    const seen: unknown[] = []
+    const deps = {
+      ...w.deps,
+      hooks: {
+        afterRuns: async (ctx: unknown) => {
+          seen.push(ctx, w.lines().includes(REMOVE))
+        },
+      },
+    }
+    await acceptPr(['42'], deps)
+    expect(seen).toEqual([
+      { number: 42, sha: SHA, worktree: WORKTREE, results: { real: 'grün', ui: 'rot (Exit-Code 1)' } },
+      false,
+    ])
+  })
+})
