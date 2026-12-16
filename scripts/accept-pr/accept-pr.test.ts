@@ -28,6 +28,7 @@ function world(responders: Record<string, Responder> = {}) {
   const defaults: Record<string, Responder> = {
     'gh auth status': () => ok(),
     'gh pr view': () => ok(prJson()),
+    'git rev-parse FETCH_HEAD': () => ok(`${SHA}\n`),
   }
   const deps: AcceptPrDeps = {
     run: async (cmd, args, opts = {}) => {
@@ -116,6 +117,9 @@ describe('acceptPr: Pull Request ermitteln', () => {
 })
 
 const REMOVE = `git worktree remove --force ${WORKTREE}`
+const PRUNE = 'git worktree prune'
+/** The end of every run that started `git worktree add`. */
+const CLEANUP = [REMOVE, PRUNE]
 
 describe('acceptPr: Worktree und Läufe', () => {
   it('fetches the head, checks it out detached in a fresh temp folder and runs ci, accept:real, accept:real:ui there', async () => {
@@ -123,11 +127,12 @@ describe('acceptPr: Worktree und Läufe', () => {
     expect(await acceptPr(['42'], w.deps)).toBe(0)
     expect(w.lines().slice(2)).toEqual([
       'git fetch origin pull/42/head',
+      'git rev-parse FETCH_HEAD',
       `git worktree add --detach ${WORKTREE} ${SHA}`,
       'npm ci',
       'npm run accept:real',
       'npm run accept:real:ui',
-      REMOVE,
+      ...CLEANUP,
     ])
     for (const c of w.calls.filter((c) => c.line.startsWith('npm'))) expect(c.opts.cwd).toBe(WORKTREE)
     // Git runs in the calling checkout (no cwd): it only adds a worktree, branch and files stay.
@@ -161,7 +166,7 @@ describe('acceptPr: Worktree und Läufe', () => {
     const code = await acceptPr(['42'], w.deps)
     expect(code === 0).toBe(expected === 0)
     expect(w.lines()).toContain('npm run accept:real:ui')
-    expect(w.lines().at(-1)).toBe(REMOVE)
+    expect(w.lines().slice(-2)).toEqual(CLEANUP)
     expect(w.removedDirs).toEqual([TMP])
     const end = w.logs.slice(-4).join('\n')
     expect(end).toMatch(real ? /accept:real: rot/ : /accept:real: grün/)
@@ -181,7 +186,7 @@ describe('acceptPr: Worktree und Läufe', () => {
       },
     })
     expect(await acceptPr(['42'], w.deps)).not.toBe(0)
-    expect(w.lines().at(-1)).toBe(REMOVE)
+    expect(w.lines().slice(-2)).toEqual(CLEANUP)
     expect(w.removedDirs).toEqual([TMP])
   })
 
@@ -190,7 +195,7 @@ describe('acceptPr: Worktree und Läufe', () => {
     expect(await acceptPr(['42'], w.deps)).not.toBe(0)
     expect(w.lines()).not.toContain('npm run accept:real')
     expect(w.lines()).not.toContain('npm run accept:real:ui')
-    expect(w.lines().at(-1)).toBe(REMOVE)
+    expect(w.lines().slice(-2)).toEqual(CLEANUP)
     expect(w.removedDirs).toEqual([TMP])
     expect(w.output()).toMatch(/npm ci.*fehlgeschlagen/)
     expect(w.logs.slice(-4).join('\n')).toMatch(/accept:real: nicht gelaufen/)
@@ -201,6 +206,70 @@ describe('acceptPr: Worktree und Läufe', () => {
     expect(await acceptPr(['42'], w.deps)).not.toBe(0)
     expect(w.output()).toMatch(/Kopf von Pull Request #42 konnte nicht geholt werden/)
     expect(w.lines().some((l) => l.startsWith('npm'))).toBe(false)
+    expect(w.lines().some((l) => l.startsWith('git worktree'))).toBe(false)
+    expect(w.removedDirs).toEqual([])
+  })
+
+  it.each([
+    ['git fetch', () => fail('fatal: could not read from remote')],
+    ['git worktree add', () => fail('fatal: bad object')],
+    ['git rev-parse FETCH_HEAD', () => ok('fedcba9876543210fedcba9876543210fedcba98\n')],
+  ])('names PR, commit and both runs as not run at the end when %s goes wrong', async (cmd, responder) => {
+    const w = world({ [cmd]: responder })
+    expect(await acceptPr(['42'], w.deps)).toBe(1)
+    expect(w.logs.slice(-4)).toEqual([
+      `accept:pr: Pull Request #42, Commit ${SHA}`,
+      '  accept:real: nicht gelaufen',
+      '  accept:real:ui: nicht gelaufen',
+      'Ergebnis: nicht grün.',
+    ])
+  })
+
+  it('stops before any worktree when the PR got a new head after gh named it', async () => {
+    const newer = 'fedcba9876543210fedcba9876543210fedcba98'
+    const w = world({ 'git rev-parse FETCH_HEAD': () => ok(`${newer}\n`) })
+    expect(await acceptPr(['42'], w.deps)).toBe(1)
+    expect(w.output()).toContain(
+      `Pull Request #42 hat inzwischen einen neuen Stand (${newer} statt ${SHA}). Bitte accept:pr erneut starten.`,
+    )
+    expect(w.lines().some((l) => l.startsWith('git worktree') || l.startsWith('npm'))).toBe(false)
+    expect(w.removedDirs).toEqual([])
+  })
+
+  it('ends with a German message, exit code 1 and cleanup when something unexpected throws', async () => {
+    const w = world({
+      'git worktree add': () => {
+        throw new TypeError('kaputt')
+      },
+    })
+    expect(await acceptPr(['42'], w.deps)).toBe(1)
+    expect(w.output()).toContain('Unerwarteter Fehler: kaputt')
+    expect(w.lines().slice(-2)).toEqual(CLEANUP)
+    expect(w.removedDirs).toEqual([TMP])
+    expect(w.logs.slice(-4)).toEqual([
+      `accept:pr: Pull Request #42, Commit ${SHA}`,
+      '  accept:real: nicht gelaufen',
+      '  accept:real:ui: nicht gelaufen',
+      'Ergebnis: nicht grün.',
+    ])
+  })
+
+  it('ends with a German message, exit code 1 and removes the temp folder when it cannot be created', async () => {
+    const w = world()
+    w.deps.makeTempDir = () => Promise.reject(new Error('ENOSPC: no space left on device'))
+    expect(await acceptPr(['42'], w.deps)).toBe(1)
+    expect(w.output()).toContain('Unerwarteter Fehler: ENOSPC: no space left on device')
+    expect(w.lines().some((l) => l.startsWith('git worktree'))).toBe(false)
+  })
+
+  it('ends with a German message and exit code 1 when something throws before the PR is known', async () => {
+    const w = world({
+      'gh pr view': () => {
+        throw new Error('kein Netz')
+      },
+    })
+    expect(await acceptPr(['42'], w.deps)).toBe(1)
+    expect(w.output()).toBe('Unerwarteter Fehler: kein Netz')
   })
 
   it('stops with a German message when the worktree cannot be created', async () => {
@@ -208,6 +277,7 @@ describe('acceptPr: Worktree und Läufe', () => {
     expect(await acceptPr(['42'], w.deps)).not.toBe(0)
     expect(w.output()).toMatch(/Worktree.*konnte nicht angelegt werden/)
     expect(w.lines().some((l) => l.startsWith('npm'))).toBe(false)
+    expect(w.lines().slice(-2)).toEqual(CLEANUP)
     expect(w.removedDirs).toEqual([TMP])
   })
 })
@@ -233,13 +303,57 @@ describe('acceptPr: Abbruch mit Strg+C', () => {
     w.interrupt()
     const code = await result
     expect(code).not.toBe(0)
-    expect(w.lines().at(-1)).toBe(REMOVE)
+    expect(w.lines().slice(-2)).toEqual(CLEANUP)
     expect(w.removedDirs).toEqual([TMP])
     expect(w.output()).toMatch(/Abgebrochen/)
     // The interrupted command ends late: nothing starts after the cleanup.
     p.finish(ok())
     await new Promise((r) => setTimeout(r, 0))
-    expect(w.lines().at(-1)).toBe(REMOVE)
+    expect(w.lines().slice(-2)).toEqual(CLEANUP)
+  })
+
+  it('removes and prunes the worktree on SIGINT during git worktree add, after removing the temp folder', async () => {
+    const p = pending()
+    const w = world({ 'git worktree add': p.responder })
+    const order: string[] = []
+    const run = w.deps.run
+    w.deps.run = async (cmd, args, opts) => {
+      order.push([cmd, ...args].join(' '))
+      return run(cmd, args, opts)
+    }
+    w.deps.removeDir = async (dir) => {
+      order.push(`rm ${dir}`)
+      w.removedDirs.push(dir)
+    }
+    const result = acceptPr(['42'], w.deps)
+    await p.started
+    w.interrupt()
+    expect(await result).toBe(130)
+    expect(w.output()).toMatch(/Abgebrochen/)
+    // Prune last: it drops the entry of a worktree whose folder is gone.
+    expect(order.slice(-3)).toEqual([REMOVE, `rm ${TMP}`, PRUNE])
+    p.finish(ok())
+    await new Promise((r) => setTimeout(r, 0))
+    expect(w.lines().some((l) => l.startsWith('npm'))).toBe(false)
+  })
+
+  it('removes the temp folder that is created while SIGINT comes, and starts nothing after it', async () => {
+    let created: () => void = () => {}
+    let started: () => void = () => {}
+    const startedP = new Promise<void>((r) => (started = r))
+    const w = world()
+    w.deps.makeTempDir = () =>
+      new Promise<string>((resolve) => {
+        started()
+        created = () => resolve(TMP)
+      })
+    const result = acceptPr(['42'], w.deps)
+    await startedP
+    w.interrupt()
+    created()
+    expect(await result).toBe(130)
+    expect(w.removedDirs).toEqual([TMP])
+    expect(w.lines().some((l) => l.startsWith('git worktree add') || l.startsWith('npm'))).toBe(false)
   })
 
   it('exits non-zero on SIGINT before the worktree exists, without leaving anything behind', async () => {
@@ -288,7 +402,7 @@ describe('acceptPr: Haken für die Schritte um die Läufe', () => {
     expect(await acceptPr(['42'], deps)).not.toBe(0)
     expect(w.lines()).not.toContain('npm run accept:real:ui')
     expect(w.output()).toMatch(/Kein freier Port gefunden/)
-    expect(w.lines().at(-1)).toBe(REMOVE)
+    expect(w.lines().slice(-2)).toEqual(CLEANUP)
   })
 
   it('calls afterRuns with worktree and results before the worktree is removed, also when a run is red', async () => {

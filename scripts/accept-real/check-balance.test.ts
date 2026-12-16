@@ -108,30 +108,15 @@ describe('checkBalance: Vergleichsbilanz gegen Sollwerte', () => {
 })
 
 describe('checkPair: Sollwerte eines Paars in einer Richtung', () => {
-  it('notes „keine Sollwerte (erwartet.json fehlt)“ and does not fail without a file', () => {
-    expect(checkPair({ status: 'missing' }, matching(), context)).toEqual({
-      lines: ['  Sollwerte Ausgangsstand → Vergleichsstand: keine Sollwerte (erwartet.json fehlt)'],
-      failures: [],
-    })
-  })
-
-  it('fails with the errors of an invalid file', () => {
-    const errors = ['a/erwartet.json: schemen: Schlüssel fehlt']
-    expect(checkPair({ status: 'invalid', errors }, matching(), context)).toEqual({
-      lines: ['  Sollwerte Ausgangsstand → Vergleichsstand: erwartet.json fehlerhaft', '    a/erwartet.json: schemen: Schlüssel fehlt'],
-      failures: errors,
-    })
-  })
-
   it('notes a match and fails with every Abweichung', () => {
-    expect(checkPair({ status: 'ok', expected }, matching(), context)).toEqual({
+    expect(checkPair(expected, matching(), context)).toEqual({
       lines: ['  Sollwerte Ausgangsstand → Vergleichsstand: passend'],
       failures: [],
     })
     const balance = matching()
     const deviating = { ...balance, pcrs: { ...balance.pcrs, counts: { changed: 1, added: 1, removed: 3 } } }
     const deviation = 'Paar monat, Ausgangsstand → Vergleichsstand: pcrs.faelle.entfernt Soll 0, Ist 3'
-    expect(checkPair({ status: 'ok', expected }, deviating, context)).toEqual({
+    expect(checkPair(expected, deviating, context)).toEqual({
       lines: ['  Sollwerte Ausgangsstand → Vergleichsstand: 1 Abweichung', `    ${deviation}`],
       failures: [deviation],
     })
