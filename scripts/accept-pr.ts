@@ -36,6 +36,11 @@ const run: AcceptPrDeps['run'] = (cmd, args, opts = {}) =>
       done({ code: error.code === 'ENOENT' ? NOT_FOUND : 1, stdout, stderr: stderr + error.message }),
     )
     child.on('close', (code, signal) => done({ code: code ?? (signal ? 128 : 1), stdout, stderr }))
+    // After an abort, `exit` suffices: a grandchild (e.g. ssh under git fetch) may hold the pipes open, and `close`
+    // would wait for it.
+    child.on('exit', (code, signal) => {
+      if (opts.signal?.aborted) done({ code: code ?? (signal ? 128 : 1), stdout, stderr })
+    })
   })
 
 const log = (msg: string) => console.log(msg)

@@ -44,7 +44,7 @@ function world(responders: Record<string, Responder> = {}, { honorsAbort = true 
       // Like the real runner: an aborted program is stopped and ends with 128 + SIGTERM.
       const stopped = new Promise<CommandResult>((resolve) => {
         if (signal.aborted) resolve(fail('', 143))
-        signal.addEventListener('abort', () => resolve(fail('', 143)))
+        signal.addEventListener('abort', () => resolve(fail('', 143)), { once: true })
       })
       return Promise.race([result, stopped])
     },
