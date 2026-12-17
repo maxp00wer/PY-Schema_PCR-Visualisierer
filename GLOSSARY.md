@@ -217,3 +217,13 @@ _Avoid_: kosmetisch, Kommentaränderung
 **Änderungen darunter**:
 Hinweis an einem Aufruf: Im Aufrufbaum des aufgerufenen Objekts ist etwas neu, entfernt oder geändert. Das aufrufende Objekt selbst ist deshalb nicht geändert.
 _Avoid_: indirekt geändert, betroffen
+
+## Dokumentation
+
+**Dokumentation**:
+Eine Datei, die die Schema-Lupe aus einem Stand erzeugt, damit man Schemen und PCRs ohne die Schema-Lupe lesen kann, z. B. für Projektdoku und Übergaben. Sie enthält ein Startobjekt und alles, was es aufruft, jedes Objekt einmal. Der Export (die RPDASC00-Datei) ist ihre Eingabe, nicht ihr Ergebnis.
+_Avoid_: Export (das ist die eingelesene RPDASC00-Datei), Bericht, Report, Ausdruck, Download
+
+**Startobjekt**:
+Das Schema oder die PCR, mit dem eine Dokumentation beginnt. Die Dokumentation enthält es und alle Objekte, die davon aus aufgerufen werden.
+_Avoid_: Wurzel (das ist der Begriff des Diagramms), Auswahl
