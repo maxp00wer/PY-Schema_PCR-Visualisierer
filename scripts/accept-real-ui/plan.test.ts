@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import type { Stand } from '@/model'
 import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
-import { planViews, screenshotFile, screenshotsViewport, type ViewId } from './plan'
+import { planViews, screenshotFile, screenshotsViewport, themesOf, type ViewId } from './plan'
 
 const standOf = (name: string, bytes: Uint8Array) => {
   const result = addExport(emptyStand(), { name, bytes })
@@ -43,6 +43,8 @@ describe('planViews', () => {
       { view: 'wage-type-hits', skipped: 'keine Lohnart im Export' },
       { view: 'operation-pcrs', operation: 'ADDWT' },
       { view: 'called-from', kind: 'pcr', name: 'ZDP5', missing: false },
+      { view: 'documentation-dialog', schema: 'ZD00' },
+      { view: 'documentation-html', schema: 'ZD00' },
       { view: 'search-hits', text: 'ADDWT' },
     ])
   })
@@ -65,6 +67,8 @@ describe('planViews', () => {
       { view: 'wage-type-hits', skipped: 'keine Lohnart im Export' },
       { view: 'operation-pcrs', skipped: 'keine Operation im Export' },
       { view: 'called-from', skipped: 'kein Aufruf im Export' },
+      { view: 'documentation-dialog', schema: 'ZT00' },
+      { view: 'documentation-html', schema: 'ZT00' },
       { view: 'search-hits', skipped: 'keine Operation zum Suchen' },
     ])
   })
@@ -198,6 +202,8 @@ describe('screenshotFile', () => {
     expect(screenshotFile('D000.txt', 'operation-pcrs', 'light', 375)).toBe('D000__operation-pcrs__hell__375px.png')
     expect(screenshotFile('D000.txt', 'called-from', 'dark', 1440)).toBe('D000__aufgerufen-aus__dunkel__1440px.png')
     expect(screenshotFile('D000.txt', 'search-hits', 'dark', 375)).toBe('D000__suchtreffer__dunkel__375px.png')
+    expect(screenshotFile('D000.txt', 'documentation-dialog', 'dark', 375)).toBe('D000__dokumentation-dialog__dunkel__375px.png')
+    expect(screenshotFile('D000.txt', 'documentation-html', 'light', 1440)).toBe('D000__dokumentation-html__hell__1440px.png')
   })
 })
 
@@ -211,5 +217,18 @@ describe('screenshotsViewport', () => {
     expect(screenshotsViewport('search-hits', 375)).toBe(true)
     for (const view of ['pcr-details', 'operation-pcrs', 'called-from', 'wage-type-hits'] as const)
       expect(screenshotsViewport(view, 375)).toBe(false)
+  })
+
+  test('the Dokumentation as a person sees it: the dialog over the page, the start of the HTML file', () => {
+    for (const width of [1440, 375])
+      for (const view of ['documentation-dialog', 'documentation-html'] as const) expect(screenshotsViewport(view, width)).toBe(true)
+  })
+})
+
+describe('themesOf', () => {
+  test('the HTML file of the Dokumentation is light only, every other view light and dark', () => {
+    expect(themesOf('documentation-html')).toEqual(['light'])
+    expect(themesOf('documentation-dialog')).toEqual(['light', 'dark'])
+    expect(themesOf('start')).toEqual(['light', 'dark'])
   })
 })
