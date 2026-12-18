@@ -1,0 +1,66 @@
+import { de } from '@/i18n/de'
+import type { DocBlock, DocSection, DocumentStructure, Fact, Inline, SchemaRow } from './structure'
+
+/**
+ * Markdown-Ausgabe of the formatneutrale Struktur. Sprungmarken are set explicitly (`<a id>` before each heading),
+ * never derived from the heading text. Every text from the export is masked so it shows literally.
+ */
+export function renderMarkdown(doc: DocumentStructure): string {
+  const t = de.documentation.doc
+  const out: string[] = [`# ${escape(doc.title)}`, '', ...facts(doc.head), '', `## ${escape(t.toc)}`, '']
+  for (const entry of doc.toc) out.push(`- [${escape(entry.text)}](#${entry.anchor})`)
+  for (const section of doc.sections) out.push('', ...renderSection(section))
+  return `${out.join('\n')}\n`
+}
+
+/** One indentation step per Klammer, as non-breaking spaces so it survives in table cells. */
+const INDENT = ' '.repeat(4)
+
+function renderSection(section: DocSection): string[] {
+  const t = de.documentation.doc
+  const out = [`<a id="${section.anchor}"></a>`, '', `## ${escape(section.title)}`, '', ...facts(section.facts)]
+  out.push(`- ${escape(t.calledFrom)}:${section.calledFrom.length === 0 ? ` ${escape(t.calledFromNone)}` : ''}`)
+  for (const entry of section.calledFrom) out.push(`  - ${inlines(entry)}`)
+  for (const block of section.body) out.push('', ...renderBlock(block))
+  return out
+}
+
+function renderBlock(block: DocBlock): string[] {
+  const c = de.documentation.doc.columns
+  const header = [c.lineNo, c.function, c.par1, c.par2, c.par3, c.par4, c.text, c.notes]
+  return [row(header.map(escape)), row(header.map(() => '---')), ...block.rows.map(schemaRow)]
+}
+
+function schemaRow(line: SchemaRow): string {
+  return row([
+    escape(line.lineNo),
+    INDENT.repeat(line.depth) + escape(line.function),
+    ...line.params.map((param) => inlines([param])),
+    escape(line.text),
+    escape(line.notes.join(', ')),
+  ])
+}
+
+const row = (cells: readonly string[]) => `| ${cells.join(' | ')} |`
+
+function facts(list: readonly Fact[]): string[] {
+  return list.flatMap((fact) =>
+    fact.values.length === 1
+      ? [`- ${escape(fact.label)}: ${inlines(fact.values[0])}`]
+      : [`- ${escape(fact.label)}:`, ...fact.values.map((value) => `  - ${inlines(value)}`)],
+  )
+}
+
+function inlines(list: readonly Inline[]): string {
+  return list.map((part) => (typeof part === 'string' ? escape(part) : `[${escape(part.text)}](#${part.anchor})`)).join('')
+}
+
+/**
+ * Masks text for Markdown: `&`, `<`, `>` as entities (no HTML), Markdown syntax characters with a backslash, so
+ * `|` cannot break a table and `*`, `_`, backticks and brackets show literally.
+ */
+export function escape(text: string): string {
+  return text.replace(/[&<>\\`*_[\]|~#]/g, (char) => ENTITIES[char] ?? `\\${char}`)
+}
+
+const ENTITIES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }

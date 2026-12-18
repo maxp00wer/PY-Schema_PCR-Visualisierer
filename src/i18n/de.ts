@@ -419,4 +419,58 @@ export const de = {
     dark: 'Dunkel',
     system: 'System',
   },
+  /** Dokumentation (PROJ-6): button and dialog in the detail column, and all texts of the generated file. */
+  documentation: {
+    /** Button in the detail column (schema of the Stand, not in a Vergleich). */
+    create: 'Dokumentation erstellen',
+    dialog: {
+      title: 'Dokumentation erstellen',
+      description: (name: string) => `Startobjekt ${name} mit allem, was es aufruft, jedes Objekt einmal.`,
+      counts: 'Enthalten',
+      schemas: (n: number) => plural(n, 'Schema', 'Schemen'),
+      pcrs: (n: number) => plural(n, 'PCR', 'PCRs'),
+      missing: (n: number) => plural(n, 'fehlendes Objekt', 'fehlende Objekte'),
+      format: 'Format',
+      markdown: 'Markdown',
+      cancel: 'Abbrechen',
+      download: 'Herunterladen',
+    },
+    /** File name: `<Startobjekt>-dokumentation.<ext>`. */
+    fileName: (name: string, extension: string) => `${name}-dokumentation.${extension}`,
+    /** Texts inside the generated file. */
+    doc: {
+      title: (name: string) => `Dokumentation ${name}`,
+      startObject: 'Startobjekt',
+      exports: 'Exporte',
+      exportEntry: (fileName: string, date: string) => (date ? `${fileName}, Druckdatum ${date}` : `${fileName}, ohne Druckdatum`),
+      counts: 'Enthalten',
+      countList: (schemas: number, pcrs: number, missing: number) =>
+        `${plural(schemas, 'Schema', 'Schemen')}, ${plural(pcrs, 'PCR', 'PCRs')}, ${plural(missing, 'fehlendes Objekt', 'fehlende Objekte')}`,
+      toc: 'Inhalt',
+      kinds: { schema: 'Schema', pcr: 'PCR' },
+      section: (kind: string, name: string) => `${kind} ${name}`,
+      kind: 'Art',
+      main: 'Hauptschema',
+      shortText: 'Kurztext',
+      source: 'Fundstelle',
+      sourceRef: (fileName: string, line: number) => `${fileName}, Zeile ${line}`,
+      calledFrom: 'Aufgerufen aus',
+      calledFromNone: 'keine Aufrufstelle',
+      schemaLine: (schema: string, lineNo: string) => `${schema}, Zeile ${lineNo}`,
+      /** After a deactivated Aufrufstelle. */
+      deactivatedSuffix: ' (deaktiviert)',
+      columns: {
+        lineNo: 'Zeile',
+        function: 'Funktion',
+        par1: 'Par1',
+        par2: 'Par2',
+        par3: 'Par3',
+        par4: 'Par4',
+        text: 'Text',
+        notes: 'Hinweis',
+      },
+      deactivated: 'deaktiviert',
+      unclosed: 'Klammer nicht geschlossen',
+    },
+  },
 } as const

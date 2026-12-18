@@ -1,0 +1,35 @@
+05.12.2026   Schemen und Rechenregeln drucken                                   1
+--------------------------------------------------------------------------------
+
+ZDO0 001 COM                           Hauptschema der Dokumentation
+ZDO0 002 COPY  ZDO1                    Erster Aufruf
+ZDO1 001 COM                           Unterschema mit Mehrfachaufruf
+ZDO1 002 PIT   ZDN1 GEN                PCR gleichen Namens
+ZDN1*****          PCY ZDPB
+ZDPB*****          ADDWT*
+ZDO1 003 COPY  ZDN1                    Schema gleichen Namens
+ZDN1 001 COM                           Schema mit dem Namen einer PCR
+ZDN1 002 PIT   ZDPA GEN                Ruft eine PCR
+ZDPA*****          ADDWT*
+ZDO0 003 BLOCK BEG                     Klammer
+ZDO0 004 IF    ZDPC                    Bedingung ueber PCR
+ZDPC*****          ADDWT*
+ZDO0 005 COPY  ZDO1                    Zweiter Aufruf
+ZDO1 001 COM                           Unterschema mit Mehrfachaufruf
+ZDO1 002 PIT   ZDN1 GEN                PCR gleichen Namens
+ZDN1*****          PCY ZDPB
+ZDPB*****          ADDWT*
+ZDO1 003 COPY  ZDN1                    Schema gleichen Namens
+ZDN1 001 COM                           Schema mit dem Namen einer PCR
+ZDN1 002 PIT   ZDPA GEN                Ruft eine PCR
+ZDPA*****          ADDWT*
+ZDO0 006 ELSE
+ZDO0 007 COPY  ZDO2                *   Deaktivierter Aufruf
+ZDO2 001 COM                           Nur deaktiviert gerufen
+ZDO0 008 ENDIF
+ZDO0 009 BLOCK END
+ZDO0 010 COPY  ZDO9                    Fehlendes Schema
+ZDO0 011 LPBEG IT                      Offene Schleife
+ZDO0 012 PRINT NP   IT
+
+--------------------------------------------------------------------------------

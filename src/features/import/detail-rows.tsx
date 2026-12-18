@@ -91,6 +91,7 @@ export function DetailHeader({
   text,
   meta,
   onOpen,
+  actions,
 }: {
   badge: ReactNode
   name: string
@@ -98,6 +99,8 @@ export function DetailHeader({
   meta: string
   /** „Als Diagramm öffnen“ (schema and PCR only, never for a Fehlendes Objekt). */
   onOpen?: () => void
+  /** Further buttons next to „Als Diagramm öffnen“ (e.g. „Dokumentation erstellen“). */
+  actions?: ReactNode
 }) {
   return (
     <div className="flex flex-col gap-1 border-b pb-3">
@@ -107,11 +110,16 @@ export function DetailHeader({
       </div>
       {text && <p className="text-sm">{text}</p>}
       <p className="text-xs text-muted-foreground">{meta}</p>
-      {onOpen && (
-        <Button variant="outline" size="sm" className="mt-1 self-start" onClick={onOpen}>
-          <Network aria-hidden />
-          {de.detail.openAsDiagram}
-        </Button>
+      {(onOpen || actions) && (
+        <div className="mt-1 flex flex-wrap gap-2">
+          {onOpen && (
+            <Button variant="outline" size="sm" onClick={onOpen}>
+              <Network aria-hidden />
+              {de.detail.openAsDiagram}
+            </Button>
+          )}
+          {actions}
+        </div>
       )}
     </div>
   )

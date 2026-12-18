@@ -316,6 +316,7 @@ export default function App() {
             onMarkLine={(line) => setMarkedLine({ ...line })}
             onBack={detail.canGoBack ? detail.back : undefined}
             mark={mark}
+            documentation={!comparing}
           />
         </aside>
       </div>

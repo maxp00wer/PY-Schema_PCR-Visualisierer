@@ -1,0 +1,50 @@
+import { de } from '@/i18n/de'
+import type { Stand } from '@/model'
+import { closureOf, type ObjectRef } from './closure'
+import { renderMarkdown } from './markdown'
+import { buildStructure, countsOf, type DocumentationCounts } from './structure'
+
+/**
+ * Baustein „Dokumentation“ (PROJ-6, ADR 0006): a pure function from the Stand to a file, no React, no DOM. It reads
+ * only the Stand (ADR 0001) and has no Erzeugungszeitpunkt and no random IDs, so the same input gives the same bytes.
+ */
+
+/** The Schema or PCR the Dokumentation starts with; it must be defined in the Stand. */
+export type StartObject = ObjectRef
+
+export type DocumentationFormat = 'markdown'
+
+export interface DocumentationRequest {
+  readonly start: StartObject
+  readonly format: DocumentationFormat
+}
+
+export interface Documentation {
+  readonly content: string
+  readonly fileName: string
+  readonly counts: DocumentationCounts
+}
+
+export type { DocumentationCounts }
+
+const EXTENSIONS: Readonly<Record<DocumentationFormat, string>> = { markdown: 'md' }
+
+export function createDocumentation(stand: Stand, request: DocumentationRequest): Documentation {
+  const structure = buildStructure(stand, request.start)
+  return {
+    content: renderMarkdown(structure),
+    fileName: fileNameOf(request.start.name, EXTENSIONS[request.format]),
+    counts: structure.counts,
+  }
+}
+
+/** The Anzahlen shown in the dialog: the same Aufrufhülle as the file, without building the file. */
+export function documentationCounts(stand: Stand, start: StartObject): DocumentationCounts {
+  return countsOf(closureOf(stand, start))
+}
+
+/** `<Startobjekt>-dokumentation.<ext>`; characters not allowed in file names (Windows rules) become `_`. */
+function fileNameOf(name: string, extension: string): string {
+  const safe = [...name].map((char) => (char < ' ' || '\\/:*?"<>|'.includes(char) ? '_' : char)).join('')
+  return de.documentation.fileName(safe, extension)
+}
