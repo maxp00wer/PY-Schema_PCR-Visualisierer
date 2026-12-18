@@ -233,16 +233,15 @@ export async function openDocumentationDialog(page: Page, schema: string) {
 }
 
 /**
- * Downloads the Dokumentation of the schema as HTML (the preset), saves it to `dir` and opens it in a new page of the
- * same size, as a person opens the file in the browser. Returns that page; the caller closes it.
+ * Downloads the Dokumentation of the schema as HTML (the preset), saves it to `path` (ending in `.html`, so the browser
+ * shows it as HTML; an existing file is overwritten) and opens it in a new page of the same size, as a person opens the
+ * file in the browser. Returns that page; the caller closes it.
  */
-export async function openDocumentationHtml(page: Page, schema: string, dir: string) {
+export async function openDocumentationHtml(page: Page, schema: string, path: string) {
   const dialog = await openDocumentationDialog(page, schema)
   const download = page.waitForEvent('download')
   await dialog.getByRole('button', { name: 'Herunterladen' }).click()
   const file = await download
-  // With the extension, so the browser shows it as HTML (the download's own path has none).
-  const path = `${dir}/${file.suggestedFilename()}`
   await file.saveAs(path)
   const html = await page.context().newPage()
   const size = page.viewportSize()
@@ -250,4 +249,17 @@ export async function openDocumentationHtml(page: Page, schema: string, dir: str
   await html.goto(pathToFileURL(path).href)
   await expect(html.getByRole('heading', { level: 1 })).toHaveText(`Dokumentation ${schema}`)
   return html
+}
+
+/**
+ * Scrolls the opened HTML file of the Dokumentation to the section with this Sprungmarke (its top at the top of the
+ * window, as far as the page goes) and returns the section. The window then shows the section, not Kopf and
+ * Inhaltsverzeichnis.
+ */
+export async function showDocumentationSection(html: Page, anchor: string) {
+  const section = html.locator(`section[id="${anchor}"]`)
+  await expect(section).toHaveCount(1)
+  await section.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await expect(section.getByRole('heading', { level: 2 })).toBeInViewport()
+  return section
 }
