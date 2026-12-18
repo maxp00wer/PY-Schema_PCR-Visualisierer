@@ -1,14 +1,15 @@
 import { de } from '@/i18n/de'
-import type {
-  CaseTree,
-  CaseTreeNode,
-  DocBlock,
-  DocSection,
-  DocumentStructure,
-  Fact,
-  Inline,
-  SchemaRow,
-  StandNotes,
+import {
+  rowNotes,
+  type CaseTree,
+  type CaseTreeNode,
+  type DocBlock,
+  type DocSection,
+  type DocumentStructure,
+  type Fact,
+  type Inline,
+  type SchemaRow,
+  type StandNotes,
 } from './structure'
 
 /**
@@ -60,7 +61,7 @@ function schemaRow(line: SchemaRow): string {
     INDENT.repeat(line.depth) + escape(line.function),
     ...line.params.map((param) => inlines([param])),
     escape(line.text),
-    escape(line.notes.join(', ')),
+    escape(rowNotes(line).join(', ')),
   ])
 }
 
@@ -85,7 +86,11 @@ function caseTreeLine(node: CaseTreeNode): string {
   if (node.kind === 'group') return escape(node.note ? `${node.label} (${node.note})` : node.label)
   const content = [
     node.operations.map(inlines).join(' · '),
-    ...node.comments.map((comment) => `*${escape(comment)}*`),
+    // Emphasis only around the trimmed text: blanks inside the stars break it, and `**` would be no comment at all.
+    ...node.comments
+      .map((comment) => comment.trim())
+      .filter((comment) => comment !== '')
+      .map((comment) => `*${escape(comment)}*`),
   ].filter((part) => part !== '')
   if (node.empty || (content.length === 0 && node.label === '')) content.push(escape(de.pcrView.noOperation))
   const label = escape(node.label)

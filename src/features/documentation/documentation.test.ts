@@ -3,6 +3,8 @@ import { emptyStand, type Stand } from '@/model'
 import { addExport, onlyViaDeactivated, type ExportFile } from '@/parser'
 import { fixture } from '@/test/fixture'
 import { createDocumentation, documentationCounts, type EmbeddedFont, type StartObject } from './documentation'
+import { renderMarkdown } from './markdown'
+import { anchorOf, type DocumentStructure } from './structure'
 
 function standOf(...files: ExportFile[]): Stand {
   let stand = emptyStand()
@@ -127,7 +129,7 @@ describe('Kopf', () => {
       pcrs: 4,
       missing: 1,
       onlyViaDeactivated: 1,
-      notes: { notContained: 0, missing: 1, diagnoses: 2 },
+      notes: { notContained: 0, diagnoses: 2 },
     })
   })
 })
@@ -256,17 +258,18 @@ describe('Dateiname und Anzahlen', () => {
     expect(markdown(stand, { kind: 'schema', name: 'Z/:1' }).fileName).toBe('Z__1-dokumentation.md')
   })
 
-  it('gives the dialog the same Anzahlen as the file', () => {
+  it('gives the dialog the same Anzahlen as the file, Fehlende Objekte of the whole Stand as in the Kopf', () => {
     const stand = standOf(fixture('documentation.fixed.txt'))
-    expect(documentationCounts(stand, { kind: 'schema', name: 'ZDO1' })).toEqual(
-      markdown(stand, { kind: 'schema', name: 'ZDO1' }).counts,
-    )
+    const doc = markdown(stand, { kind: 'schema', name: 'ZDO1' })
+    expect(documentationCounts(stand, { kind: 'schema', name: 'ZDO1' })).toEqual(doc.counts)
+    // ZDO1 calls no Fehlendes Objekt, but the Stand has one (ZDO9); dialog and Kopf both name it.
+    expect(doc.content.split('\n')).toContain('- Hinweise zum Stand: [1 fehlendes Objekt, 2 Diagnosen](#hinweise)')
     expect(documentationCounts(stand, { kind: 'schema', name: 'ZDO1' })).toEqual({
       schemas: 2,
       pcrs: 3,
-      missing: 0,
+      missing: 1,
       onlyViaDeactivated: 0,
-      notes: { notContained: 0, missing: 1, diagnoses: 2 },
+      notes: { notContained: 0, diagnoses: 2 },
     })
   })
 })
@@ -350,7 +353,7 @@ describe('PCR als Startobjekt', () => {
       pcrs: 3,
       missing: 1,
       onlyViaDeactivated: 0,
-      notes: { notContained: 0, missing: 1, diagnoses: 4 },
+      notes: { notContained: 0, diagnoses: 4 },
     })
   })
 })
@@ -512,7 +515,7 @@ describe('„Hinweise zum Stand“', () => {
     expect(notes(content)).toEqual(['<a id="hinweise"></a>', '', '## Hinweise zum Stand', '', 'keine', ''])
     expect(content).not.toContain('### ')
     expect(content.split('\n')).toContain('- Hinweise zum Stand: [keine](#hinweise)')
-    expect(counts.notes).toEqual({ notContained: 0, missing: 0, diagnoses: 0 })
+    expect(counts).toMatchObject({ missing: 0, notes: { notContained: 0, diagnoses: 0 } })
   })
 
   it('refers to the whole Stand, not only to the Aufrufhülle', () => {
@@ -535,7 +538,7 @@ describe('„Hinweise zum Stand“', () => {
     const missing = lines.slice(lines.indexOf('### Fehlende Objekte'), lines.indexOf('### Diagnosen'))
     expect(missing.filter((line) => line.startsWith('- '))).toHaveLength(2)
     expect(content.split('\n')).toContain('- Hinweise zum Stand: [2 fehlende Objekte, 6 Diagnosen](#hinweise)')
-    expect(counts.notes).toMatchObject({ missing: 2, diagnoses: 6 })
+    expect(counts).toMatchObject({ missing: 2, notes: { diagnoses: 6 } })
   })
 })
 
@@ -662,7 +665,7 @@ describe('„ohne PCRs“', () => {
     expect(counts.notes.notContained).toBe(8)
   })
 
-  it('still names a call to a missing PCR „fehlt im Stand“, and counts only what the schemas call as missing', () => {
+  it('still names a call to a missing PCR „fehlt im Stand“, and counts the Fehlende Objekte of the whole Stand', () => {
     const stand = standOf(
       exportOf(
         'ZSP1 001 PIT   ZSP9 GEN                Fehlende PCR',
@@ -672,7 +675,7 @@ describe('„ohne PCRs“', () => {
     )
     const { content, counts } = withoutPcrs(stand, 'ZSP1')
     expect(rows(content, 'schema-ZSP1').map((row) => row[2])).toEqual(['ZSP9 (fehlt im Stand)', 'ZSPA (nicht enthalten)'])
-    expect(counts.missing).toBe(1)
+    expect(counts.missing).toBe(2)
     expect(documentationCounts(stand, { kind: 'schema', name: 'ZSP1' }).missing).toBe(2)
   })
   it('has no Sprungmarke into nothing and the same „nicht enthalten“ in HTML and Markdown', () => {
@@ -701,7 +704,7 @@ describe('„ohne PCRs“', () => {
       pcrs: 0,
       missing: 1,
       onlyViaDeactivated: 1,
-      notes: { notContained: 0, missing: 1, diagnoses: 2 },
+      notes: { notContained: 0, diagnoses: 2 },
     })
     for (const format of ['markdown', 'html'] as const)
       expect(withoutPcrs(stand, 'ZDO0', format).content).toBe(
@@ -715,5 +718,48 @@ describe('„ohne PCRs“', () => {
     const doc = createDocumentation(stand, { start, format: 'markdown', withoutPcrs: true })
     expect(doc.content).toBe(markdown(stand, start).content)
     expect(documentationCounts(stand, start, { withoutPcrs: true })).toEqual(documentationCounts(stand, start))
+  })
+})
+
+describe('Markdown comments', () => {
+  const withComments = (comments: string[]): DocumentStructure => ({
+    title: 'Dokumentation ZC01',
+    head: [],
+    toc: [],
+    sections: [
+      {
+        object: { kind: 'pcr', name: 'ZC01' },
+        anchor: 'pcr-ZC01',
+        title: 'PCR ZC01',
+        facts: [],
+        calledFrom: [],
+        body: [
+          {
+            kind: 'case-tree',
+            hints: [],
+            nodes: [{ kind: 'case', label: '= 1', operations: [['ADDWT *']], comments, empty: false, children: [] }],
+          },
+        ],
+      },
+    ],
+    notes: { anchor: 'hinweise', title: 'Hinweise zum Stand', groups: [] },
+    counts: { schemas: 0, pcrs: 1, missing: 0, onlyViaDeactivated: 0, notes: { notContained: 0, diagnoses: 0 } },
+  })
+
+  it('emphasises a comment without its surrounding blanks and leaves out an empty one', () => {
+    const content = renderMarkdown(withComments(['  Mit Rand ', '', '   ']))
+    expect(content.split('\n')).toContain('- = 1: ADDWT \\* *Mit Rand*')
+  })
+})
+
+describe('anchorOf', () => {
+  it('keeps plain names and codes every other character so different names never share an anchor', () => {
+    expect(anchorOf({ kind: 'schema', name: 'ZABC' })).toBe('schema-ZABC')
+    expect(anchorOf({ kind: 'pcr', name: 'D000' })).toBe('pcr-D000')
+    expect(anchorOf({ kind: 'pcr', name: '>ABH' })).toBe('pcr-_003eABH')
+    // U+1F600 must not read like U+1F60 followed by `0`.
+    const astral = anchorOf({ kind: 'pcr', name: 'Z\u{1F600}' })
+    expect(astral).not.toBe(anchorOf({ kind: 'pcr', name: 'Zὠ0' }))
+    expect(astral).toMatch(/^[A-Za-z0-9_-]+$/)
   })
 })
