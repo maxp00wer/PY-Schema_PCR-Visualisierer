@@ -151,20 +151,32 @@ function detect(root: Element): LayoutProblem[] {
     if (texts.length === 0) continue
     const clip = clipBox(el)
     if (!clip) continue
-    const where = { layer: layer(el), panel: el.closest('.react-flow__panel'), flow: el.closest('.react-flow') }
+    const placement = { layer: layer(el), panel: el.closest('.react-flow__panel'), flow: el.closest('.react-flow') }
     for (const t of texts) {
       const range = document.createRange()
       range.selectNodeContents(t)
       for (const r of range.getClientRects()) {
         if (r.width <= 0 || r.height <= 0) continue
         const seen = intersect({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }, clip)
-        if (!empty(seen)) pieces.push({ el, box: seen, ...where })
+        if (!empty(seen)) pieces.push({ el, box: seen, ...placement })
       }
     }
   }
 
-  // At most one Überlagerung per pair of elements: the widest overlap of their lines.
-  const hits: { a: Element; b: Element; px: number }[] = []
+  // At most one Überlagerung per pair of elements: the widest overlap of their lines, in the order the pairs are found.
+  interface Overlap {
+    element: Element
+    other: Element
+    px: number
+  }
+  const overlaps: Overlap[] = []
+  /** The overlap of a pair, under both of its elements. */
+  const overlapOf = new Map<Element, Map<Element, Overlap>>()
+  const remember = (x: Element, y: Element, overlap: Overlap) => {
+    const byOther = overlapOf.get(x) ?? new Map<Element, Overlap>()
+    byOther.set(y, overlap)
+    overlapOf.set(x, byOther)
+  }
   pieces.sort((a, b) => a.box.top - b.box.top)
   for (let i = 0; i < pieces.length; i++) {
     const a = pieces[i]
@@ -175,12 +187,18 @@ function detect(root: Element): LayoutProblem[] {
       // Same row: they share at least half the height of the lower one.
       const sameRow = height(both) >= Math.min(height(a.box), height(b.box)) / 2
       if (!sameRow || width(both) <= TOLERANCE) continue
-      const hit = hits.find((h) => (h.a === a.el && h.b === b.el) || (h.a === b.el && h.b === a.el))
-      if (hit) hit.px = Math.max(hit.px, width(both))
-      else hits.push({ a: a.el, b: b.el, px: width(both) })
+      const known = overlapOf.get(a.el)?.get(b.el)
+      if (known) known.px = Math.max(known.px, width(both))
+      else {
+        const overlap = { element: a.el, other: b.el, px: width(both) }
+        overlaps.push(overlap)
+        remember(a.el, b.el, overlap)
+        remember(b.el, a.el, overlap)
+      }
     }
   }
-  for (const { a, b, px } of hits) problems.push({ kind: 'overlap', element: info(a), other: info(b), overlapPx: Math.round(px) })
+  for (const { element, other, px } of overlaps)
+    problems.push({ kind: 'overlap', element: info(element), other: info(other), overlapPx: Math.round(px) })
   return problems
 }
 

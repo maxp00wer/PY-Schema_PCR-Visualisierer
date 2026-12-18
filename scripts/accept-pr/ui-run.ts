@@ -1,7 +1,7 @@
 import { copyFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
-import { DEFAULT_UI_PORT, FRESH_SERVER_ENV, UI_PORT_ENV } from '../accept-ui-env.ts'
+import { DEFAULT_UI_PORT, FRESH_SERVER_ENV, UI_PORT_ENV, uiRunOutputs } from '../accept-ui-env.ts'
 import type { AcceptPrHooks } from './accept-pr.ts'
 
 /**
@@ -98,8 +98,7 @@ export async function copyScreenshots(
 ): Promise<void> {
   const from = join(worktree, SCREENSHOTS)
   const names = (await readdir(from, { withFileTypes: true }).catch(() => [])).filter((f) => f.isFile()).map((f) => f.name)
-  const pngs = names.filter((f) => f.endsWith('.png'))
-  const htmls = names.filter((f) => f.endsWith('.html'))
+  const { pngs, htmls } = uiRunOutputs(names)
   if (pngs.length + htmls.length === 0) {
     log(`Keine Screenshots entstanden; ${SCREENSHOTS}/pr-${number}/ bleibt unverändert.`)
     return
