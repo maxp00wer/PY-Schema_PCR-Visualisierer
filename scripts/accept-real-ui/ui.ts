@@ -233,16 +233,15 @@ export async function openDocumentationDialog(page: Page, schema: string) {
 }
 
 /**
- * Downloads the Dokumentation of the schema as HTML (the preset), saves it to `dir` and opens it in a new page of the
- * same size, as a person opens the file in the browser. Returns that page; the caller closes it.
+ * Downloads the Dokumentation of the schema as HTML (the preset), saves it to `path` (ending in `.html`, so the browser
+ * shows it as HTML; an existing file is overwritten) and opens it in a new page of the same size, as a person opens the
+ * file in the browser. Returns that page; the caller closes it.
  */
-export async function openDocumentationHtml(page: Page, schema: string, dir: string) {
+export async function openDocumentationHtml(page: Page, schema: string, path: string) {
   const dialog = await openDocumentationDialog(page, schema)
   const download = page.waitForEvent('download')
   await dialog.getByRole('button', { name: 'Herunterladen' }).click()
   const file = await download
-  // With the extension, so the browser shows it as HTML (the download's own path has none).
-  const path = `${dir}/${file.suggestedFilename()}`
   await file.saveAs(path)
   const html = await page.context().newPage()
   const size = page.viewportSize()

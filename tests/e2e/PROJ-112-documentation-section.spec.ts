@@ -28,7 +28,7 @@ for (const width of [1440, 375])
       try {
         await loadExport(page, fixture('xref-search.fixed.txt'), width)
         await waitForToasts(page)
-        const html = await openDocumentationHtml(page, 'ZX00', dir)
+        const html = await openDocumentationHtml(page, 'ZX00', join(dir, 'ZX00.html'))
         const section = await showDocumentationSection(html, anchor)
 
         await expect(section.getByRole('heading', { level: 2, name: title, exact: true })).toBeInViewport()

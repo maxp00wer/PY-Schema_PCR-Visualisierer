@@ -185,13 +185,24 @@ function* calledObjects(stand: Stand) {
 
 export const THEME_NAMES: Record<Theme, string> = { light: 'hell', dark: 'dunkel' }
 
-/** File name of a screenshot: export (without extension), view, theme, width. */
-export function screenshotFile(exportName: string, view: ViewId, theme: Theme, width: number): string {
-  const base = exportName
+/** The export's name without extension, safe for the file system: the start of every file name of the run. */
+const fileBase = (exportName: string) =>
+  exportName
     .replace(/\.[^.]*$/, '')
     .replace(/[^A-Za-z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '')
-  return `${base}__${VIEW_LABELS[view]}__${THEME_NAMES[theme]}__${width}px.png`
+
+/** File name of a screenshot: export (without extension), view, theme, width. */
+export function screenshotFile(exportName: string, view: ViewId, theme: Theme, width: number): string {
+  return `${fileBase(exportName)}__${VIEW_LABELS[view]}__${THEME_NAMES[theme]}__${width}px.png`
+}
+
+/**
+ * File name of the downloaded HTML file of the Dokumentation, next to the screenshots: one per export, so each
+ * download of the run (and the next run) overwrites it instead of adding files.
+ */
+export function documentationHtmlFile(exportName: string): string {
+  return `${fileBase(exportName)}__dokumentation.html`
 }
 
 /** The views of the opened HTML file of the Dokumentation: its start, and scrolled to a section. */
