@@ -393,6 +393,11 @@ export const de = {
       onlyViaDeactivated: 'nur über deaktivierte Aufrufe',
       /** After a call to a Fehlendes Objekt (no Sprungmarke). */
       missingSuffix: ' (fehlt im Stand)',
+      /** After a call to a PCR left out by „ohne PCRs“ (no Sprungmarke). */
+      omittedSuffix: ' (nicht enthalten)',
+      /** Kopf with „ohne PCRs“. */
+      pcrsLabel: 'PCRs',
+      pcrsOmitted: 'ausgelassen („ohne PCRs“)',
       notCalled: 'nicht aufgerufen',
     },
   },
@@ -434,6 +439,8 @@ export const de = {
       missing: (n: number) => plural(n, 'fehlendes Objekt', 'fehlende Objekte'),
       format: 'Format',
       formats: { html: 'HTML', markdown: 'Markdown' },
+      /** Switch for a Schema as Startobjekt: the document holds only the schemas. */
+      withoutPcrs: 'ohne PCRs',
       cancel: 'Abbrechen',
       download: 'Herunterladen',
     },
@@ -467,6 +474,11 @@ export const de = {
       onlyViaDeactivated: 'nur über deaktivierte Aufrufe',
       /** After a call to a Fehlendes Objekt (no Sprungmarke). */
       missingSuffix: ' (fehlt im Stand)',
+      /** After a call to a PCR left out by „ohne PCRs“ (no Sprungmarke). */
+      omittedSuffix: ' (nicht enthalten)',
+      /** Kopf with „ohne PCRs“. */
+      pcrsLabel: 'PCRs',
+      pcrsOmitted: 'ausgelassen („ohne PCRs“)',
       shortText: 'Kurztext',
       source: 'Fundstelle',
       sourceRef: (fileName: string, line: number) => `${fileName}, Zeile ${line}`,

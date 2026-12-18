@@ -18,6 +18,16 @@ export interface Closure {
   readonly missing: readonly ObjectRef[]
   /** Art + Name of every contained object (for Sprungmarken). */
   readonly contains: (object: ObjectRef) => boolean
+  /** PCRs of the Aufrufhülle left out by „ohne PCRs“ (defined in the Stand, but without a section); else none. */
+  readonly omits: (object: ObjectRef) => boolean
+}
+
+export interface ClosureOptions {
+  /**
+   * „ohne PCRs“ (only with a Schema as Startobjekt): the closure holds only the schemas; calls into PCRs are not
+   * followed, so Fehlende Objekte are only those called from a Schemazeile.
+   */
+  readonly withoutPcrs?: boolean
 }
 
 /** Calls per calling line (`sourceKey`) of a Schemazeile, and per calling PCR, in Stand order. Cached per Stand. */
@@ -52,9 +62,18 @@ export const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 /**
  * Follows all calls from the Startobjekt (Schemazeile → Schema, Schemazeile → PCR, PCR → PCR, deactivated ones too),
- * visiting each object once. Only reads the Stand (ADR 0001).
+ * visiting each object once. Only reads the Stand (ADR 0001). With „ohne PCRs“ and a Schema as Startobjekt, the PCRs
+ * of the full Aufrufhülle are left out (`omits`).
  */
-export function closureOf(stand: Stand, start: ObjectRef): Closure {
+export function closureOf(stand: Stand, start: ObjectRef, options: ClosureOptions = {}): Closure {
+  const full = traverse(stand, start, true)
+  if (!options.withoutPcrs || start.kind !== 'schema') return { ...full, omits: () => false }
+  const schemasOnly = traverse(stand, start, false)
+  const omitted = new Set(full.pcrs)
+  return { ...schemasOnly, omits: (object) => object.kind === 'pcr' && omitted.has(object.name) }
+}
+
+function traverse(stand: Stand, start: ObjectRef, followPcrs: boolean): Omit<Closure, 'omits'> {
   const calls = callsByCaller(stand)
   const seen = new Set<string>()
   const schemas: string[] = []
@@ -73,12 +92,14 @@ export function closureOf(stand: Stand, start: ObjectRef): Closure {
       }
       return
     }
-    seen.add(key)
     if (object.kind === 'pcr') {
+      if (!followPcrs) return
+      seen.add(key)
       pcrs.push(object.name)
       for (const call of calls.pcrs.get(object.name) ?? []) visit(call.to)
       return
     }
+    seen.add(key)
     schemas.push(object.name)
     const schema = stand.schemas.get(object.name)!
     for (const line of schema.lines)

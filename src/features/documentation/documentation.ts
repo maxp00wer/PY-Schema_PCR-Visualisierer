@@ -1,6 +1,6 @@
 import { de } from '@/i18n/de'
 import type { Stand } from '@/model'
-import { closureOf, type ObjectRef } from './closure'
+import { closureOf, type ClosureOptions, type ObjectRef } from './closure'
 import { renderHtml, type EmbeddedFont } from './html'
 import { renderMarkdown } from './markdown'
 import { buildStructure, countsOf, type DocumentationCounts } from './structure'
@@ -13,6 +13,9 @@ import { buildStructure, countsOf, type DocumentationCounts } from './structure'
 /** The Schema or PCR the Dokumentation starts with; it must be defined in the Stand. */
 export type StartObject = ObjectRef
 
+/** Choices of the dialog besides the format („ohne PCRs“). */
+export type DocumentationOptions = ClosureOptions
+
 export type DocumentationFormat = 'html' | 'markdown'
 
 export type { EmbeddedFont }
@@ -22,6 +25,8 @@ export interface DocumentationRequest {
   readonly format: DocumentationFormat
   /** Fonts of the app to embed into an HTML file; without them it falls back to the reader's system fonts. */
   readonly fonts?: readonly EmbeddedFont[]
+  /** „ohne PCRs“: only the schemas; PCR calls are named „nicht enthalten“. Ignored with a PCR as Startobjekt. */
+  readonly withoutPcrs?: boolean
 }
 
 export interface Documentation {
@@ -35,7 +40,7 @@ export type { DocumentationCounts }
 const EXTENSIONS: Readonly<Record<DocumentationFormat, string>> = { html: 'html', markdown: 'md' }
 
 export function createDocumentation(stand: Stand, request: DocumentationRequest): Documentation {
-  const structure = buildStructure(stand, request.start)
+  const structure = buildStructure(stand, request.start, { withoutPcrs: request.withoutPcrs })
   return {
     content: request.format === 'html' ? renderHtml(structure, request.fonts) : renderMarkdown(structure),
     fileName: fileNameOf(request.start.name, EXTENSIONS[request.format]),
@@ -44,8 +49,8 @@ export function createDocumentation(stand: Stand, request: DocumentationRequest)
 }
 
 /** The Anzahlen shown in the dialog: the same Aufrufhülle as the file, without building the file. */
-export function documentationCounts(stand: Stand, start: StartObject): DocumentationCounts {
-  return countsOf(stand, start, closureOf(stand, start))
+export function documentationCounts(stand: Stand, start: StartObject, options: DocumentationOptions = {}): DocumentationCounts {
+  return countsOf(stand, start, closureOf(stand, start, options))
 }
 
 /** `<Startobjekt>-dokumentation.<ext>`; characters not allowed in file names (Windows rules) become `_`. */

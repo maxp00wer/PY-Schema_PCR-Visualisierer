@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Switch } from '@/components/ui/switch'
 import { de } from '@/i18n/de'
 import { downloadFile } from '@/lib/download'
 import type { Stand } from '@/model'
@@ -49,12 +50,14 @@ export function DocumentationButton({ stand, start }: { stand: Stand; start: Sta
 
 function DocumentationDialogContent({ stand, start, onDone }: { stand: Stand; start: StartObject; onDone: () => void }) {
   const t = de.documentation.dialog
-  const counts = useMemo(() => documentationCounts(stand, start), [stand, start])
+  // „ohne PCRs“ only exists for a Schema as Startobjekt.
+  const [withoutPcrs, setWithoutPcrs] = useState(false)
+  const counts = useMemo(() => documentationCounts(stand, start, { withoutPcrs }), [stand, start, withoutPcrs])
   const [format, setFormat] = useState<DocumentationFormat>('html')
   const formatLabel = useId()
   const download = async () => {
     const fonts = format === 'html' ? await loadFonts() : undefined
-    const doc = createDocumentation(stand, { start, format, fonts })
+    const doc = createDocumentation(stand, { start, format, fonts, withoutPcrs })
     downloadFile(doc.content, doc.fileName, MIME_TYPES[format])
     onDone()
   }
@@ -91,6 +94,14 @@ function DocumentationDialogContent({ stand, start, onDone }: { stand: Stand; st
             ))}
           </RadioGroup>
         </dd>
+        {start.kind === 'schema' && (
+          <dd className="col-start-2">
+            <Label className="font-normal">
+              <Switch checked={withoutPcrs} onCheckedChange={setWithoutPcrs} />
+              {t.withoutPcrs}
+            </Label>
+          </dd>
+        )}
       </dl>
       <DialogFooter>
         <DialogClose asChild>
