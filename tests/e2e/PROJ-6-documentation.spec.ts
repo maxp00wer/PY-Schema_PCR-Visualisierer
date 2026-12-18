@@ -193,6 +193,22 @@ test('HTML is the preset format; the downloaded file works on its own and a Spru
   // Narrow window: wide tables scroll inside their box, the page itself does not get wider.
   await page.setViewportSize({ width: 375, height: 812 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  // The Hinweise of a Schemazeile are visible when the file is opened, without moving the table sideways.
+  await page.reload()
+  const schema = page.locator('#schema-ZDO0')
+  for (const note of ['deaktiviert', 'Klammer nicht geschlossen', 'ZDO9 (fehlt im Stand)']) {
+    const cell = schema.getByRole('cell', { name: note, exact: true })
+    await expect(cell).toBeVisible()
+    // Measured without scrolling: the box of the table does not hide anything to the right.
+    const box = await cell.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return { left: rect.left, right: rect.right, hidden: el.scrollWidth - el.clientWidth }
+    })
+    expect(box.left, note).toBeGreaterThanOrEqual(0)
+    expect(box.right, note).toBeLessThanOrEqual(375)
+    expect(box.hidden, note).toBeLessThanOrEqual(0)
+  }
+  expect(await schema.locator('.table').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
 })
 
 test('„ohne PCRs“ changes the Anzahl at once, works with the keyboard at 375 px and leaves out the PCR sections', async ({ page }) => {

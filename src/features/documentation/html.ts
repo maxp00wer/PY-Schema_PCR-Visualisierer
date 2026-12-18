@@ -191,7 +191,8 @@ const attr = escapeHtml
 
 /**
  * Light, printable layout in the colours of the app (design system, light theme). Wide tables scroll inside their
- * box on screen and wrap in print, with the table head repeated on every page.
+ * box on screen and wrap in print, with the table head repeated on every page. In a narrow window each Schemazeile
+ * is stacked (Zeile, Funktion, Parameter, then its Hinweise, then the text), so nothing needs sideways scrolling.
  */
 const STYLES = `:root { color-scheme: light; }
 * { box-sizing: border-box; }
@@ -232,6 +233,19 @@ em { color: #64748b; }
 @media (max-width: 640px) {
   main { padding: 16px 12px 32px; }
   h1 { font-size: 20px; }
+}
+@media screen and (max-width: 640px) {
+  .table { overflow-x: visible; }
+  table, tbody, tr, td { display: block; }
+  table { min-width: 0; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; padding: 4px 8px; border-bottom: 1px solid #e2e8f0; }
+  tbody tr:last-child { border-bottom: 0; }
+  td { padding: 0; border: 0; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  td:empty { display: none; }
+  td.code { white-space: pre-wrap; }
+  td.note { order: 1; flex-basis: 100%; min-width: 0; font-weight: 600; }
+  td.text { order: 2; flex-basis: 100%; min-width: 0; }
 }
 @media print {
   @page { margin: 15mm 12mm; }
