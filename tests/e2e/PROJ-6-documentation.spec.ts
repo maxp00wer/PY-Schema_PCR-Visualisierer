@@ -197,7 +197,7 @@ test('HTML is the preset format; the downloaded file works on its own and a Spru
   await page.reload()
   const schema = page.locator('#schema-ZDO0')
   for (const note of ['deaktiviert', 'Klammer nicht geschlossen', 'ZDO9 (fehlt im Stand)']) {
-    const cell = schema.getByRole('cell', { name: note, exact: true })
+    const cell = schema.getByRole('cell').filter({ hasText: new RegExp(`^${note.replace(/[()]/g, '\\$&')}$`) })
     await expect(cell).toBeVisible()
     // Measured without scrolling: the box of the table does not hide anything to the right.
     const box = await cell.evaluate((el) => {
@@ -209,6 +209,12 @@ test('HTML is the preset format; the downloaded file works on its own and a Spru
     expect(box.hidden, note).toBeLessThanOrEqual(0)
   }
   expect(await schema.locator('.table').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+  // Without the visible table head every parameter still names its column.
+  const print = schema.getByRole('row').filter({ hasText: '012' })
+  const labels = await print.getByRole('cell').evaluateAll((cells) =>
+    cells.filter((cell) => cell.textContent !== '').map((cell) => getComputedStyle(cell, '::before').content),
+  )
+  expect(labels).toEqual(['none', 'none', '"Par1: "', '"Par2: "'])
 })
 
 test('„ohne PCRs“ changes the Anzahl at once, works with the keyboard at 375 px and leaves out the PCR sections', async ({ page }) => {

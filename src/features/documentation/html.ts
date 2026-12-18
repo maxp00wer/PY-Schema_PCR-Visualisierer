@@ -119,11 +119,16 @@ function renderBlock(block: DocBlock): string {
   ].join('\n')
 }
 
+/** Names of Par1–Par4, shown before a value in a narrow window where the table head is hidden. */
+const PARAM_LABELS = (({ par1, par2, par3, par4 }) => [par1, par2, par3, par4])(de.documentation.doc.columns)
+
 function schemaRow(line: SchemaRow): string {
   const cells = [
     `<td class="code">${escapeHtml(line.lineNo)}</td>`,
     `<td class="code fn">${INDENT.repeat(line.depth)}${escapeHtml(line.function)}</td>`,
-    ...line.params.map((param) => `<td class="code">${inlines([param])}</td>`),
+    ...line.params.map(
+      (param, index) => `<td class="code param" data-label="${attr(PARAM_LABELS[index])}">${inlines([param])}</td>`,
+    ),
     `<td class="text">${escapeHtml(line.text)}</td>`,
     `<td class="note">${escapeHtml(rowNotes(line).join(', '))}</td>`,
   ]
@@ -234,18 +239,21 @@ em { color: #64748b; }
   main { padding: 16px 12px 32px; }
   h1 { font-size: 20px; }
 }
+/* Screen only (the rules above apply to print too): a narrow window stacks the Schemazeilen, a printed page keeps
+   the table with its repeated head. Empty cells are left out, so every Par value names its column. */
 @media screen and (max-width: 640px) {
   .table { overflow-x: visible; }
-  table, tbody, tr, td { display: block; }
-  table { min-width: 0; }
-  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; padding: 4px 8px; border-bottom: 1px solid #e2e8f0; }
-  tbody tr:last-child { border-bottom: 0; }
-  td { padding: 0; border: 0; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-  td:empty { display: none; }
-  td.code { white-space: pre-wrap; }
-  td.note { order: 1; flex-basis: 100%; min-width: 0; font-weight: 600; }
-  td.text { order: 2; flex-basis: 100%; min-width: 0; }
+  .table table, .table tbody, .table tr, .table td { display: block; }
+  .table table { min-width: 0; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .table tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; padding: 4px 8px; border-bottom: 1px solid #e2e8f0; }
+  .table tbody tr:last-child { border-bottom: 0; }
+  .table td { padding: 0; border: 0; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .table td:empty { display: none; }
+  .table td.code { white-space: pre-wrap; }
+  .table td.param::before { content: attr(data-label) ": "; color: #64748b; font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; }
+  .table td.note { order: 1; flex-basis: 100%; font-weight: 600; }
+  .table td.text { order: 2; flex-basis: 100%; }
 }
 @media print {
   @page { margin: 15mm 12mm; }
