@@ -7,7 +7,12 @@
  *   ohne eigenen Text (z. B. die Leinwand des Ablaufdiagramms mit positionierten Knoten) zählen nicht.
  * - Überlagerung: zwei Textelemente derselben Zeile, deren sichtbarer Text sich überschneidet.
  *   Gemessen wird der Text selbst (nicht der Rahmen des Elements, über den er hinausläuft),
- *   beschnitten auf alle Vorfahren, die abschneiden oder scrollen.
+ *   beschnitten auf alle Vorfahren, die abschneiden oder scrollen. Verglichen wird Zeilenrechteck
+ *   gegen Zeilenrechteck (#112): Jede Zeile des sichtbaren Texts eines Elements wird einzeln gegen
+ *   die Zeilen der anderen Elemente gelegt, nicht ein umschließendes Rechteck je Element. So ist
+ *   umbrochener Inline-Text, dessen Zeilen sich nicht berühren, keine Überlagerung; ein Text über
+ *   einer einzelnen Zeile eines umbrochenen Elements schon. Ein Elementpaar wird höchstens einmal
+ *   gemeldet, mit der größten Überschneidungsbreite seiner Zeilen.
  *
  * Kein Rauschen durch Absicht: Elemente mit overflow hidden/clip/auto/scroll (dazu `truncate`
  * mit „…“ und `sr-only`) laufen nicht über, ihr verdeckter Text überlagert nichts. Unsichtbares
@@ -20,7 +25,8 @@
  * Diagramms sowie zwei Texte innerhalb der Leinwand (z. B. zwei Zeilen eines Knotens) werden weiter
  * verglichen.
  *
- * Genutzt von `accept:real:ui` (accept-real-ui.spec.ts) und vom E2E-Test tests/e2e/PROJ-34-layout-check.spec.ts.
+ * Genutzt von `accept:real:ui` (accept-real-ui.spec.ts) und von den E2E-Tests tests/e2e/PROJ-34-layout-check.spec.ts,
+ * tests/e2e/PROJ-41-layout-panels.spec.ts und tests/e2e/PROJ-112-wrapped-overlap.spec.ts.
  */
 import type { Locator } from '@playwright/test'
 
@@ -138,29 +144,27 @@ function detect(root: Element): LayoutProblem[] {
     panel: Element | null
     flow: Element | null
   }
+  /** One piece per visible line rectangle of an element's own text (#112), not one box per element. */
   const pieces: Piece[] = []
   for (const el of elements) {
     const texts = ownText(el)
     if (texts.length === 0) continue
     const clip = clipBox(el)
     if (!clip) continue
-    let box: Box | null = null
+    const where = { layer: layer(el), panel: el.closest('.react-flow__panel'), flow: el.closest('.react-flow') }
     for (const t of texts) {
       const range = document.createRange()
       range.selectNodeContents(t)
       for (const r of range.getClientRects()) {
         if (r.width <= 0 || r.height <= 0) continue
-        box = box
-          ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) }
-          : { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+        const seen = intersect({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }, clip)
+        if (!empty(seen)) pieces.push({ el, box: seen, ...where })
       }
     }
-    if (!box) continue
-    const seen = intersect(box, clip)
-    if (!empty(seen))
-      pieces.push({ el, box: seen, layer: layer(el), panel: el.closest('.react-flow__panel'), flow: el.closest('.react-flow') })
   }
 
+  // At most one Überlagerung per pair of elements: the widest overlap of their lines.
+  const hits: { a: Element; b: Element; px: number }[] = []
   pieces.sort((a, b) => a.box.top - b.box.top)
   for (let i = 0; i < pieces.length; i++) {
     const a = pieces[i]
@@ -170,10 +174,13 @@ function detect(root: Element): LayoutProblem[] {
       const both = intersect(a.box, b.box)
       // Same row: they share at least half the height of the lower one.
       const sameRow = height(both) >= Math.min(height(a.box), height(b.box)) / 2
-      if (sameRow && width(both) > TOLERANCE)
-        problems.push({ kind: 'overlap', element: info(a.el), other: info(b.el), overlapPx: Math.round(width(both)) })
+      if (!sameRow || width(both) <= TOLERANCE) continue
+      const hit = hits.find((h) => (h.a === a.el && h.b === b.el) || (h.a === b.el && h.b === a.el))
+      if (hit) hit.px = Math.max(hit.px, width(both))
+      else hits.push({ a: a.el, b: b.el, px: width(both) })
     }
   }
+  for (const { a, b, px } of hits) problems.push({ kind: 'overlap', element: info(a), other: info(b), overlapPx: Math.round(px) })
   return problems
 }
 
