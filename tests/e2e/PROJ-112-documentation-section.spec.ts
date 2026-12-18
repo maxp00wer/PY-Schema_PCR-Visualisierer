@@ -39,7 +39,8 @@ for (const width of [1440, 375])
         // The picture as accept:real:ui takes it (the viewport) leaves the page where it is.
         await captureView(html, section, testInfo.outputPath(`${anchor}-${width}.png`), { viewport: true })
         await expect(section.getByRole('heading', { level: 2, name: title, exact: true })).toBeInViewport()
-        expect(Array.isArray(await findLayoutProblems(section))).toBe(true)
+        // The check accept:real:ui runs on the section: the fixture's section lays out without Überlauf or Überlagerung.
+        expect(await findLayoutProblems(section)).toEqual([])
         await html.close()
       } finally {
         rmSync(dir, { recursive: true, force: true })

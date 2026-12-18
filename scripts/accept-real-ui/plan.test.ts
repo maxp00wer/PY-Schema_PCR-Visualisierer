@@ -45,8 +45,8 @@ describe('planViews', () => {
       { view: 'called-from', kind: 'pcr', name: 'ZDP5', missing: false },
       { view: 'documentation-dialog', schema: 'ZD00' },
       { view: 'documentation-html', schema: 'ZD00' },
-      { view: 'documentation-html-schema', schema: 'ZD00', object: 'ZD00' },
-      { view: 'documentation-html-pcr', schema: 'ZD00', object: 'ZDP2' },
+      { view: 'documentation-html-schema', schema: 'ZD00', kind: 'schema', object: 'ZD00' },
+      { view: 'documentation-html-pcr', schema: 'ZD00', kind: 'pcr', object: 'ZDP2' },
       { view: 'search-hits', text: 'ADDWT' },
     ])
   })
@@ -71,7 +71,7 @@ describe('planViews', () => {
       { view: 'called-from', skipped: 'kein Aufruf im Export' },
       { view: 'documentation-dialog', schema: 'ZT00' },
       { view: 'documentation-html', schema: 'ZT00' },
-      { view: 'documentation-html-schema', schema: 'ZT00', object: 'ZT00' },
+      { view: 'documentation-html-schema', schema: 'ZT00', kind: 'schema', object: 'ZT00' },
       { view: 'documentation-html-pcr', skipped: 'keine PCR in der Dokumentation des Hauptschemas' },
       { view: 'search-hits', skipped: 'keine Operation zum Suchen' },
     ])
@@ -186,8 +186,8 @@ describe('planViews', () => {
   test('the HTML Dokumentation is shown at the schema and the PCR with the most lines among its own objects', () => {
     // xref-search: ZX00 (7 lines) and ZXM2 (27 lines) are the largest in the Dokumentation of ZX00.
     const stand = fixture('xref-search.fixed.txt')
-    expect(viewOf(stand, 'documentation-html-schema')).toEqual({ view: 'documentation-html-schema', schema: 'ZX00', object: 'ZX00' })
-    expect(viewOf(stand, 'documentation-html-pcr')).toEqual({ view: 'documentation-html-pcr', schema: 'ZX00', object: 'ZXM2' })
+    expect(viewOf(stand, 'documentation-html-schema')).toEqual({ view: 'documentation-html-schema', schema: 'ZX00', kind: 'schema', object: 'ZX00' })
+    expect(viewOf(stand, 'documentation-html-pcr')).toEqual({ view: 'documentation-html-pcr', schema: 'ZX00', kind: 'pcr', object: 'ZXM2' })
     // ZTT9 is a second Hauptschema: its larger schema and PCR are not in the Dokumentation of ZTT0.
     const outside = exportOf(
       'ZTT0 001 PIT   ZT01 GEN                Erstes Hauptschema',
@@ -197,8 +197,8 @@ describe('planViews', () => {
       'ZT09*****          ADDWT *',
       'ZT09*****          ELIMI *',
     )
-    expect(viewOf(outside, 'documentation-html-schema')).toEqual({ view: 'documentation-html-schema', schema: 'ZTT0', object: 'ZTT0' })
-    expect(viewOf(outside, 'documentation-html-pcr')).toEqual({ view: 'documentation-html-pcr', schema: 'ZTT0', object: 'ZT01' })
+    expect(viewOf(outside, 'documentation-html-schema')).toEqual({ view: 'documentation-html-schema', schema: 'ZTT0', kind: 'schema', object: 'ZTT0' })
+    expect(viewOf(outside, 'documentation-html-pcr')).toEqual({ view: 'documentation-html-pcr', schema: 'ZTT0', kind: 'pcr', object: 'ZT01' })
   })
 
   test('on equal lines in the HTML Dokumentation the object that comes first in the document wins', () => {
@@ -209,7 +209,24 @@ describe('planViews', () => {
       'ZTT0 002 PIT   ZT01 GEN                ZT01 zuerst im Dokument',
       'ZT01*****          ADDWT *',
     )
-    expect(viewOf(stand, 'documentation-html-pcr')).toEqual({ view: 'documentation-html-pcr', schema: 'ZTT0', object: 'ZT01' })
+    expect(viewOf(stand, 'documentation-html-pcr')).toEqual({ view: 'documentation-html-pcr', schema: 'ZTT0', kind: 'pcr', object: 'ZT01' })
+  })
+
+  test('on equal lines of schemas in the HTML Dokumentation the one called first wins', () => {
+    // The Dokumentation lists the schemas in order of their first call, the Stand in order of the export.
+    const line = (schema: string, seq: string) => `${schema} ${seq} PIT   ZT01 GEN                Zeile`
+    const stand = exportOf(
+      ...['001', '002', '003'].map((seq) => line('ZT0A', seq)),
+      'ZTT0 001 COPY  ZT0B                    ZT0B zuerst aufgerufen',
+      'ZTT0 002 COPY  ZT0A                    ZT0A zuerst im Export',
+      ...['001', '002', '003'].map((seq) => line('ZT0B', seq)),
+    )
+    expect(viewOf(stand, 'documentation-html-schema')).toEqual({
+      view: 'documentation-html-schema',
+      schema: 'ZTT0',
+      kind: 'schema',
+      object: 'ZT0B',
+    })
   })
 
   test('without a Hauptschema the views of the Dokumentation are skipped with a reason', () => {

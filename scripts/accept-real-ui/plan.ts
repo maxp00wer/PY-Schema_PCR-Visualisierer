@@ -56,16 +56,21 @@ export type ViewPlan =
   /** Dokumentation (PROJ-6) with the Hauptschema as Startobjekt: the dialog, and the downloaded HTML file opened. */
   | { readonly view: 'documentation-dialog' | 'documentation-html'; readonly schema: string }
   /**
-   * The opened HTML file of the Dokumentation of the Hauptschema `schema`, scrolled to the section of `object`: the
-   * schema („documentation-html-schema“) or PCR („documentation-html-pcr“) of that Dokumentation with the most lines.
+   * The opened HTML file of the Dokumentation of the Hauptschema `schema`, scrolled to the section of `object` (of Art
+   * `kind`): the schema („documentation-html-schema“) or PCR („documentation-html-pcr“) of that Dokumentation with the
+   * most lines.
    */
   | {
       readonly view: 'documentation-html-schema' | 'documentation-html-pcr'
       readonly schema: string
+      readonly kind: ObjectKind
       readonly object: string
     }
   | { readonly view: 'search-hits'; readonly text: string }
   | { readonly view: ViewId; readonly skipped: string }
+
+/** Why the views of the Hauptschema are skipped. */
+const NO_MAIN_SCHEMA = 'kein Hauptschema'
 
 export const THEMES: readonly Theme[] = ['light', 'dark']
 export const WIDTHS = [1440, 375] as const
@@ -128,18 +133,10 @@ export function planViews(stand: Stand): ViewPlan[] {
     hits.length,
   ])?.[0]
   const called = firstWithHighestScore(calledObjects(stand), (o) => [o.calls])
-  // The objects of the Dokumentation of the first Hauptschema (with PCRs, the preset of the dialog), in document order.
-  const documented = main ? closureOf(stand, { kind: 'schema', name: main }) : undefined
-  const documentedSchema = documented
-    ? firstWithHighestScore(documented.schemas, (name) => [stand.schemas.get(name)!.lines.length])
-    : undefined
-  const documentedPcr = documented
-    ? firstWithHighestScore(documented.pcrs, (name) => [stand.pcrs.get(name)!.lines.length])
-    : undefined
 
   return [
     { view: 'start' },
-    main ? { view: 'main-schema-expanded', schema: main } : { view: 'main-schema-expanded', skipped: 'kein Hauptschema' },
+    main ? { view: 'main-schema-expanded', schema: main } : { view: 'main-schema-expanded', skipped: NO_MAIN_SCHEMA },
     schema ? { view: 'schema-details', schema } : { view: 'schema-details', skipped: 'kein Schema im Export' },
     pcr ? { view: 'pcr-details', pcr } : { view: 'pcr-details', skipped: 'keine PCR im Export' },
     caller ? { view: 'pcr-call-tree', pcr: caller } : { view: 'pcr-call-tree', skipped: 'keine PCR ruft eine PCR auf' },
@@ -156,17 +153,32 @@ export function planViews(stand: Stand): ViewPlan[] {
     called
       ? { view: 'called-from', kind: called.kind, name: called.name, missing: called.missing }
       : { view: 'called-from', skipped: 'kein Aufruf im Export' },
-    main ? { view: 'documentation-dialog', schema: main } : { view: 'documentation-dialog', skipped: 'kein Hauptschema' },
-    main ? { view: 'documentation-html', schema: main } : { view: 'documentation-html', skipped: 'kein Hauptschema' },
-    main && documentedSchema
-      ? { view: 'documentation-html-schema', schema: main, object: documentedSchema }
-      : { view: 'documentation-html-schema', skipped: 'kein Hauptschema' },
-    !main
-      ? { view: 'documentation-html-pcr', skipped: 'kein Hauptschema' }
-      : documentedPcr
-        ? { view: 'documentation-html-pcr', schema: main, object: documentedPcr }
-        : { view: 'documentation-html-pcr', skipped: 'keine PCR in der Dokumentation des Hauptschemas' },
+    main ? { view: 'documentation-dialog', schema: main } : { view: 'documentation-dialog', skipped: NO_MAIN_SCHEMA },
+    main ? { view: 'documentation-html', schema: main } : { view: 'documentation-html', skipped: NO_MAIN_SCHEMA },
+    ...documentationSections(stand, main),
     operation ? { view: 'search-hits', text: operation } : { view: 'search-hits', skipped: 'keine Operation zum Suchen' },
+  ]
+}
+
+/**
+ * The HTML file of the Dokumentation of the Hauptschema `main` (with PCRs, the preset of the dialog), scrolled to the
+ * schema and to the PCR with the most lines among its objects (ties: order in the document).
+ */
+function documentationSections(stand: Stand, main: string | undefined): ViewPlan[] {
+  if (!main)
+    return [
+      { view: 'documentation-html-schema', skipped: NO_MAIN_SCHEMA },
+      { view: 'documentation-html-pcr', skipped: NO_MAIN_SCHEMA },
+    ]
+  const { schemas, pcrs } = closureOf(stand, { kind: 'schema', name: main })
+  // The Hauptschema itself comes first in the document: it is shown if no schema has more lines.
+  const schema = firstWithHighestScore(schemas, (name) => [stand.schemas.get(name)!.lines.length]) ?? main
+  const pcr = firstWithHighestScore(pcrs, (name) => [stand.pcrs.get(name)!.lines.length])
+  return [
+    { view: 'documentation-html-schema', schema: main, kind: 'schema', object: schema },
+    pcr
+      ? { view: 'documentation-html-pcr', schema: main, kind: 'pcr', object: pcr }
+      : { view: 'documentation-html-pcr', skipped: 'keine PCR in der Dokumentation des Hauptschemas' },
   ]
 }
 
@@ -206,13 +218,10 @@ export function documentationHtmlFile(exportName: string): string {
 }
 
 /** The views of the opened HTML file of the Dokumentation: its start, and scrolled to a section. */
-export const DOCUMENTATION_HTML_VIEWS: readonly ViewId[] = [
-  'documentation-html',
-  'documentation-html-schema',
-  'documentation-html-pcr',
-]
+const DOCUMENTATION_HTML_VIEWS: readonly ViewId[] = ['documentation-html', 'documentation-html-schema', 'documentation-html-pcr']
 
-const isDocumentationHtml = (view: ViewId) => DOCUMENTATION_HTML_VIEWS.includes(view)
+/** Whether the view shows the opened HTML file of the Dokumentation (a page of its own, light only). */
+export const isDocumentationHtml = (view: ViewId) => DOCUMENTATION_HTML_VIEWS.includes(view)
 
 /**
  * True if the screenshot shows the viewport as a person sees it, false if it shows the part of

@@ -55,7 +55,7 @@ const overlapsBetween = (problems: LayoutProblem[], a: string, b: string) =>
       ((p.element.text.startsWith(a) && p.other.text.startsWith(b)) || (p.element.text.startsWith(b) && p.other.text.startsWith(a))),
   )
 
-test('umbrochener Inline-Text neben einem anderen ist keine Überlagerung, ein Text über einer seiner Zeilen schon', async ({ page }) => {
+test('wrapped inline text next to another is no overlap, a text laid over one of its lines is', async ({ page }) => {
   await wrappedPage(page)
   // Precondition: the outer texts wrap and the enclosing box of the first covers the short one (else the test checks nothing).
   const layout = await page.evaluate(() => {
@@ -75,13 +75,13 @@ test('umbrochener Inline-Text neben einem anderen ist keine Überlagerung, ein T
 
   expect(await findLayoutProblems(page.locator('body'))).toEqual([])
 
-  // Gegenprobe: a text laid over the middle line of the wrapped element only.
+  // Counter-check: a text laid over the middle line of the wrapped element only.
   await layOver(page, LAID_OVER, 1)
   const laidOver = overlapsBetween(await findLayoutProblems(page.locator('body')), FIRST.slice(0, 20), LAID_OVER)
   expect(laidOver).toHaveLength(1)
 })
 
-test('je Elementpaar höchstens eine Meldung, mit der größten Überschneidungsbreite', async ({ page }) => {
+test('at most one finding per pair of elements, with the widest overlap of their lines', async ({ page }) => {
   await wrappedPage(page)
   // The same text on top of `#first`: every line overlaps, the widest one by (almost) 200 px.
   await layOver(page, FIRST, 'all')

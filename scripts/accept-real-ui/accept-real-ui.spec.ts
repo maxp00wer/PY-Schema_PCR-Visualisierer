@@ -30,7 +30,7 @@ import { COMPARE_VIEW_LABELS, compareScreenshotFile, planCompareViews, type Comp
 import { findLayoutProblems, summarizeLayoutProblems } from './layout'
 import {
   documentationHtmlFile,
-  DOCUMENTATION_HTML_VIEWS,
+  isDocumentationHtml,
   planViews,
   screenshotFile,
   screenshotsViewport,
@@ -127,8 +127,7 @@ async function show(page: Page, plan: ViewPlan, htmlFile: string): Promise<Locat
     case 'documentation-html-schema':
     case 'documentation-html-pcr': {
       const html = await openDocumentationHtml(page, plan.schema, htmlFile)
-      const kind = plan.view === 'documentation-html-schema' ? 'schema' : 'pcr'
-      return showDocumentationSection(html, anchorOf({ kind, name: plan.object }))
+      return showDocumentationSection(html, anchorOf({ kind: plan.kind, name: plan.object }))
     }
     case 'search-hits': {
       const list = await search(page, plan.text)
@@ -147,7 +146,7 @@ async function show(page: Page, plan: ViewPlan, htmlFile: string): Promise<Locat
  * page (modal): closed for the switch and opened again. The HTML file of the Dokumentation has no theme.
  */
 async function switchTheme(page: Page, plan: ViewPlan, theme: Theme, target: Locator, htmlFile: string): Promise<Locator> {
-  if (DOCUMENTATION_HTML_VIEWS.includes(plan.view)) return target
+  if (isDocumentationHtml(plan.view)) return target
   if (plan.view === 'documentation-dialog') {
     await page.keyboard.press('Escape')
     await setTheme(page, theme)
@@ -212,7 +211,7 @@ for (const { name, path } of exports) {
             const findings = await capture({ page: shown.page(), target: shown, exportName: name, view: plan.view, theme, width })
             if (findings.length > 0) report.push(`  ${label} ${theme} ${width}px:`, ...findings.map((f) => `    ${f}`))
           }
-          if (DOCUMENTATION_HTML_VIEWS.includes(plan.view)) await target.page().close()
+          if (isDocumentationHtml(plan.view)) await target.page().close()
           if (plan.view === 'documentation-dialog') await page.keyboard.press('Escape')
         }
       }

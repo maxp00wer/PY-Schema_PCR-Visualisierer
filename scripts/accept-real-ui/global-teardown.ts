@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { uiRunOutputs } from '../accept-ui-env.ts'
 import { privateExports, privatePairs, SCREENSHOT_DIR } from '../paths.ts'
 
 /** After the run: the paths of all screenshots and HTML files of the Dokumentation, to open and check them before the merge. */
@@ -8,9 +9,7 @@ export default function globalTeardown() {
     console.log('\naccept:real:ui übersprungen: keine Exporte und keine Vergleichspaare in fixtures/private/.')
     return
   }
-  const files = existsSync(SCREENSHOT_DIR) ? readdirSync(SCREENSHOT_DIR).sort() : []
-  const pngs = files.filter((f) => f.endsWith('.png'))
-  const htmls = files.filter((f) => f.endsWith('.html'))
+  const { pngs, htmls } = uiRunOutputs(existsSync(SCREENSHOT_DIR) ? readdirSync(SCREENSHOT_DIR).sort() : [])
   console.log(`\n${pngs.length} Screenshots:`)
   for (const f of pngs) console.log(join(SCREENSHOT_DIR, f))
   if (htmls.length > 0) {
