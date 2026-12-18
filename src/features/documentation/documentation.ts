@@ -45,7 +45,7 @@ export function createDocumentation(stand: Stand, request: DocumentationRequest)
 
 /** The Anzahlen shown in the dialog: the same Aufrufhülle as the file, without building the file. */
 export function documentationCounts(stand: Stand, start: StartObject): DocumentationCounts {
-  return countsOf(closureOf(stand, start))
+  return countsOf(stand, start, closureOf(stand, start))
 }
 
 /** `<Startobjekt>-dokumentation.<ext>`; characters not allowed in file names (Windows rules) become `_`. */

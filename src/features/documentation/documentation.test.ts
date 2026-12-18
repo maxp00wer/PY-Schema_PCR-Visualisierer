@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand } from '@/model'
-import { addExport, type ExportFile } from '@/parser'
+import { addExport, onlyViaDeactivated, type ExportFile } from '@/parser'
 import { fixture } from '@/test/fixture'
 import { createDocumentation, documentationCounts, type EmbeddedFont, type StartObject } from './documentation'
 
@@ -32,6 +32,7 @@ describe('Aufrufhülle', () => {
       'pcr-ZDPA',
       'pcr-ZDPB',
       'pcr-ZDPC',
+      'hinweise',
     ])
   })
 })
@@ -81,7 +82,7 @@ describe('Reihenfolge und Inhaltsverzeichnis', () => {
 
   it('starts with the Startobjekt also for a sub-schema, and leaves out what only its callers call', () => {
     const doc = markdown(standOf(fixture('documentation.fixed.txt')), { kind: 'schema', name: 'ZDO1' })
-    expect(targets(doc.content)).toEqual(['schema-ZDO1', 'schema-ZDN1', 'pcr-ZDN1', 'pcr-ZDPA', 'pcr-ZDPB'])
+    expect(targets(doc.content)).toEqual(['schema-ZDO1', 'schema-ZDN1', 'pcr-ZDN1', 'pcr-ZDPA', 'pcr-ZDPB', 'hinweise'])
   })
 
   it('keeps Sprungmarken of names with special characters unique and valid', () => {
@@ -94,8 +95,8 @@ describe('Reihenfolge und Inhaltsverzeichnis', () => {
       ),
     )
     const anchors = targets(markdown(stand, { kind: 'schema', name: 'ZSC1' }).content)
-    expect(anchors).toHaveLength(3)
-    expect(new Set(anchors).size).toBe(3)
+    expect(anchors).toHaveLength(4)
+    expect(new Set(anchors).size).toBe(4)
     for (const anchor of anchors) expect(anchor).toMatch(/^[A-Za-z0-9_-]+$/)
   })
 })
@@ -106,7 +107,8 @@ describe('Kopf', () => {
     expect(lines[0]).toBe('# Dokumentation ZDO0')
     expect(lines).toContain('- Startobjekt: [Schema ZDO0](#schema-ZDO0)')
     expect(lines).toContain('- Exporte: documentation.fixed.txt, Druckdatum 05.12.2026')
-    expect(lines).toContain('- Enthalten: 4 Schemen, 4 PCRs, 1 fehlendes Objekt')
+    expect(lines).toContain('- Enthalten: 4 Schemen, 4 PCRs')
+    expect(lines).toContain('- Hinweise zum Stand: [1 fehlendes Objekt, 2 Diagnosen](#hinweise)')
   })
 
   it('lists several exports in load order', () => {
@@ -120,7 +122,13 @@ describe('Kopf', () => {
   })
 
   it('returns the Anzahlen with the file', () => {
-    expect(zdo0().counts).toEqual({ schemas: 4, pcrs: 4, missing: 1 })
+    expect(zdo0().counts).toEqual({
+      schemas: 4,
+      pcrs: 4,
+      missing: 1,
+      onlyViaDeactivated: 1,
+      notes: { notContained: 0, missing: 1, diagnoses: 2 },
+    })
   })
 })
 
@@ -190,8 +198,18 @@ describe('Schema-Tabelle', () => {
     expect(zdo1[2][2]).toBe('[ZDN1](#schema-ZDN1)')
   })
 
-  it('names a call to a Fehlendes Objekt without a Sprungmarke', () => {
-    expect(rows(zdo0().content, 'schema-ZDO0')[9][2]).toBe('ZDO9')
+  it('names a call to a missing schema „fehlt im Stand“, without a Sprungmarke and without a section of its own', () => {
+    const { content } = zdo0()
+    expect(rows(content, 'schema-ZDO0')[9][2]).toBe('ZDO9 (fehlt im Stand)')
+    expect(content).not.toContain('#schema-ZDO9')
+    expect(content).not.toContain('<a id="schema-ZDO9">')
+  })
+
+  it('names a `PCY` call to a missing PCR „fehlt im Stand“, without a Sprungmarke and without a section of its own', () => {
+    const { content } = markdown(standOf(fixture('pcr-tree.fixed.txt')), { kind: 'pcr', name: 'ZB02' })
+    expect(caseTree(content, 'pcr-ZB04').join('\n')).toContain('PCY ZB99 (fehlt im Stand)')
+    expect(content).not.toContain('#pcr-ZB99')
+    expect(content).not.toContain('<a id="pcr-ZB99">')
   })
 
   it('marks a Klammer end without start as not closed', () => {
@@ -243,7 +261,13 @@ describe('Dateiname und Anzahlen', () => {
     expect(documentationCounts(stand, { kind: 'schema', name: 'ZDO1' })).toEqual(
       markdown(stand, { kind: 'schema', name: 'ZDO1' }).counts,
     )
-    expect(documentationCounts(stand, { kind: 'schema', name: 'ZDO1' })).toEqual({ schemas: 2, pcrs: 3, missing: 0 })
+    expect(documentationCounts(stand, { kind: 'schema', name: 'ZDO1' })).toEqual({
+      schemas: 2,
+      pcrs: 3,
+      missing: 0,
+      onlyViaDeactivated: 0,
+      notes: { notContained: 0, missing: 1, diagnoses: 2 },
+    })
   })
 })
 
@@ -318,10 +342,16 @@ describe('PCR-Fallbaum', () => {
 describe('PCR als Startobjekt', () => {
   it('contains the PCR and the PCRs it calls, no schemas', () => {
     const doc = markdown(standOf(fixture('pcr-tree.fixed.txt')), { kind: 'pcr', name: 'ZB02' })
-    expect(targets(doc.content)).toEqual(['pcr-ZB02', 'pcr-ZB03', 'pcr-ZB04'])
+    expect(targets(doc.content)).toEqual(['pcr-ZB02', 'pcr-ZB03', 'pcr-ZB04', 'hinweise'])
     expect(doc.fileName).toBe('ZB02-dokumentation.md')
     expect(doc.content.split('\n')).toContain('- Startobjekt: [PCR ZB02](#pcr-ZB02)')
-    expect(doc.counts).toEqual({ schemas: 0, pcrs: 3, missing: 1 })
+    expect(doc.counts).toEqual({
+      schemas: 0,
+      pcrs: 3,
+      missing: 1,
+      onlyViaDeactivated: 0,
+      notes: { notContained: 0, missing: 1, diagnoses: 4 },
+    })
   })
 })
 
@@ -419,5 +449,187 @@ describe('HTML', () => {
     expect(print).toContain('.table { overflow: visible;')
     expect(content).toContain('.table { overflow-x: auto;')
     expect(content).toContain('<div class="table">\n<table>\n<thead>')
+  })
+})
+
+describe('„nur über deaktivierte Aufrufe“', () => {
+  const kindLine = (content: string, anchor: string) => section(content, anchor).find((line) => line.startsWith('- Art:'))
+
+  it('marks an object only reachable via a deactivated call, with the same answer as the Querverweise', () => {
+    const stand = standOf(fixture('xref-index.fixed.txt'))
+    const doc = markdown(stand, { kind: 'schema', name: 'ZT70' })
+    expect(['pcr-ZP70', 'pcr-ZP71', 'pcr-ZP72', 'pcr-ZP73'].map((anchor) => kindLine(doc.content, anchor))).toEqual([
+      '- Art: PCR',
+      '- Art: PCR, nur über deaktivierte Aufrufe',
+      '- Art: PCR',
+      '- Art: PCR, nur über deaktivierte Aufrufe',
+    ])
+    for (const name of ['ZP70', 'ZP71', 'ZP72', 'ZP73']) {
+      const flagged = kindLine(doc.content, `pcr-${name}`)!.endsWith('nur über deaktivierte Aufrufe')
+      expect(flagged).toBe(onlyViaDeactivated(stand, { kind: 'pcr', name }))
+      // The Querverweis of an operation of the PCR says the same.
+      const hit = [...stand.index.operations.values()].flat().find((h) => h.pcr === name)!
+      expect(flagged).toBe(hit.onlyViaDeactivated)
+    }
+    expect(doc.counts.onlyViaDeactivated).toBe(2)
+  })
+
+  it('marks a schema too, and refers to the Hauptschemen of the Stand, not to the Startobjekt', () => {
+    const stand = standOf(fixture('documentation.fixed.txt'))
+    expect(kindLine(zdo0().content, 'schema-ZDO2')).toBe('- Art: Schema, nur über deaktivierte Aufrufe')
+    expect(kindLine(zdo0().content, 'schema-ZDO1')).toBe('- Art: Schema')
+    const own = markdown(stand, { kind: 'schema', name: 'ZDO2' })
+    expect(kindLine(own.content, 'schema-ZDO2')).toBe('- Art: Schema, nur über deaktivierte Aufrufe')
+    expect(own.counts.onlyViaDeactivated).toBe(1)
+  })
+})
+
+describe('„Hinweise zum Stand“', () => {
+  const notes = (content: string) => section(content, 'hinweise')
+
+  it('lists the Fehlende Objekte and the Diagnosen with export, line and Originaltext at the end', () => {
+    const { content } = zdo0()
+    expect(targets(content).at(-1)).toBe('hinweise')
+    expect(notes(content)).toEqual([
+      '<a id="hinweise"></a>',
+      '',
+      '## Hinweise zum Stand',
+      '',
+      '### Fehlende Objekte',
+      '',
+      '- Schema ZDO9, aufgerufen aus [ZDO0, Zeile 010](#schema-ZDO0)',
+      '',
+      '### Diagnosen',
+      '',
+      '- Nicht geschlossene Klammer, documentation.fixed.txt, Zeile 32: ZDO0 011 LPBEG IT                      Offene Schleife',
+      '- Fehlendes Objekt, documentation.fixed.txt, Zeile 31: ZDO0 010 COPY  ZDO9                    Fehlendes Schema',
+      '',
+    ])
+  })
+
+  it('says „keine“ without empty headings when there is nothing to report', () => {
+    const { content, counts } = markdown(standOf(fixture('subschema-nesting.fixed.txt')), { kind: 'schema', name: 'ZT10' })
+    expect(notes(content)).toEqual(['<a id="hinweise"></a>', '', '## Hinweise zum Stand', '', 'keine', ''])
+    expect(content).not.toContain('### ')
+    expect(content.split('\n')).toContain('- Hinweise zum Stand: [keine](#hinweise)')
+    expect(counts.notes).toEqual({ notContained: 0, missing: 0, diagnoses: 0 })
+  })
+
+  it('refers to the whole Stand, not only to the Aufrufhülle', () => {
+    // ZDO1 does not call the missing ZDO9, and the open loop is in ZDO0.
+    const { content } = markdown(standOf(fixture('documentation.fixed.txt')), { kind: 'schema', name: 'ZDO1' })
+    const lines = notes(content)
+    expect(lines).toContain('- Schema ZDO9, aufgerufen aus ZDO0, Zeile 010')
+    expect(lines.filter((line) => line.startsWith('- '))).toHaveLength(3)
+  })
+
+  it('lists a missing PCR with its calling PCR', () => {
+    const { content } = markdown(standOf(fixture('pcr-tree.fixed.txt')), { kind: 'pcr', name: 'ZB02' })
+    expect(notes(content)).toContain('- PCR ZB99, aufgerufen aus [ZB04](#pcr-ZB04)')
+  })
+
+  it('names in the Kopf as many Fehlende Objekte as the Hinweise list', () => {
+    const stand = standOf(fixture('documentation.fixed.txt'), fixture('pcr-tree.fixed.txt'))
+    const { content, counts } = markdown(stand, { kind: 'schema', name: 'ZDO1' })
+    const lines = notes(content)
+    const missing = lines.slice(lines.indexOf('### Fehlende Objekte'), lines.indexOf('### Diagnosen'))
+    expect(missing.filter((line) => line.startsWith('- '))).toHaveLength(2)
+    expect(content.split('\n')).toContain('- Hinweise zum Stand: [2 fehlende Objekte, 6 Diagnosen](#hinweise)')
+    expect(counts.notes).toMatchObject({ missing: 2, diagnoses: 6 })
+  })
+})
+
+describe('„Im Stand, aber nicht enthalten“', () => {
+  const notContained = (content: string) => {
+    const lines = section(content, 'hinweise')
+    const at = lines.indexOf('### Im Stand, aber nicht enthalten')
+    if (at < 0) return undefined
+    const end = lines.findIndex((line, i) => i > at + 1 && !line.startsWith('- '))
+    return lines.slice(at + 2, end)
+  }
+  const twoMain = () => standOf(fixture('two-main-schemas.fixed.txt'))
+
+  it('names every object of the Stand outside the Aufrufhülle of a Hauptschema, for each of two Hauptschemen', () => {
+    const zt30 = markdown(twoMain(), { kind: 'schema', name: 'ZT30' })
+    expect(notContained(zt30.content)).toEqual(['- Schema ZT40'])
+    expect(zt30.counts.notes.notContained).toBe(1)
+    const zt40 = markdown(twoMain(), { kind: 'schema', name: 'ZT40' })
+    expect(notContained(zt40.content)).toEqual(['- Schema ZT30', '- Schema ZT31'])
+    expect(zt40.counts.notes.notContained).toBe(2)
+  })
+
+  it('names schemas and PCRs, and contains no object of the document', () => {
+    const stand = standOf(fixture('documentation.fixed.txt'), fixture('pcr-tree.fixed.txt'))
+    const doc = markdown(stand, { kind: 'schema', name: 'ZDO0' })
+    expect(notContained(doc.content)).toEqual([
+      '- Schema ZTB0',
+      ...['ZB01', 'ZB02', 'ZB03', 'ZB04', 'ZB05', 'ZB06', 'ZB07'].map((name) => `- PCR ${name}`),
+    ])
+  })
+
+  it('is left out for a sub-schema or a PCR as Startobjekt', () => {
+    const stand = standOf(fixture('two-main-schemas.fixed.txt'), fixture('pcr-tree.fixed.txt'))
+    for (const start of [
+      { kind: 'schema', name: 'ZT31' },
+      { kind: 'pcr', name: 'ZB02' },
+    ] as const) {
+      const doc = markdown(stand, start)
+      expect(notContained(doc.content)).toBeUndefined()
+      expect(doc.counts.notes.notContained).toBe(0)
+    }
+  })
+})
+
+describe('Auffälliges in HTML und Markdown', () => {
+  const html = (stand: Stand, start: StartObject) => createDocumentation(stand, { start, format: 'html' }).content
+  const count = (content: string, text: string) => content.split(text).length - 1
+  const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&amp;': '&', '&quot;': '"', '&#39;': "'" }
+  const decode = (text: string) => text.replace(/&(lt|gt|amp|quot|#39);/g, (entity) => ENTITIES[entity])
+  /** „Hinweise zum Stand“ as [heading, entries as plain text][] (Sprungmarken reduced to their text). */
+  const mdNotes = (content: string) => {
+    const lines = content.slice(content.indexOf('<a id="hinweise">')).split('\n')
+    const groups: [string, string[]][] = []
+    for (const line of lines) {
+      if (line.startsWith('### ')) groups.push([line.slice(4), []])
+      else if (line.startsWith('- ')) groups
+          .at(-1)![1]
+          .push(decode(line.slice(2).replace(/\[([^\]]*)\]\(#[^)]*\)/g, '$1').replace(/\\(.)/g, '$1')))
+      else if (line === 'keine') groups.push(['keine', []])
+    }
+    return groups
+  }
+  const htmlNotes = (content: string) => {
+    const part = content.slice(content.indexOf('<section id="hinweise">'), content.indexOf('</main>'))
+    if (/<p>keine<\/p>/.test(part)) return [['keine', []]]
+    return [...part.matchAll(/<h3>([^<]*)<\/h3>\n<ul class="notes">(.*?)<\/ul>/g)].map((m) => [
+      m[1],
+      [...m[2].matchAll(/<li>(.*?)<\/li>/g)].map((li) => decode(li[1].replace(/<[^>]+>/g, ''))),
+    ])
+  }
+
+  it('has the same Kennzeichen, „fehlt im Stand“ and Hinweise in both formats', () => {
+    const stand = standOf(fixture('documentation.fixed.txt'), fixture('pcr-tree.fixed.txt'), fixture('xref-index.fixed.txt'))
+    for (const start of [
+      { kind: 'schema', name: 'ZDO0' },
+      { kind: 'schema', name: 'ZT70' },
+      { kind: 'schema', name: 'ZDO1' },
+      { kind: 'pcr', name: 'ZB02' },
+    ] as const) {
+      const md = markdown(stand, start).content
+      const page = html(stand, start)
+      for (const text of ['nur über deaktivierte Aufrufe', 'fehlt im Stand', 'Im Stand, aber nicht enthalten'])
+        expect(count(page, text), `${start.name}: ${text}`).toBe(count(md, text))
+      expect(htmlNotes(page)).toEqual(mdNotes(md))
+      expect(mdNotes(md).length).toBeGreaterThan(0)
+    }
+    expect(count(html(stand, { kind: 'schema', name: 'ZT70' }), 'nur über deaktivierte Aufrufe')).toBe(2)
+  })
+
+  it('says „keine“ in both formats when there is nothing to report', () => {
+    const stand = standOf(fixture('subschema-nesting.fixed.txt'))
+    const start: StartObject = { kind: 'schema', name: 'ZT10' }
+    expect(htmlNotes(html(stand, start))).toEqual([['keine', []]])
+    expect(mdNotes(markdown(stand, start).content)).toEqual([['keine', []]])
+    expect(html(stand, start)).not.toContain('<h3>')
   })
 })

@@ -1,5 +1,15 @@
 import { de } from '@/i18n/de'
-import type { CaseTree, CaseTreeNode, DocBlock, DocSection, DocumentStructure, Fact, Inline, SchemaRow } from './structure'
+import type {
+  CaseTree,
+  CaseTreeNode,
+  DocBlock,
+  DocSection,
+  DocumentStructure,
+  Fact,
+  Inline,
+  SchemaRow,
+  StandNotes,
+} from './structure'
 
 /**
  * HTML-Ausgabe of the formatneutrale Struktur: one file that works on its own. Styles are in the file, the fonts of
@@ -36,6 +46,7 @@ export function renderHtml(doc: DocumentStructure, fonts: readonly EmbeddedFont[
     `<nav aria-labelledby="toc"><h2 id="toc">${escapeHtml(t.toc)}</h2>`,
     `<ul class="toc">${toc.join('')}</ul></nav>`,
     ...doc.sections.map(renderSection),
+    renderNotes(doc.notes),
     '</main>',
     '</body>',
     '</html>',
@@ -75,6 +86,20 @@ function renderSection(section: DocSection): string {
     ...section.body.map(renderBlock),
     '</section>',
   ].join('\n')
+}
+
+/** „Hinweise zum Stand“ as in Markdown: one sub-heading per group with entries, „keine“ without any. */
+function renderNotes(notes: StandNotes): string {
+  const groups =
+    notes.groups.length === 0
+      ? [`<p>${escapeHtml(de.documentation.doc.none)}</p>`]
+      : notes.groups.map(
+          (group) =>
+            `<h3>${escapeHtml(group.title)}</h3>\n<ul class="notes">${group.entries
+              .map((entry) => `<li>${inlines(entry)}</li>`)
+              .join('')}</ul>`,
+        )
+  return [`<section id="${attr(notes.anchor)}">`, `<h2>${escapeHtml(notes.title)}</h2>`, ...groups, '</section>'].join('\n')
 }
 
 function renderBlock(block: DocBlock): string {
@@ -175,6 +200,7 @@ body { margin: 0; background: #ffffff; color: #0f172a; font: 14px/1.5 'Inter', u
 main { max-width: 1200px; margin: 0 auto; padding: 24px 32px 48px; }
 h1 { font-size: 24px; font-weight: 600; margin: 0 0 12px; overflow-wrap: anywhere; }
 h2 { font-size: 18px; font-weight: 600; margin: 0 0 8px; overflow-wrap: anywhere; }
+h3 { font-size: 15px; font-weight: 600; margin: 16px 0 4px; }
 section { margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
 nav { margin-top: 24px; }
 a { color: #0f766e; text-decoration: underline; text-underline-offset: 2px; }
@@ -200,6 +226,7 @@ tr.deactivated td.note { color: #a16207; }
 .tree ul { border-left: 1px solid #e2e8f0; margin-left: 4px; padding-left: 16px; }
 .tree li { margin: 2px 0; overflow-wrap: anywhere; }
 .group { font-weight: 600; }
+.notes li { margin: 2px 0; overflow-wrap: anywhere; }
 .result { color: #7c3aed; }
 em { color: #64748b; }
 @media (max-width: 640px) {
@@ -212,7 +239,7 @@ em { color: #64748b; }
   main { max-width: none; padding: 0; }
   a { color: inherit; }
   nav, section { break-before: auto; }
-  h2 { break-after: avoid; }
+  h2, h3 { break-after: avoid; }
   .table { overflow: visible; border: 0; border-radius: 0; }
   table { width: 100%; }
   thead { display: table-header-group; }
