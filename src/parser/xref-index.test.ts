@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand, type XrefHit } from '@/model'
 import { fixture } from '@/test/fixture'
-import { addExport, type AddExportResult } from './index'
+import { addExport, onlyViaDeactivated, type AddExportResult } from './index'
 
 function accepted(result: AddExportResult) {
   if (result.status !== 'accepted') throw new Error(`expected accepted, got ${result.reason}`)
@@ -72,6 +72,18 @@ describe('addExport: cross-reference index', () => {
 
     it('does not flag a PCR that is called from a deactivated and additionally from an active schema line', () => {
       expect(operation(load(file), 'ZZZ99')).toContainEqual(['ZP72', 12, false])
+    })
+
+    it('answers per object (schema or PCR) with the same definition as the hits', () => {
+      const stand = load(file)
+      const only = (kind: 'schema' | 'pcr', name: string) => onlyViaDeactivated(stand, { kind, name })
+      expect(['ZP70', 'ZP71', 'ZP72', 'ZP73'].map((name) => only('pcr', name))).toEqual([false, true, false, true])
+      expect(only('schema', 'ZT70')).toBe(false)
+      expect(only('schema', 'ZP71')).toBe(false)
+
+      const nesting = load('subschema-nesting.fixed.txt')
+      expect(onlyViaDeactivated(nesting, { kind: 'schema', name: 'ZT13' })).toBe(true)
+      expect(onlyViaDeactivated(nesting, { kind: 'schema', name: 'ZT12' })).toBe(false)
     })
   })
 

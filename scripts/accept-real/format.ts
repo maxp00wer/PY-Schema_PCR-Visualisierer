@@ -1,6 +1,7 @@
 import type { CompareBalance, KindBalance } from './compare-balance'
 import type { ContentBalance, Longest } from './content-balance'
 import type { Frequency } from './count'
+import type { DocumentationBalance } from './documentation-balance'
 import type { PcrBalance } from './pcr-balance'
 import type { StructureBalance } from './structure-balance'
 import type { XrefBalance } from './xref-balance'
@@ -120,5 +121,25 @@ export function formatCompareBalance(balance: CompareBalance): string[] {
           (m) =>
             `    Hauptschema ${m.name}: ${CHANGE_LABELS[m.change]}, ${m.below ? 'Änderungen darunter' : 'keine Änderungen darunter'}`,
         )),
+  ]
+}
+
+/**
+ * The Dokumentationsbilanz of one Startobjekt as indented console lines: the independently counted Aufrufhülle, then
+ * per format time, size, Byte-Gleichheit and what the Dokument contains.
+ */
+export function formatDocumentationBalance(balance: DocumentationBalance): string[] {
+  const c = balance.closure
+  return [
+    `  Aufrufhülle: ${plural(c.schemen, 'Schema', 'Schemen')}, ${plural(c.schemazeilen, 'Schemazeile', 'Schemazeilen')}, ` +
+      `${plural(c.pcrs, 'PCR', 'PCRs')}, ${plural(c.faelle, 'Fall', 'Fälle')}; nicht enthalten ${formatNumber(c.nichtEnthalten)}, ` +
+      `fehlend ${formatNumber(c.fehlend)}, Diagnosen ${formatNumber(c.diagnosen)}`,
+    ...balance.formats.map(({ format, ms, bytes, identical, counts: d }) =>
+      [
+        `  ${format === 'html' ? 'HTML' : 'Markdown'}: ${formatNumber(ms)} ms, ${formatNumber(Math.round(bytes / 1024))} KB, ${identical ? 'byte-gleich' : 'NICHT byte-gleich'}`,
+        `Dokument ${formatNumber(d.schemen)} / ${formatNumber(d.schemazeilen)} / ${formatNumber(d.pcrs)} / ${formatNumber(d.faelle)}`,
+        `nur deaktiviert ${formatNumber(d.nurDeaktiviert)}, nicht enthalten ${formatNumber(d.nichtEnthalten)}, fehlend ${formatNumber(d.fehlend)}, Diagnosen ${formatNumber(d.diagnosen)}`,
+      ].join('; '),
+    ),
   ]
 }

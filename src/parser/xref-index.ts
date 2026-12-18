@@ -29,7 +29,15 @@ export function buildXrefIndex(stand: Stand): XrefIndex {
     const present = call.to.kind === 'schema' ? stand.schemas.has(call.to.name) : stand.pcrs.has(call.to.name)
     push(calls, call.to.name, { ...call, missing: !present, onlyViaDeactivated: onlyViaDeactivated.has(callerKey(call)) })
   }
-  return { calls, operations, wageTypes }
+  return { calls, operations, wageTypes, onlyViaDeactivated }
+}
+
+/**
+ * „Nur über deaktivierte Aufrufe erreichbar“ for one object of the Stand: reachable from the main schemas, but only via
+ * paths containing a deactivated call. The same answer as the Querverweise (`XrefHit`, `CallHit`).
+ */
+export function onlyViaDeactivated(stand: Stand, object: { readonly kind: ObjectKind; readonly name: string }): boolean {
+  return stand.index.onlyViaDeactivated.has(key(object.kind, object.name))
 }
 
 const key = (kind: ObjectKind, name: string) => `${kind}:${name}`

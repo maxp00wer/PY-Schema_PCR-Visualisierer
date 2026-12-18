@@ -419,4 +419,81 @@ export const de = {
     dark: 'Dunkel',
     system: 'System',
   },
+  /** Dokumentation (PROJ-6): button and dialog in the detail column, and all texts of the generated file. */
+  documentation: {
+    /** Button in the detail column (schema or PCR of the Stand, not in a Vergleich). */
+    create: 'Dokumentation erstellen',
+    dialog: {
+      title: 'Dokumentation erstellen',
+      description: (name: string) => `Startobjekt ${name} mit allem, was es aufruft, jedes Objekt einmal.`,
+      counts: 'Enthalten',
+      schemas: (n: number) => plural(n, 'Schema', 'Schemen'),
+      pcrs: (n: number) => plural(n, 'PCR', 'PCRs'),
+      missing: (n: number) => plural(n, 'fehlendes Objekt', 'fehlende Objekte'),
+      format: 'Format',
+      formats: { html: 'HTML', markdown: 'Markdown' },
+      /** Switch for a Schema as Startobjekt: the document holds only the schemas. */
+      withoutPcrs: 'ohne PCRs',
+      cancel: 'Abbrechen',
+      download: 'Herunterladen',
+    },
+    /** File name: `<Startobjekt>-dokumentation.<ext>`. */
+    fileName: (name: string, extension: string) => `${name}-dokumentation.${extension}`,
+    /** Texts inside the generated file. */
+    doc: {
+      title: (name: string) => `Dokumentation ${name}`,
+      startObject: 'Startobjekt',
+      exports: 'Exporte',
+      exportEntry: (fileName: string, date: string) => (date ? `${fileName}, Druckdatum ${date}` : `${fileName}, ohne Druckdatum`),
+      counts: 'Enthalten',
+      countList: (schemas: number, pcrs: number) => `${plural(schemas, 'Schema', 'Schemen')}, ${plural(pcrs, 'PCR', 'PCRs')}`,
+      /** „Hinweise zum Stand“: heading at the end, and in the Kopf with the number of findings. */
+      notes: 'Hinweise zum Stand',
+      notesSummary: (missing: number, diagnoses: number) =>
+        `${plural(missing, 'fehlendes Objekt', 'fehlende Objekte')}, ${plural(diagnoses, 'Diagnose', 'Diagnosen')}`,
+      none: 'keine',
+      missingObjects: 'Fehlende Objekte',
+      diagnoses: 'Diagnosen',
+      /** Objects of the Stand outside the Aufrufhülle of a Hauptschema (not „nicht aufgerufen“ from the Querverweise). */
+      notContained: 'Im Stand, aber nicht enthalten',
+      /** Between a Fehlendes Objekt and its Aufrufstellen. */
+      calledFromPrefix: ', aufgerufen aus ',
+      toc: 'Inhalt',
+      kinds: { schema: 'Schema', pcr: 'PCR' },
+      section: (kind: string, name: string) => `${kind} ${name}`,
+      kind: 'Art',
+      main: 'Hauptschema',
+      /** Kennzeichen of an object reachable from the Hauptschemen only via deactivated calls (as in the Querverweise). */
+      onlyViaDeactivated: 'nur über deaktivierte Aufrufe',
+      /** After a call to a Fehlendes Objekt (no Sprungmarke). */
+      missingSuffix: ' (fehlt im Stand)',
+      /** After a call to a PCR left out by „ohne PCRs“ (no Sprungmarke). */
+      omittedSuffix: ' (nicht enthalten)',
+      /** Kopf with „ohne PCRs“. */
+      pcrsLabel: 'PCRs',
+      pcrsOmitted: 'ausgelassen („ohne PCRs“)',
+      shortText: 'Kurztext',
+      source: 'Fundstelle',
+      sourceRef: (fileName: string, line: number) => `${fileName}, Zeile ${line}`,
+      calledFrom: 'Aufgerufen aus',
+      calledFromNone: 'keine Aufrufstelle',
+      schemaLine: (schema: string, lineNo: string) => `${schema}, Zeile ${lineNo}`,
+      /** After a deactivated Aufrufstelle. */
+      deactivatedSuffix: ' (deaktiviert)',
+      columns: {
+        lineNo: 'Zeile',
+        function: 'Funktion',
+        par1: 'Par1',
+        par2: 'Par2',
+        par3: 'Par3',
+        par4: 'Par4',
+        text: 'Text',
+        notes: 'Hinweis',
+      },
+      deactivated: 'deaktiviert',
+      unclosed: 'Klammer nicht geschlossen',
+      /** Lohnart level of a PCR-Fallbaum. */
+      wageType: (wageType: string) => `Lohnart ${wageType}`,
+    },
+  },
 } as const

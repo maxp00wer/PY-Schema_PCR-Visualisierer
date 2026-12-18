@@ -1,7 +1,7 @@
 import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import type { CaseOperation } from '@/model'
-import { calledPcr, generatedWageType, PCR_CALL_OPERATIONS } from '@/parser'
+import { operandOf, operationNameOf } from './case-display'
 import { PcrRef } from './pcr-ref'
 import { usePcrRefs } from './pcr-refs'
 import { OperationRef } from './operation-ref'
@@ -37,7 +37,7 @@ export function OperationBlock({
           <span className="font-medium text-el-operation">
             <OperationRef operation={operation.name}>
               {decision && <span title={de.pcrView.decision}>◆</span>}
-              {operation.name}
+              {operationNameOf(operation)}
             </OperationRef>
           </span>
           <Operand operation={operation} />
@@ -45,7 +45,8 @@ export function OperationBlock({
       ) : (
         <span title={de.pcrView.unknownOperation} className="font-medium text-warning">
           <OperationRef operation={operation.name}>
-            {decision && <span title={de.pcrView.decision}>◆</span>}?{operation.raw.trim()}
+            {decision && <span title={de.pcrView.decision}>◆</span>}
+            {operationNameOf(operation)}
           </OperationRef>
         </span>
       )}
@@ -56,9 +57,11 @@ export function OperationBlock({
 
 function Operand({ operation }: { operation: CaseOperation }) {
   const refs = usePcrRefs()
-  const pcr = calledPcr(operation)
-  if (pcr !== undefined) {
+  const operand = operandOf(operation)
+  if (operand === undefined) return null
+  if (operand.kind === 'pcr') {
     const open = refs.onOpen
+    const pcr = operand.name
     return (
       <>
         {' '}
@@ -66,16 +69,13 @@ function Operand({ operation }: { operation: CaseOperation }) {
       </>
     )
   }
-  // PCY/GCY without a PCR name: flag and suffix are only shown in the raw lines.
-  if (!operation.operand || PCR_CALL_OPERATIONS.has(operation.name)) return null
-  const generated = generatedWageType(operation)
   return (
     <>
       {' '}
-      {generated !== undefined ? (
-        <WageTypeRef wageType={generated} className="font-medium" />
+      {operand.kind === 'wage-type' ? (
+        <WageTypeRef wageType={operand.wageType} className="font-medium" />
       ) : (
-        <span>{operation.operand}</span>
+        <span>{operand.text}</span>
       )}
     </>
   )

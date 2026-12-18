@@ -11,9 +11,13 @@
  * Je Vergleichspaar in `fixtures/private/vergleich/<name>/` (ausgang/*.txt, vergleich/*.txt) zusätzlich: Änderungsliste,
  * Diagramm mit Markierungen (Hauptschema, erste Ebene aufgeklappt) und Gegenüberstellung von Schema und PCR
  * (compare-plan.ts), in denselben Breiten und Farbmodi.
+ * Die Dokumentation (PROJ-6) des ersten Hauptschemas: Dialog „Dokumentation erstellen“ (hell und dunkel) und die
+ * heruntergeladene, im Browser geöffnete HTML-Datei (nur hell, sie hat kein dunkles Layout), je 1440 und 375 px. Die
+ * HTML-Datei liegt nur während des Laufs in einem temporären Ordner.
  * Ohne Dateien wird der Lauf übersprungen.
  */
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { emptyStand } from '@/model/stand'
@@ -22,7 +26,7 @@ import { privateExports, privatePairs, SCREENSHOT_DIR, type PrivatePair } from '
 import { captureView } from './capture'
 import { COMPARE_VIEW_LABELS, compareScreenshotFile, planCompareViews, type CompareViewPlan } from './compare-plan'
 import { findLayoutProblems, summarizeLayoutProblems } from './layout'
-import { planViews, screenshotFile, screenshotsViewport, THEMES, VIEW_LABELS, WIDTHS, type ViewId, type ViewPlan } from './plan'
+import { planViews, screenshotFile, screenshotsViewport, THEMES, themesOf, VIEW_LABELS, WIDTHS, type ViewId, type ViewPlan } from './plan'
 import {
   choose,
   chooseHit,
@@ -35,6 +39,8 @@ import {
   loadExport,
   loadPair,
   main,
+  openDocumentationDialog,
+  openDocumentationHtml,
   search,
   SEARCH_GROUP_OF,
   setTheme,
@@ -49,8 +55,11 @@ const pairs = privatePairs()
 // Playwright fails a run without tests, so an empty fixtures/private/ gets one skipped test.
 if (exports.length === 0 && pairs.length === 0) test.skip('accept:real:ui: keine Exporte in fixtures/private/', () => {})
 
-/** Brings the view up in the UI and returns the part of the page it is about. */
-async function show(page: Page, plan: ViewPlan): Promise<Locator> {
+/**
+ * Brings the view up in the UI and returns the part of the page it is about. „documentation-html“ returns the body
+ * of a new page with the opened HTML file (saved to `dir`); the caller closes it.
+ */
+async function show(page: Page, plan: ViewPlan, dir: string): Promise<Locator> {
   if ('skipped' in plan) throw new Error(`${plan.view} skipped`)
   // „Start nach dem Import“ shows the import summary; the other views come without it.
   if (plan.view !== 'start') await waitForToasts(page)
@@ -95,6 +104,10 @@ async function show(page: Page, plan: ViewPlan): Promise<Locator> {
       // The Abschnitt: heading and list of the Aufrufstellen.
       return heading.locator('xpath=..')
     }
+    case 'documentation-dialog':
+      return openDocumentationDialog(page, plan.schema)
+    case 'documentation-html':
+      return (await openDocumentationHtml(page, plan.schema, dir)).locator('body')
     case 'search-hits': {
       const list = await search(page, plan.text)
       await expect(list.getByRole('option').first()).toBeVisible()
@@ -108,16 +121,23 @@ async function show(page: Page, plan: ViewPlan): Promise<Locator> {
 /**
  * Switches to the theme and returns the part of the page the view is about. The open search
  * closes on the click on „Farbmodus wechseln“ (below 640 px its field even covers it), so the
- * hit list is closed for the switch and opened again in the new theme.
+ * hit list is closed for the switch and opened again in the new theme. The open Dokumentationsdialog covers the
+ * page (modal): closed for the switch and opened again. The HTML file of the Dokumentation has no theme.
  */
-async function switchTheme(page: Page, plan: ViewPlan, theme: Theme, target: Locator): Promise<Locator> {
+async function switchTheme(page: Page, plan: ViewPlan, theme: Theme, target: Locator, dir: string): Promise<Locator> {
+  if (plan.view === 'documentation-html') return target
+  if (plan.view === 'documentation-dialog') {
+    await page.keyboard.press('Escape')
+    await setTheme(page, theme)
+    return show(page, plan, dir)
+  }
   if (plan.view !== 'search-hits') {
     await setTheme(page, theme)
     return target
   }
   await closeSearch(page)
   await setTheme(page, theme)
-  return show(page, plan)
+  return show(page, plan, dir)
 }
 
 /** One view in one theme and width, as the page shows it right now. */
@@ -155,6 +175,8 @@ for (const { name, path } of exports) {
       'skipped' in p ? [`  übersprungen: ${VIEW_LABELS[p.view]} (${p.skipped})`] : [],
     )
 
+    // The downloaded Dokumentation holds customer logic: only in a temporary folder, removed afterwards.
+    const dir = mkdtempSync(join(tmpdir(), 'accept-real-ui-'))
     // A view that fails ends the export; the findings of the views before it are printed anyway.
     try {
       for (const width of WIDTHS) {
@@ -162,15 +184,18 @@ for (const { name, path } of exports) {
         for (const plan of plans) {
           if ('skipped' in plan) continue
           const label = VIEW_LABELS[plan.view]
-          const target = await test.step(`${width}px ${label}`, () => show(page, plan))
-          for (const theme of THEMES) {
-            const shown = await switchTheme(page, plan, theme, target)
-            const findings = await capture({ page, target: shown, exportName: name, view: plan.view, theme, width })
+          const target = await test.step(`${width}px ${label}`, () => show(page, plan, dir))
+          for (const theme of themesOf(plan.view)) {
+            const shown = await switchTheme(page, plan, theme, target, dir)
+            const findings = await capture({ page: shown.page(), target: shown, exportName: name, view: plan.view, theme, width })
             if (findings.length > 0) report.push(`  ${label} ${theme} ${width}px:`, ...findings.map((f) => `    ${f}`))
           }
+          if (plan.view === 'documentation-html') await target.page().close()
+          if (plan.view === 'documentation-dialog') await page.keyboard.press('Escape')
         }
       }
     } finally {
+      rmSync(dir, { recursive: true, force: true })
       console.log([`■ ${name}`, ...report].join('\n'))
     }
   })

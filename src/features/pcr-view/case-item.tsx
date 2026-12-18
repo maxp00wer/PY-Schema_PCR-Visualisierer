@@ -1,6 +1,7 @@
 import { de } from '@/i18n/de'
 import type { PcrCase } from '@/model'
-import { OTHERWISE, caseKey, childPath, orderedSubCases } from './arrange'
+import { caseKey, childPath, orderedSubCases } from './arrange'
+import { caseLabelOf, isEmptyCase } from './case-display'
 import { OperationBlock } from './operation-block'
 import { TreeItem } from './tree-item'
 
@@ -10,7 +11,7 @@ import { TreeItem } from './tree-item'
  */
 export function CaseItem({ pcrCase, level, path }: { pcrCase: PcrCase; level: number; path: string }) {
   const subCases = orderedSubCases(pcrCase)
-  const empty = pcrCase.operations.length === 0 && pcrCase.comments.length === 0 && subCases.length === 0
+  const empty = isEmptyCase(pcrCase)
   const title = de.pcrView.sources(
     pcrCase.lines.map((line) => de.detail.sourceRef(line.source.fileName, line.source.line)),
   )
@@ -50,14 +51,13 @@ export function CaseItem({ pcrCase, level, path }: { pcrCase: PcrCase; level: nu
 
 /** Ergebnis in mono (`= 1`, `= /108`), `*` as „`*` sonst“; a Fall ohne Elternfall keeps its full variable key. */
 export function CaseLabel({ pcrCase }: { pcrCase: Pick<PcrCase, 'variableKey' | 'result' | 'withoutParent'> }) {
-  if (pcrCase.withoutParent)
-    return <code className="shrink-0 font-mono text-[13px] font-semibold">= {pcrCase.variableKey} </code>
-  if (pcrCase.result === '') return null
-  if (pcrCase.result === OTHERWISE)
+  const label = caseLabelOf(pcrCase)
+  if (label.kind === 'none') return null
+  if (label.kind === 'otherwise')
     return (
       <span className="shrink-0 font-semibold">
         <code className="font-mono text-[13px]">*</code> {de.pcrView.otherwise}{' '}
       </span>
     )
-  return <code className="shrink-0 font-mono text-[13px] font-semibold">= {pcrCase.result} </code>
+  return <code className="shrink-0 font-mono text-[13px] font-semibold">= {label.text} </code>
 }
