@@ -164,6 +164,7 @@ function DetailContent({
           }
           marked={selection.source}
           onOpen={onOpenAsDiagram && (() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name }))}
+          actions={documentation && <DocumentationButton stand={stand} start={{ kind: 'pcr', name: pcr.name }} />}
           onJump={
             onJump &&
             ((name) =>
@@ -264,6 +265,7 @@ function PcrDetail({
   callSites,
   marked,
   onOpen,
+  actions,
   onJump,
   onJumpToWageType,
   onJumpToOperation,
@@ -276,6 +278,8 @@ function PcrDetail({
   /** Fundstelle of a line: its Fall is marked in the PCR-Ansicht (shown „Lesbar“ first). */
   marked?: SourceRef
   onOpen?: () => void
+  /** Further buttons in the header („Dokumentation erstellen“). */
+  actions?: ReactNode
   /** Click on a Verweis to another PCR. */
   onJump?: (name: string) => void
   /** Click on a Lohnart in the PCR-Ansicht. */
@@ -299,6 +303,7 @@ function PcrDetail({
         text={pcr.text}
         meta={de.detail.occurrences(pcr.occurrences.length)}
         onOpen={onOpen}
+        actions={actions}
       />
       {callSites}
       <ModeToggle mode={mode} onChange={setMode} />

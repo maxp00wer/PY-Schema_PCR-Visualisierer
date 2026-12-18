@@ -1,6 +1,17 @@
+import { arrangePcr, OTHERWISE, orderedSubCases, type ArrangedBranch } from '@/features/pcr-view/arrange'
+import { caseLabelOf, isEmptyCase, operandOf, operationNameOf } from '@/features/pcr-view/case-display'
 import { callSites } from '@/features/xref/xref'
 import { de } from '@/i18n/de'
-import { sameSource, sourceKey, type Bracket, type Schema, type Stand } from '@/model'
+import {
+  sameSource,
+  sourceKey,
+  type Bracket,
+  type Operation,
+  type Pcr,
+  type PcrCase,
+  type Schema,
+  type Stand,
+} from '@/model'
 import { callsByCaller, closureOf, objectKey, type Closure, type ObjectRef } from './closure'
 
 /**
@@ -45,7 +56,39 @@ export interface SchemaRow {
   readonly notes: readonly string[]
 }
 
-export type DocBlock = { readonly kind: 'schema-table'; readonly rows: readonly SchemaRow[] }
+/**
+ * Fall-Baum of a PCR, fully expanded, with the ordering and hiding rules of the PCR-Ansicht: `hints` replace hidden
+ * levels („gilt für alle ESG“, „für alle Lohnarten“), the nodes are ESG-Zweige, Lohnarten and Fälle.
+ */
+export interface CaseTree {
+  readonly kind: 'case-tree'
+  readonly hints: readonly string[]
+  readonly nodes: readonly CaseTreeNode[]
+}
+
+/** ESG-Zweig or Lohnart with a hint („für alle Lohnarten“, „alle übrigen“), or a Fall. */
+export type CaseTreeNode = CaseTreeGroup | CaseTreeCase
+
+export interface CaseTreeGroup {
+  readonly kind: 'group'
+  readonly label: string
+  readonly note?: string
+  readonly children: readonly CaseTreeNode[]
+}
+
+export interface CaseTreeCase {
+  readonly kind: 'case'
+  /** Ergebnis (`= 1`, `* sonst`, the full variable key of a Fall ohne Elternfall); `''` for the wage-type case. */
+  readonly label: string
+  /** Operationsfolge; a called PCR is a Sprungmarke if it has a section. */
+  readonly operations: readonly (readonly Inline[])[]
+  readonly comments: readonly string[]
+  /** No operation, comment or Unterfall („keine Operation“). */
+  readonly empty: boolean
+  readonly children: readonly CaseTreeNode[]
+}
+
+export type DocBlock = { readonly kind: 'schema-table'; readonly rows: readonly SchemaRow[] } | CaseTree
 
 export interface DocSection {
   readonly object: ObjectRef
@@ -144,8 +187,55 @@ function sectionOf(stand: Stand, object: ObjectRef, link: LinkTo): DocSection {
       { label: t.source, values: [[t.sourceRef(pcr.source.fileName, pcr.source.line)]] },
     ],
     calledFrom,
-    body: [],
+    body: [caseTreeOf(pcr, link)],
   }
+}
+
+/** The Fall-Baum as in the PCR-Ansicht (`arrangePcr`, `orderedSubCases`), with all levels expanded. */
+function caseTreeOf(pcr: Pcr, link: LinkTo): CaseTree {
+  const arranged = arrangePcr(pcr)
+  const single = arranged.esgLevel ? undefined : arranged.branches[0]
+  const hints = single ? [de.pcrView.allEsg, ...(single.wageTypeLevel ? [] : [de.pcrView.allWageTypes])] : []
+  const caseNode = (pcrCase: PcrCase): CaseTreeCase => {
+    const label = caseLabelOf(pcrCase)
+    return {
+      kind: 'case',
+      label: label.kind === 'none' ? '' : label.kind === 'otherwise' ? `${OTHERWISE} ${de.pcrView.otherwise}` : `= ${label.text}`,
+      operations: pcrCase.operations.map((operation) => operationOf(operation, link)),
+      comments: pcrCase.comments,
+      empty: isEmptyCase(pcrCase),
+      children: orderedSubCases(pcrCase).map(caseNode),
+    }
+  }
+  const branchContent = (branch: ArrangedBranch): CaseTreeNode[] =>
+    branch.wageTypeLevel
+      ? branch.wageTypes.map((wt) => ({
+          kind: 'group',
+          label: de.documentation.doc.wageType(wt.wageType),
+          ...(wt.others ? { note: de.pcrView.otherWageTypes } : {}),
+          children: wt.cases.map(caseNode),
+        }))
+      : branch.wageTypes.flatMap((wt) => wt.cases.map(caseNode))
+  const nodes = single
+    ? branchContent(single)
+    : arranged.branches.map(
+        (branch): CaseTreeGroup => ({
+          kind: 'group',
+          label: de.pcrView.esg(branch.esg),
+          ...(branch.wageTypeLevel ? {} : { note: de.pcrView.allWageTypes }),
+          children: branchContent(branch),
+        }),
+      )
+  return { kind: 'case-tree', hints, nodes }
+}
+
+/** An operation as in the PCR-Ansicht: name (raw text with „?“ if unknown), operand; `PCY`/`GCY` link the called PCR. */
+function operationOf(operation: Operation, link: LinkTo): Inline[] {
+  const name = operationNameOf(operation)
+  const operand = operandOf(operation)
+  if (operand === undefined) return [name]
+  if (operand.kind === 'pcr') return [`${name} `, link({ kind: 'pcr', name: operand.name }, operand.name)]
+  return [`${name} ${operand.kind === 'wage-type' ? operand.wageType : operand.text}`]
 }
 
 /** „Aufgerufen aus“: each direct Aufrufstelle once; a Sprungmarke only if the calling object has a section. */

@@ -1,5 +1,5 @@
 import { de } from '@/i18n/de'
-import type { DocBlock, DocSection, DocumentStructure, Fact, Inline, SchemaRow } from './structure'
+import type { CaseTree, CaseTreeNode, DocBlock, DocSection, DocumentStructure, Fact, Inline, SchemaRow } from './structure'
 
 /**
  * Markdown-Ausgabe of the formatneutrale Struktur. Sprungmarken are set explicitly (`<a id>` before each heading),
@@ -26,6 +26,7 @@ function renderSection(section: DocSection): string[] {
 }
 
 function renderBlock(block: DocBlock): string[] {
+  if (block.kind === 'case-tree') return caseTree(block)
   const c = de.documentation.doc.columns
   const header = [c.lineNo, c.function, c.par1, c.par2, c.par3, c.par4, c.text, c.notes]
   return [row(header.map(escape)), row(header.map(() => '---')), ...block.rows.map(schemaRow)]
@@ -39,6 +40,35 @@ function schemaRow(line: SchemaRow): string {
     escape(line.text),
     escape(line.notes.join(', ')),
   ])
+}
+
+/** Fall-Baum as nested lists, two spaces per level; hidden levels named in a line above it. */
+function caseTree(tree: CaseTree): string[] {
+  const out = tree.hints.length > 0 ? [escape(tree.hints.join(', ')), ''] : []
+  const walk = (nodes: readonly CaseTreeNode[], depth: number) => {
+    for (const node of nodes) {
+      out.push(`${'  '.repeat(depth)}- ${caseTreeLine(node)}`)
+      walk(node.children, depth + 1)
+    }
+  }
+  walk(tree.nodes, 0)
+  return out
+}
+
+/**
+ * `ESG 1 (für alle Lohnarten)`, `Lohnart **** (alle übrigen)`; a Fall as `= 1: ADDWT * · ELIMI * *Kommentar*`
+ * („keine Operation“ if it has nothing to show).
+ */
+function caseTreeLine(node: CaseTreeNode): string {
+  if (node.kind === 'group') return escape(node.note ? `${node.label} (${node.note})` : node.label)
+  const content = [
+    node.operations.map(inlines).join(' · '),
+    ...node.comments.map((comment) => `*${escape(comment)}*`),
+  ].filter((part) => part !== '')
+  if (node.empty || (content.length === 0 && node.label === '')) content.push(escape(de.pcrView.noOperation))
+  const label = escape(node.label)
+  if (content.length === 0) return label
+  return label === '' ? content.join(' ') : `${label}: ${content.join(' ')}`
 }
 
 const row = (cells: readonly string[]) => `| ${cells.join(' | ')} |`
