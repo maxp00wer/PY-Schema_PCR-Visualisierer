@@ -251,3 +251,16 @@ export async function openDocumentationHtml(page: Page, schema: string, dir: str
   await expect(html.getByRole('heading', { level: 1 })).toHaveText(`Dokumentation ${schema}`)
   return html
 }
+
+/**
+ * Scrolls the opened HTML file of the Dokumentation to the section with this Sprungmarke (its top at the top of the
+ * window, as far as the page goes) and returns the section. The window then shows the section, not Kopf and
+ * Inhaltsverzeichnis.
+ */
+export async function showDocumentationSection(html: Page, anchor: string) {
+  const section = html.locator(`section[id="${anchor}"]`)
+  await expect(section).toHaveCount(1)
+  await section.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await expect(section.getByRole('heading', { level: 2 })).toBeInViewport()
+  return section
+}
