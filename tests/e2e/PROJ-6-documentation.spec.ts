@@ -1,9 +1,9 @@
 /**
  * PROJ-6 Dokumentation, Seam 2: button in the detail column (schema and PCR), dialog with the Anzahlen, Abbrechen/Esc,
- * Markdown download, no button in a Vergleich or for a Fehlendes Objekt, operation at 375 px with the keyboard only.
+ * format choice with HTML and Markdown download, the opened HTML file, no button in a Vergleich or for a Fehlendes Objekt, operation at 375 px with the keyboard only.
  */
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 
 const fixture = (name: string) => fileURLToPath(new URL(`../../fixtures/rpdasc00/${name}`, import.meta.url))
@@ -31,6 +31,13 @@ async function pick(page: Page, groupLabel: string, name: string) {
   await expect(heading(page)).toHaveText(name)
 }
 
+/** Chooses the format in the open dialog. */
+async function chooseFormat(page: Page, format: 'HTML' | 'Markdown') {
+  const radio = dialog(page).getByRole('radiogroup', { name: 'Format' }).getByRole('radio', { name: format })
+  await radio.click()
+  await expect(radio).toBeChecked()
+}
+
 /** Fails the test on any download. */
 function noDownload(page: Page) {
   const downloads: string[] = []
@@ -46,6 +53,7 @@ test('the dialog shows the Anzahlen and downloads `<Startobjekt>-dokumentation.m
   await expect(dialog(page)).toContainText('2 Schemen')
   await expect(dialog(page)).toContainText('3 PCRs')
   await expect(dialog(page)).toContainText('0 fehlende Objekte')
+  await chooseFormat(page, 'Markdown')
 
   const download = page.waitForEvent('download')
   await dialog(page).getByRole('button', { name: 'Herunterladen' }).click()
@@ -86,7 +94,7 @@ test('the shown schema is the Startobjekt, also after a jump in the detail colum
   await expect(dialog(page)).toContainText('ZDO1')
   const download = page.waitForEvent('download')
   await dialog(page).getByRole('button', { name: 'Herunterladen' }).click()
-  expect((await download).suggestedFilename()).toBe('ZDO1-dokumentation.md')
+  expect((await download).suggestedFilename()).toBe('ZDO1-dokumentation.html')
 })
 
 test('no button for a Fehlendes Objekt or in a Vergleich', async ({ page }) => {
@@ -126,7 +134,7 @@ test('button and dialog work at 375 px with the keyboard only', async ({ page })
   for (let i = 0; i < 5 && !(await target.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
   await expect(target).toBeFocused()
   await page.keyboard.press('Enter')
-  expect((await download).suggestedFilename()).toBe('ZDO0-dokumentation.md')
+  expect((await download).suggestedFilename()).toBe('ZDO0-dokumentation.html')
 })
 
 test('a PCR is a Startobjekt too: dialog without „ohne PCRs“, download `<PCR>-dokumentation.md`', async ({ page }) => {
@@ -138,6 +146,7 @@ test('a PCR is a Startobjekt too: dialog without „ohne PCRs“, download `<PCR
   await expect(dialog(page)).toContainText('2 PCRs')
   await expect(dialog(page).getByRole('switch')).toHaveCount(0)
   await expect(dialog(page)).not.toContainText('ohne PCRs')
+  await chooseFormat(page, 'Markdown')
 
   const download = page.waitForEvent('download')
   await dialog(page).getByRole('button', { name: 'Herunterladen' }).click()
@@ -147,4 +156,41 @@ test('a PCR is a Startobjekt too: dialog without „ohne PCRs“, download `<PCR
   expect(content).toContain('- Startobjekt: [PCR ZDN1](#pcr-ZDN1)')
   expect(content).toContain('- PCY [ZDPB](#pcr-ZDPB)')
   expect(content).not.toContain('<a id="schema-')
+})
+
+test('HTML is the preset format; the downloaded file works on its own and a Sprungmarke jumps', async ({ page }, testInfo) => {
+  await load(page)
+  await pick(page, 'Hauptschemen', 'ZDO0')
+  await button(page).click()
+  const formats = dialog(page).getByRole('radiogroup', { name: 'Format' })
+  await expect(formats.getByRole('radio')).toHaveCount(2)
+  await expect(formats.getByRole('radio', { name: 'HTML' })).toBeChecked()
+
+  const download = page.waitForEvent('download')
+  await dialog(page).getByRole('button', { name: 'Herunterladen' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('ZDO0-dokumentation.html')
+  // Saved under its own name, so the browser opens it as HTML.
+  const path = testInfo.outputPath(file.suggestedFilename())
+  await file.saveAs(path)
+  const content = readFileSync(path, 'utf8')
+  expect(content).toContain("src: url(data:font/woff2;base64,")
+  expect(content).not.toMatch(/<script/i)
+
+  const requests: string[] = []
+  page.on('request', (request) => requests.push(request.url()))
+  const errors: string[] = []
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
+  await page.goto(pathToFileURL(path).href)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dokumentation ZDO0')
+  expect(await page.evaluate(() => document.fonts.check('14px Inter'))).toBe(true)
+  await page.getByRole('navigation').getByRole('link', { name: 'PCR ZDPB' }).click()
+  await expect(page).toHaveURL(/#pcr-ZDPB$/)
+  await expect(page.locator('#pcr-ZDPB').getByRole('heading', { level: 2 })).toBeInViewport()
+  expect(requests.filter((url) => !url.startsWith('file:') && !url.startsWith('data:'))).toEqual([])
+  expect(errors).toEqual([])
+
+  // Narrow window: wide tables scroll inside their box, the page itself does not get wider.
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })

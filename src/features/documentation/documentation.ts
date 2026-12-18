@@ -1,6 +1,7 @@
 import { de } from '@/i18n/de'
 import type { Stand } from '@/model'
 import { closureOf, type ObjectRef } from './closure'
+import { renderHtml, type EmbeddedFont } from './html'
 import { renderMarkdown } from './markdown'
 import { buildStructure, countsOf, type DocumentationCounts } from './structure'
 
@@ -12,11 +13,15 @@ import { buildStructure, countsOf, type DocumentationCounts } from './structure'
 /** The Schema or PCR the Dokumentation starts with; it must be defined in the Stand. */
 export type StartObject = ObjectRef
 
-export type DocumentationFormat = 'markdown'
+export type DocumentationFormat = 'html' | 'markdown'
+
+export type { EmbeddedFont }
 
 export interface DocumentationRequest {
   readonly start: StartObject
   readonly format: DocumentationFormat
+  /** Fonts of the app to embed into an HTML file; without them it falls back to the reader's system fonts. */
+  readonly fonts?: readonly EmbeddedFont[]
 }
 
 export interface Documentation {
@@ -27,12 +32,12 @@ export interface Documentation {
 
 export type { DocumentationCounts }
 
-const EXTENSIONS: Readonly<Record<DocumentationFormat, string>> = { markdown: 'md' }
+const EXTENSIONS: Readonly<Record<DocumentationFormat, string>> = { html: 'html', markdown: 'md' }
 
 export function createDocumentation(stand: Stand, request: DocumentationRequest): Documentation {
   const structure = buildStructure(stand, request.start)
   return {
-    content: renderMarkdown(structure),
+    content: request.format === 'html' ? renderHtml(structure, request.fonts) : renderMarkdown(structure),
     fileName: fileNameOf(request.start.name, EXTENSIONS[request.format]),
     counts: structure.counts,
   }

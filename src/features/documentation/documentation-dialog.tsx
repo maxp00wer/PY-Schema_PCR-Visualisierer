@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { FileDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,12 +11,22 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { de } from '@/i18n/de'
 import { downloadFile } from '@/lib/download'
 import type { Stand } from '@/model'
-import { createDocumentation, documentationCounts, type StartObject } from './documentation'
+import { createDocumentation, documentationCounts, type DocumentationFormat, type StartObject } from './documentation'
 
-const MIME_TYPES = { markdown: 'text/markdown;charset=utf-8' } as const
+const MIME_TYPES: Readonly<Record<DocumentationFormat, string>> = {
+  html: 'text/html;charset=utf-8',
+  markdown: 'text/markdown;charset=utf-8',
+}
+
+const FORMATS: readonly DocumentationFormat[] = ['html', 'markdown']
+
+/** The embedded fonts for HTML, loaded on demand so they stay out of the main bundle. */
+const loadFonts = () => import('./fonts').then((module) => module.DOCUMENT_FONTS)
 
 /**
  * „Dokumentation erstellen“ in the detail column: opens the dialog with the Anzahlen of the Aufrufhülle and downloads
@@ -40,9 +50,12 @@ export function DocumentationButton({ stand, start }: { stand: Stand; start: Sta
 function DocumentationDialogContent({ stand, start, onDone }: { stand: Stand; start: StartObject; onDone: () => void }) {
   const t = de.documentation.dialog
   const counts = useMemo(() => documentationCounts(stand, start), [stand, start])
-  const download = () => {
-    const doc = createDocumentation(stand, { start, format: 'markdown' })
-    downloadFile(doc.content, doc.fileName, MIME_TYPES.markdown)
+  const [format, setFormat] = useState<DocumentationFormat>('html')
+  const formatLabel = useId()
+  const download = async () => {
+    const fonts = format === 'html' ? await loadFonts() : undefined
+    const doc = createDocumentation(stand, { start, format, fonts })
+    downloadFile(doc.content, doc.fileName, MIME_TYPES[format])
     onDone()
   }
   return (
@@ -60,14 +73,30 @@ function DocumentationDialogContent({ stand, start, onDone }: { stand: Stand; st
             <li>{t.missing(counts.missing)}</li>
           </ul>
         </dd>
-        <dt className="text-muted-foreground">{t.format}</dt>
-        <dd>{t.markdown}</dd>
+        <dt className="text-muted-foreground" id={formatLabel}>
+          {t.format}
+        </dt>
+        <dd>
+          <RadioGroup
+            aria-labelledby={formatLabel}
+            value={format}
+            onValueChange={(value) => setFormat(value as DocumentationFormat)}
+            className="flex flex-wrap gap-x-4 gap-y-2"
+          >
+            {FORMATS.map((value) => (
+              <Label key={value} className="font-normal">
+                <RadioGroupItem value={value} />
+                {t.formats[value]}
+              </Label>
+            ))}
+          </RadioGroup>
+        </dd>
       </dl>
       <DialogFooter>
         <DialogClose asChild>
           <Button variant="outline">{t.cancel}</Button>
         </DialogClose>
-        <Button onClick={download}>
+        <Button onClick={() => void download()}>
           <FileDown aria-hidden />
           {t.download}
         </Button>
