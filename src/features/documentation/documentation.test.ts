@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand } from '@/model'
 import { addExport, type ExportFile } from '@/parser'
 import { fixture } from '@/test/fixture'
-import { createDocumentation, documentationCounts, type StartObject } from './documentation'
+import { createDocumentation, documentationCounts, type EmbeddedFont, type StartObject } from './documentation'
 
 function standOf(...files: ExportFile[]): Stand {
   let stand = emptyStand()
@@ -322,5 +322,102 @@ describe('PCR als Startobjekt', () => {
     expect(doc.fileName).toBe('ZB02-dokumentation.md')
     expect(doc.content.split('\n')).toContain('- Startobjekt: [PCR ZB02](#pcr-ZB02)')
     expect(doc.counts).toEqual({ schemas: 0, pcrs: 3, missing: 1 })
+  })
+})
+
+describe('HTML', () => {
+  const html = (stand: Stand, start: StartObject, fonts?: readonly EmbeddedFont[]) =>
+    createDocumentation(stand, { start, format: 'html', fonts })
+  const documentationStand = () => standOf(fixture('documentation.fixed.txt'))
+  /** Section targets (`<section id>`) in document order. */
+  const ids = (content: string) => [...content.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])
+  /** Section headings, as text. */
+  const headings = (content: string) => [...content.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1])
+  const hrefs = (content: string) => [...content.matchAll(/href="([^"]*)"/g)].map((m) => m[1])
+
+  it('has the same sections in the same order as the Markdown file, and every Sprungmarke has exactly one target', () => {
+    const stand = documentationStand()
+    for (const start of [
+      { kind: 'schema', name: 'ZDO0' },
+      { kind: 'pcr', name: 'ZDN1' },
+    ] as const) {
+      const md = markdown(stand, start).content
+      const { content } = html(stand, start)
+      expect(ids(content)).toEqual(targets(md))
+      expect(headings(content)).toEqual(md.split('\n').filter((l) => l.startsWith('## ')).map((l) => l.slice(3)))
+      const anchors = [...content.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
+      expect(new Set(anchors).size).toBe(anchors.length)
+      expect(hrefs(content).length).toBeGreaterThan(0)
+      for (const href of hrefs(content)) expect(anchors.filter((a) => `#${a}` === href)).toHaveLength(1)
+    }
+  })
+  it('masks special characters from the export so they show literally, with no script and no reference out of the file', () => {
+    const stand = standOf(
+      exportOf(
+        'ZSC2 001 COM                           a|b <script>x</script> & *s* _u_ `c`',
+        'ZSC2 002 COM                           "q" \'a\' <img src=x onerror=y> url(http://x)',
+      ),
+    )
+    const fonts = [{ family: 'Inter', weight: 400, dataUrl: 'data:font/woff2;base64,AAEC' }]
+    const { content } = html(stand, { kind: 'schema', name: 'ZSC2' }, fonts)
+    expect(content).toContain('<td class="text">a|b &lt;script&gt;x&lt;/script&gt; &amp; *s* _u_ `c`</td>')
+    expect(content).toContain('&quot;q&quot; &#39;a&#39; &lt;img src=x onerror=y&gt; url(http://x)</td>')
+    expect(content).toContain('<li><span class="label">Kurztext:</span> a|b &lt;script&gt;x&lt;/script&gt;')
+    expect(content).not.toMatch(/<script/i)
+    expect(content).not.toMatch(/<(img|link|iframe|object|embed)\b/i)
+    const tags = [...content.matchAll(/<[a-z][^>]*>/gi)].map((m) => m[0])
+    expect(tags.filter((tag) => /\son\w+=/i.test(tag))).toEqual([])
+    // References: attributes only to Sprungmarken, CSS `url(...)` only to embedded data.
+    const refs = [...content.matchAll(/\s(?:href|src|srcset|action|data)="([^"]*)"/g)].map((m) => m[1])
+    for (const ref of refs) expect(ref).toMatch(/^#/)
+    const css = content.slice(content.indexOf('<style>'), content.indexOf('</style>'))
+    expect([...css.matchAll(/url\(([^)]*)\)/g)].map((m) => m[1])).toEqual(['data:font/woff2;base64,AAEC'])
+    expect(css).not.toContain('@import')
+  })
+
+  it('embeds the handed-in fonts and leaves out a font that is not embedded data', () => {
+    const fonts = [
+      { family: 'Inter', weight: 600, dataUrl: 'data:font/woff2;base64,AAEC' },
+      { family: 'JetBrains Mono', weight: 400, dataUrl: 'https://example.com/font.woff2' },
+    ]
+    const { content } = html(documentationStand(), { kind: 'schema', name: 'ZDO1' }, fonts)
+    expect(content).toContain("@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600;")
+    expect(content).not.toContain('example.com')
+    expect(content).not.toContain("font-family: 'JetBrains Mono'; font-style")
+  })
+
+  it('indents Klammern and marks lines as in Markdown, with a Fall-Baum as nested lists', () => {
+    const { content } = html(documentationStand(), { kind: 'schema', name: 'ZDO0' })
+    const md = markdown(documentationStand(), { kind: 'schema', name: 'ZDO0' }).content
+    const htmlRows = [...content.matchAll(/<tr[^>]*><td class="code">(\d{3})<\/td><td class="code fn">([^<]*)<\/td>.*?<td class="note">([^<]*)<\/td><\/tr>/g)]
+    const mdRows = rows(md, 'schema-ZDO0').concat(rows(md, 'schema-ZDO1'), rows(md, 'schema-ZDN1'), rows(md, 'schema-ZDO2'))
+    expect(htmlRows.map((m) => [m[1], m[2], m[3]])).toEqual(mdRows.map((r) => [r[0], r[1], r[7]]))
+    expect(htmlRows.some((m) => m[2].startsWith(INDENT))).toBe(true)
+    expect(content).toMatch(/<tr class="deactivated">/)
+    expect(content).toMatch(/<ul class="tree"><li>/)
+  })
+
+  it('gives the same text when generated twice', () => {
+    const fonts = [{ family: 'Inter', weight: 400, dataUrl: 'data:font/woff2;base64,AAEC' }]
+    const start: StartObject = { kind: 'schema', name: 'ZDO0' }
+    expect(html(documentationStand(), start, fonts).content).toBe(html(documentationStand(), start, fonts).content)
+  })
+
+  it('is `<Startobjekt>-dokumentation.html` and a complete document', () => {
+    const doc = html(documentationStand(), { kind: 'schema', name: 'ZDO0' })
+    expect(doc.fileName).toBe('ZDO0-dokumentation.html')
+    expect(doc.content).toMatch(/^<!DOCTYPE html>\n<html lang="de">/)
+    expect(doc.content).toContain('<title>Dokumentation ZDO0</title>')
+    expect(doc.content).toMatch(/<\/html>\n$/)
+  })
+
+  it('has a print layout (table head repeated, rows kept, nothing cut off) and scrolls wide tables in a narrow window', () => {
+    const { content } = html(documentationStand(), { kind: 'schema', name: 'ZDO0' })
+    const print = content.slice(content.indexOf('@media print'))
+    expect(print).toContain('thead { display: table-header-group; }')
+    expect(print).toContain('tr { break-inside: avoid; }')
+    expect(print).toContain('.table { overflow: visible;')
+    expect(content).toContain('.table { overflow-x: auto;')
+    expect(content).toContain('<div class="table">\n<table>\n<thead>')
   })
 })

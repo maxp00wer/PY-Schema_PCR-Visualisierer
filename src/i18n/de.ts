@@ -431,7 +431,7 @@ export const de = {
       pcrs: (n: number) => plural(n, 'PCR', 'PCRs'),
       missing: (n: number) => plural(n, 'fehlendes Objekt', 'fehlende Objekte'),
       format: 'Format',
-      markdown: 'Markdown',
+      formats: { html: 'HTML', markdown: 'Markdown' },
       cancel: 'Abbrechen',
       download: 'Herunterladen',
     },
