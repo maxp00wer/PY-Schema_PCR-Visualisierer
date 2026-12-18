@@ -52,7 +52,7 @@ test('the dialog shows the Anzahlen and downloads `<Startobjekt>-dokumentation.m
   await expect(dialog(page)).toBeVisible()
   await expect(dialog(page)).toContainText('2 Schemen')
   await expect(dialog(page)).toContainText('3 PCRs')
-  await expect(dialog(page)).toContainText('0 fehlende Objekte')
+  await expect(dialog(page)).toContainText('1 fehlendes Objekt')
   await chooseFormat(page, 'Markdown')
 
   const download = page.waitForEvent('download')

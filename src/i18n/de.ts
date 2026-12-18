@@ -391,13 +391,6 @@ export const de = {
     /** Zusatz of a muted group. */
     states: {
       onlyViaDeactivated: 'nur über deaktivierte Aufrufe',
-      /** After a call to a Fehlendes Objekt (no Sprungmarke). */
-      missingSuffix: ' (fehlt im Stand)',
-      /** After a call to a PCR left out by „ohne PCRs“ (no Sprungmarke). */
-      omittedSuffix: ' (nicht enthalten)',
-      /** Kopf with „ohne PCRs“. */
-      pcrsLabel: 'PCRs',
-      pcrsOmitted: 'ausgelassen („ohne PCRs“)',
       notCalled: 'nicht aufgerufen',
     },
   },

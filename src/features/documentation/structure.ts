@@ -7,6 +7,7 @@ import {
   sameSource,
   sourceKey,
   type Bracket,
+  type Call,
   type Operation,
   type Pcr,
   type PcrCase,
@@ -17,7 +18,7 @@ import { byName, callsByCaller, closureOf, objectKey, type Closure, type Closure
 
 /**
  * Formatneutrale Struktur of a Dokumentation: Kopf, Inhaltsverzeichnis, one section per object, Hinweise. The
- * renderers (Markdown, later HTML) only lay it out, so both formats always say the same. All texts are final (from
+ * renderers (Markdown, HTML) only lay it out, so both formats always say the same. All texts are final (from
  * `de`); content from the export is plain text the renderer must mask.
  */
 
@@ -53,9 +54,17 @@ export interface SchemaRow {
   /** Par1–Par4; a called object's name is a Sprungmarke if it has a section. */
   readonly params: readonly [Inline, Inline, Inline, Inline]
   readonly text: string
-  /** Kennzeichen of the line („deaktiviert“, „Klammer nicht geschlossen“). */
+  /** Deactivated line; the renderers mark the row and name „deaktiviert“ first in the Hinweis column. */
+  readonly deactivated: boolean
+  /** Further Kennzeichen of the line („Klammer nicht geschlossen“). */
   readonly notes: readonly string[]
 }
+
+/** Text of the Hinweis column: „deaktiviert“ first, then the further Kennzeichen (the same in both formats). */
+export const rowNotes = (row: SchemaRow): string[] => [
+  ...(row.deactivated ? [de.documentation.doc.deactivated] : []),
+  ...row.notes,
+]
 
 /**
  * Fall-Baum of a PCR, fully expanded, with the ordering and hiding rules of the PCR-Ansicht: `hints` replace hidden
@@ -105,7 +114,10 @@ export interface DocSection {
 export interface DocumentationCounts {
   readonly schemas: number
   readonly pcrs: number
-  /** Fehlende Objekte called from within the Aufrufhülle (calls „fehlt im Stand“ in the document). */
+  /**
+   * Fehlende Objekte of the whole Stand, as listed in „Hinweise zum Stand“; the Kopf of the document and the dialog
+   * name this number.
+   */
   readonly missing: number
   /** Contained objects marked „nur über deaktivierte Aufrufe“. */
   readonly onlyViaDeactivated: number
@@ -116,8 +128,6 @@ export interface DocumentationCounts {
 export interface StandNotesCounts {
   /** „Im Stand, aber nicht enthalten“ (only with a Hauptschema as Startobjekt, else 0). */
   readonly notContained: number
-  /** Fehlende Objekte of the whole Stand; the Kopf names the same number. */
-  readonly missing: number
   readonly diagnoses: number
 }
 
@@ -150,11 +160,13 @@ export const NOTES_ANCHOR = 'hinweise'
 
 /**
  * Sprungmarke of an object: unique per Art + Name, also with special characters. Letters and digits stay, every
- * other character becomes `_` plus its 4-digit hex code (`>ABH` → `pcr-_003eABH`), so different names never collide.
+ * other UTF-16 code unit becomes `_` plus exactly 4 hex digits (`>ABH` → `pcr-_003eABH`; a character above U+FFFF as
+ * its two surrogates), so the code has a fixed width and different names never collide.
  */
 export function anchorOf(object: ObjectRef): string {
-  const name = [...object.name]
-    .map((char) => (/^[A-Za-z0-9]$/.test(char) ? char : `_${char.codePointAt(0)!.toString(16).padStart(4, '0')}`))
+  const name = object.name
+    .split('')
+    .map((unit) => (/^[A-Za-z0-9]$/.test(unit) ? unit : `_${unit.charCodeAt(0).toString(16).padStart(4, '0')}`))
     .join('')
   return `${object.kind}-${name}`
 }
@@ -167,11 +179,10 @@ export function countsOf(stand: Stand, start: ObjectRef, closure: Closure): Docu
   return {
     schemas: closure.schemas.length,
     pcrs: closure.pcrs.length,
-    missing: closure.missing.length,
+    missing: stand.missing.length,
     onlyViaDeactivated: onlyDeactivated.length,
     notes: {
       notContained: notContainedOf(stand, start, closure).length,
-      missing: stand.missing.length,
       diagnoses: stand.diagnoses.length,
     },
   }
@@ -218,7 +229,7 @@ export function buildStructure(stand: Stand, start: ObjectRef, options: ClosureO
   const notes = notesOf(stand, start, closure, link)
   const notesLink: Inline = {
     kind: 'link',
-    text: notes.groups.length === 0 ? t.none : t.notesSummary(counts.notes.missing, counts.notes.diagnoses),
+    text: notes.groups.length === 0 ? t.none : t.notesSummary(counts.missing, counts.notes.diagnoses),
     anchor: notes.anchor,
   }
   return {
@@ -246,11 +257,7 @@ function notesOf(stand: Stand, start: ObjectRef, closure: Closure, link: LinkTo)
   const name = (object: ObjectRef) => t.section(t.kinds[object.kind], object.name)
   const missing = stand.missing.map((object): Inline[] => {
     const callers = uniqueCallers(
-      object.callers.map((call) => ({
-        caller: call.from.kind === 'schema-line' ? { kind: 'schema', name: call.from.schema } : { kind: 'pcr', name: call.from.pcr },
-        text: call.from.kind === 'schema-line' ? t.schemaLine(call.from.schema, call.from.lineNo) : call.from.pcr,
-        deactivated: call.deactivated,
-      })),
+      object.callers.map((call) => callerEntry(call.from, call.deactivated)),
       link,
     )
     return [`${name(object)}${t.calledFromPrefix}`, ...callers.flatMap((entry, i) => (i === 0 ? entry : [', ', ...entry]))]
@@ -274,6 +281,14 @@ interface CallerEntry {
   /** `ZDO0, Zeile 010` or the calling PCR. */
   readonly text: string
   readonly deactivated: boolean
+}
+
+/** A calling Schemazeile or PCR as an Aufrufstelle. */
+function callerEntry(from: Call['from'], deactivated: boolean): CallerEntry {
+  const t = de.documentation.doc
+  return from.kind === 'schema-line'
+    ? { caller: { kind: 'schema', name: from.schema }, text: t.schemaLine(from.schema, from.lineNo), deactivated }
+    : { caller: { kind: 'pcr', name: from.pcr }, text: from.pcr, deactivated }
 }
 
 /** Each Aufrufstelle once, a Sprungmarke if the calling object has a section, a deactivated one marked. */
@@ -388,13 +403,8 @@ function operationOf(operation: Operation, link: LinkTo): Inline[] {
 
 /** „Aufgerufen aus“: each direct Aufrufstelle once; a Sprungmarke only if the calling object has a section. */
 function calledFromOf(stand: Stand, object: ObjectRef, link: LinkTo): Inline[][] {
-  const t = de.documentation.doc
   return uniqueCallers(
-    callSites(stand, object).sites.map(({ target, deactivated }) => ({
-      caller: target.kind === 'schema-line' ? { kind: 'schema', name: target.schema } : { kind: 'pcr', name: target.pcr },
-      text: target.kind === 'schema-line' ? t.schemaLine(target.schema, target.lineNo) : target.pcr,
-      deactivated,
-    })),
+    callSites(stand, object).sites.map(({ target, deactivated }) => callerEntry(target, deactivated)),
     link,
   )
 }
@@ -411,16 +421,14 @@ function schemaRows(stand: Stand, schema: Schema, link: LinkTo): SchemaRow[] {
       const call = called.find((c) => c.to.name === value.trim())
       return call && value.trim() !== '' ? link(call.to, value.trim()) : value.trim()
     }
-    const notes = [
-      ...(line.deactivated ? [t.deactivated] : []),
-      ...(unclosed.some((d) => sameSource(d.sources[0], line.source)) ? [t.unclosed] : []),
-    ]
+    const notes = unclosed.some((d) => sameSource(d.sources[0], line.source)) ? [t.unclosed] : []
     return {
       lineNo: line.lineNo,
       depth: depths[index],
       function: line.function.trim(),
       params: [param(line.par1), param(line.par2), param(line.par3), param(line.par4)],
       text: line.text.trim(),
+      deactivated: line.deactivated,
       notes,
     }
   })

@@ -1,14 +1,15 @@
 import { de } from '@/i18n/de'
-import type {
-  CaseTree,
-  CaseTreeNode,
-  DocBlock,
-  DocSection,
-  DocumentStructure,
-  Fact,
-  Inline,
-  SchemaRow,
-  StandNotes,
+import {
+  rowNotes,
+  type CaseTree,
+  type CaseTreeNode,
+  type DocBlock,
+  type DocSection,
+  type DocumentStructure,
+  type Fact,
+  type Inline,
+  type SchemaRow,
+  type StandNotes,
 } from './structure'
 
 /**
@@ -119,15 +120,14 @@ function renderBlock(block: DocBlock): string {
 }
 
 function schemaRow(line: SchemaRow): string {
-  const deactivated = line.notes.includes(de.documentation.doc.deactivated)
   const cells = [
     `<td class="code">${escapeHtml(line.lineNo)}</td>`,
     `<td class="code fn">${INDENT.repeat(line.depth)}${escapeHtml(line.function)}</td>`,
     ...line.params.map((param) => `<td class="code">${inlines([param])}</td>`),
     `<td class="text">${escapeHtml(line.text)}</td>`,
-    `<td class="note">${escapeHtml(line.notes.join(', '))}</td>`,
+    `<td class="note">${escapeHtml(rowNotes(line).join(', '))}</td>`,
   ]
-  return `<tr${deactivated ? ' class="deactivated"' : ''}>${cells.join('')}</tr>`
+  return `<tr${line.deactivated ? ' class="deactivated"' : ''}>${cells.join('')}</tr>`
 }
 
 /** Fall-Baum as nested lists; hidden levels named in a line above it, as in Markdown. */
@@ -199,8 +199,8 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: #ffffff; color: #0f172a; font: 14px/1.5 'Inter', ui-sans-serif, system-ui, sans-serif; }
 main { max-width: 1200px; margin: 0 auto; padding: 24px 32px 48px; }
 h1 { font-size: 24px; font-weight: 600; margin: 0 0 12px; overflow-wrap: anywhere; }
-h2 { font-size: 18px; font-weight: 600; margin: 0 0 8px; overflow-wrap: anywhere; }
-h3 { font-size: 15px; font-weight: 600; margin: 16px 0 4px; }
+h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; overflow-wrap: anywhere; }
+h3 { font-size: 14px; font-weight: 600; margin: 16px 0 4px; }
 section { margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
 nav { margin-top: 24px; }
 a { color: #0f766e; text-decoration: underline; text-underline-offset: 2px; }
