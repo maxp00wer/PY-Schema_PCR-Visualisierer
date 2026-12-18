@@ -7,6 +7,7 @@ Vor dem Merge, nur lokal: Die Factory hat keine echten Exporte und prüft nur mi
 | Import | `npm run accept:real` | Bilanz je Export geprüft, Zeit für D000 nicht schlechter |
 | Ansicht | `npm run accept:real:ui` | Screenshots der geänderten Ansichten angesehen, 1440 px und 375 px |
 | Vergleich | beide | zusätzlich jedes Vergleichspaar grün gegen seine `erwartet.json` (beide Richtungen) |
+| Dokumentation | beide | Dokumentationsbilanz grün, Sollwerte aus `dokumentation/erwartet.json` passend; Screenshots von Dialog und HTML-Datei angesehen |
 
 `accept:pr` führt beide Befehle für den Stand des PRs aus. Die Screenshots liegen danach in `accept-screenshots/pr-<Nummer>/`, bei einem Lauf von `accept:real:ui` direkt im Checkout in `accept-screenshots/`.
 
@@ -79,3 +80,68 @@ Eine Abweichung oder eine fehlerhafte Datei lässt den Lauf fehlschlagen (`Sollw
 **Ohne `erwartet.json` heißt grün hier nur: kein Absturz und unter 1 s.** Für ein solches Paar prüft `accept:real` die Zahlen der Vergleichsbilanz gegen nichts. Dann beide Richtungen von Hand prüfen, auch nach „Tauschen“: Aus entfernt wird neu, nicht vergleichbar bleibt. Besser: eine `erwartet.json` anlegen.
 
 Sollwerte für ein neues Paar mit einem Skript aus dem Stand zählen, nicht herleiten. Bei PROJ-5 fehlten in den hergeleiteten Werten die PCRs ohne Aufrufer (`docs/rpdasc00-format.md`).
+
+## Dokumentation
+
+`accept:real` prüft die Dokumentation (PROJ-6) an jedem Export, auch wenn der PR den Import nicht ändert. Startobjekte sind alle Hauptschemen des Exports, dazu jedes weitere Startobjekt, das in den Sollwerten für diesen Export steht (Schema vor PCR gleichen Namens). Erzeugt wird wie beim Herunterladen in der App: beide Formate, HTML mit eingebetteten Schriften, ohne „ohne PCRs“.
+
+### Dokumentationsbilanz
+
+Je Startobjekt (`scripts/accept-real/documentation-balance.ts`):
+
+- **Anzahlen:** Schemen, Schemazeilen, PCRs und Fälle werden aus dem Dateitext zurückgelesen (Abschnitte, Tabellenzeilen, Fälle im Fall-Baum ohne die ESG- und Lohnart-Ebenen), ebenso die Einträge in „Hinweise zum Stand“ (nicht enthalten, fehlend, Diagnosen) und die Kennzeichen „nur über deaktivierte Aufrufe“. Verglichen wird mit der Aufrufhülle, die die Bilanz selbst über alle Aufrufe des Stands zählt (auch deaktivierte), nicht mit der Hülle des Bausteins. Fehlend und Diagnosen beziehen sich auf den ganzen Stand, „nicht enthalten“ gibt es nur bei einem Hauptschema.
+- **Markdown und HTML** müssen in allen Anzahlen übereinstimmen.
+- **Laufzeit:** jede Erzeugung unter 1 s.
+- **Byte-Gleichheit:** zweimal erzeugen ergibt denselben Text.
+- **Keine externen Verweise in der HTML-Datei:** geprüft werden Tags und CSS, nicht der Text. Verweis-Attribute (`href`, `src`, `action`, …) dürfen nur Sprungmarken (`#…`) sein, `url()` nur `data:`; `@import` und Elemente wie `<script>`, `<iframe>`, `<base>` sind verboten. Eine Adresse in einem Kommentar des Exports ist kein Verweis.
+
+**Ausgabe** je Startobjekt, zum Beispiel:
+
+```
+■ Dokumentation D000.txt, Startobjekt Schema D000
+  Aufrufhülle: 1 Schema, 36 Schemazeilen, 0 PCRs, 0 Fälle; nicht enthalten 0, fehlend 28, Diagnosen 28
+  Markdown: 3 ms, 6 KB, byte-gleich; Dokument 1 / 36 / 0 / 0; nur deaktiviert 0, nicht enthalten 0, fehlend 28, Diagnosen 28
+  HTML: 4 ms, 100 KB, byte-gleich; Dokument 1 / 36 / 0 / 0; nur deaktiviert 0, nicht enthalten 0, fehlend 28, Diagnosen 28
+  Bilanz: passend
+  Sollwerte: passend
+```
+
+`Dokument a / b / c / d` sind Schemen, Schemazeilen, PCRs und Fälle. Jede Abweichung steht als eigene Zeile unter `Bilanz: n Abweichung(en)`, etwa `D000.txt, Startobjekt D000, Markdown: faelle Dokument 6847, Aufrufhülle 6848`, `D000.txt, Startobjekt D000, HTML: Erzeugung 1234 ms (über 1 s)` oder `D000.txt, Startobjekt D000, HTML: externer Verweis src="bild.png"`.
+
+### Sollwerte: `dokumentation/erwartet.json`
+
+Die Bilanz allein bleibt grün, wenn Zähler und Erzeuger derselben falschen Regel folgen (etwa deaktivierten Aufrufen nicht). Deshalb prüft `accept:real` zusätzlich feste Sollwerte aus `fixtures/private/dokumentation/erwartet.json` (`scripts/accept-real/documentation-expected.ts`). Aufbau: Dateiname des Exports → Name des Startobjekts → acht ganze Zahlen ab 0, alle Pflicht, andere Schlüssel nicht erlaubt. Die Zahlen hier sind ein erfundenes Beispiel:
+
+```json
+{
+  "Beispiel.txt": {
+    "Z000": {
+      "schemen": 4, "schemazeilen": 18, "pcrs": 4, "faelle": 4,
+      "nurDeaktiviert": 1, "nichtEnthalten": 0, "fehlend": 1, "diagnosen": 2
+    }
+  }
+}
+```
+
+`schemen`, `schemazeilen`, `pcrs`, `faelle` und `nurDeaktiviert` zählen, was in der Dokumentation steht (ohne „ohne PCRs“). `nichtEnthalten`, `fehlend` und `diagnosen` zählen die Einträge in „Hinweise zum Stand“. Ist-Werte sind die Anzahlen der HTML-Datei (Markdown muss ohnehin gleich zählen).
+
+**Ausgabe** unter der Bilanz:
+
+- passt alles: `Sollwerte: passend`.
+- **Abweichung:** `Sollwerte: n Abweichung(en)`, darunter je Wert `<Export>, Startobjekt <Name>: <Schlüssel> Soll <n>, Ist <m>`.
+- **Fehlerhafte Datei:** `Sollwerte: dokumentation/erwartet.json fehlerhaft`, darunter je Fehler Datei, Export, Startobjekt und Schlüssel, etwa `…: D000.txt › D000 › faelle: muss eine ganze Zahl ab 0 sein, ist -1`, `…: Schlüssel fehlt` oder `…: unbekannter Schlüssel`.
+- **Startobjekt der Sollwerte nicht im Stand:** `<Export>, Startobjekt <Name>: weder Schema noch PCR im Stand (dokumentation/erwartet.json)`.
+- **Ohne Datei oder ohne Eintrag:** `Sollwerte: ⚠ ohne Sollwerte geprüft (…)` mit dem Grund (`dokumentation/erwartet.json fehlt`, `kein Eintrag für Export …`, `kein Eintrag für Startobjekt …`); fehlt die Datei, steht das zusätzlich einmal vor der ersten Bilanz. Das ist kein Fehler, aber dann prüft nur die Bilanz.
+
+Jede Abweichung der Bilanz oder der Sollwerte und eine fehlerhafte Datei lassen den Lauf fehlschlagen (`Dokumentationsbilanz und Sollwerte aus dokumentation/erwartet.json`), erst nachdem alle Exporte geprüft sind. Dateinamen werden unabhängig von der Unicode-Form verglichen (`groß`, Umlaute).
+
+Sollwerte am Stand zählen, nicht aus der Dokumentation übernehmen.
+
+### Screenshots
+
+`accept:real:ui` nimmt je Export mit Hauptschema zusätzlich auf (erstes Hauptschema als Startobjekt):
+
+- `<Export>__dokumentation-dialog__{hell,dunkel}__{1440,375}px.png`: der Dialog „Dokumentation erstellen“ über der Seite.
+- `<Export>__dokumentation-html__hell__{1440,375}px.png`: die heruntergeladene HTML-Datei, im Browser geöffnet (Anfang der Datei). Nur hell, die Datei hat kein dunkles Layout.
+
+Die heruntergeladene Datei liegt nur während des Laufs in einem temporären Ordner und wird danach gelöscht.

@@ -16,22 +16,46 @@
  * Der Lauf schlägt fehl bei einem Absturz, wenn der Vergleich der Hinrichtung länger als 1 s rechnet, bei einer fehlerhaften
  * `erwartet.json` oder einer Abweichung von den Sollwerten, und zwar erst, nachdem alle Paare geprüft sind.
  * Ohne Paare wird er übersprungen.
+ *
+ * Dokumentationsbilanz (PROJ-6): Je Export und Hauptschema (und je weiterem Startobjekt aus den Sollwerten) wird die
+ * Dokumentation in beiden Formaten erzeugt, wie die App sie herunterlädt (HTML mit eingebetteten Schriften, ohne
+ * „ohne PCRs“), und aus dem Dateitext zurückgelesen. Rot wird der Lauf, wenn Schemen, Schemazeilen, PCRs, Fälle oder
+ * die Einträge in „Hinweise zum Stand“ von der hier unabhängig gezählten Aufrufhülle abweichen, die Erzeugung über 1 s
+ * dauert, zweimal erzeugen nicht byte-gleich ist, Markdown und HTML verschieden zählen oder die HTML-Datei einen
+ * externen Verweis hat (accept-real/documentation-balance.ts). Dazu die festen Sollwerte aus
+ * `fixtures/private/dokumentation/erwartet.json` (accept-real/documentation-expected.ts): Abweichung oder fehlerhafte
+ * Datei ist rot; ohne Datei oder Eintrag wird deutlich „ohne Sollwerte geprüft“ gemeldet.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import type { Stand } from '@/model'
 import { emptyStand } from '@/model/stand'
+import { DOCUMENT_FONTS } from '@/features/documentation/fonts'
 import { addExport } from '@/parser'
 import { compareBalance } from './accept-real/compare-balance'
 import { contentBalance } from './accept-real/content-balance'
 import { countBy } from './accept-real/count'
+import { checkDocumentationBalance, documentationBalance } from './accept-real/documentation-balance'
+import {
+  checkDocumentationExpected,
+  EXPECTED_FILE,
+  readDocumentationExpected,
+  startsOf,
+} from './accept-real/documentation-expected'
 import { checkPairBothWays, readExpected } from './accept-real/expected'
-import { formatCompareBalance, formatContentBalance, formatPcrBalance, formatStructureBalance, formatXrefBalance } from './accept-real/format'
+import {
+  formatCompareBalance,
+  formatContentBalance,
+  formatDocumentationBalance,
+  formatPcrBalance,
+  formatStructureBalance,
+  formatXrefBalance,
+} from './accept-real/format'
 import { pcrBalance } from './accept-real/pcr-balance'
 import { structureBalance } from './accept-real/structure-balance'
 import { xrefBalance } from './accept-real/xref-balance'
-import { privateExports, privatePairs, type PrivatePair } from './paths'
+import { PRIVATE_DIR, privateExports, privatePairs, type PrivatePair } from './paths'
 
 const files = privateExports()
 
@@ -121,4 +145,34 @@ test.skipIf(pairs.length === 0)('Vergleichspaare aus fixtures/private/vergleich'
   }
   expect.soft(slow, 'Vergleich über 1 s').toEqual([])
   expect(failures, 'Sollwerte aus erwartet.json').toEqual([])
+})
+
+test.skipIf(files.length === 0)('Dokumentationsbilanz der echten Exporte aus fixtures/private', () => {
+  const expected = readDocumentationExpected(join(PRIVATE_DIR, EXPECTED_FILE))
+  const failures = new Set<string>()
+  if (expected.status === 'missing')
+    console.log(`\n⚠ Dokumentation: ${EXPECTED_FILE} fehlt, alle Startobjekte werden ohne Sollwerte geprüft`)
+  for (const { name, path } of files) {
+    const result = addExport(emptyStand(), { name, bytes: new Uint8Array(readFileSync(path)) })
+    if (result.status === 'rejected') continue
+    const { starts, failures: unknown } = startsOf(result.stand, expected, name)
+    for (const failure of unknown) failures.add(failure)
+    if (starts.length === 0) console.log(`\n■ Dokumentation ${name}: keine Hauptschemen, nichts zu dokumentieren`)
+    for (const start of starts) {
+      const balance = documentationBalance(result.stand, start, DOCUMENT_FONTS)
+      const problems = checkDocumentationBalance(balance, name)
+      const check = checkDocumentationExpected(expected, name, start.name, balance.formats[1].counts)
+      for (const failure of [...problems, ...check.failures]) failures.add(failure)
+      console.log(
+        [
+          `\n■ Dokumentation ${name}, Startobjekt ${start.kind === 'pcr' ? 'PCR' : 'Schema'} ${start.name}`,
+          ...formatDocumentationBalance(balance),
+          `  Bilanz: ${problems.length === 0 ? 'passend' : `${problems.length} Abweichung(en)`}`,
+          ...problems.map((p) => `    ${p}`),
+          ...check.lines,
+        ].join('\n'),
+      )
+    }
+  }
+  expect([...failures], 'Dokumentationsbilanz und Sollwerte aus dokumentation/erwartet.json').toEqual([])
 })

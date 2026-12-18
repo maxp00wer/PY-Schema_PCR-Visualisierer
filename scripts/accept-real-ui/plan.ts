@@ -18,6 +18,8 @@ export type ViewId =
   | 'wage-type-hits'
   | 'operation-pcrs'
   | 'called-from'
+  | 'documentation-dialog'
+  | 'documentation-html'
   | 'search-hits'
 
 /** How a view is called in the console output and in screenshot file names (German, like the UI). */
@@ -32,6 +34,8 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   'wage-type-hits': 'lohnart-fundstellen',
   'operation-pcrs': 'operation-pcrs',
   'called-from': 'aufgerufen-aus',
+  'documentation-dialog': 'dokumentation-dialog',
+  'documentation-html': 'dokumentation-html',
   'search-hits': 'suchtreffer',
 }
 
@@ -44,6 +48,8 @@ export type ViewPlan =
   | { readonly view: 'operation-pcrs'; readonly operation: string }
   /** Schema or PCR whose „Aufgerufen aus“ is shown; `missing`: a Fehlendes Objekt. */
   | { readonly view: 'called-from'; readonly kind: ObjectKind; readonly name: string; readonly missing: boolean }
+  /** Dokumentation (PROJ-6) with the Hauptschema as Startobjekt: the dialog, and the downloaded HTML file opened. */
+  | { readonly view: 'documentation-dialog' | 'documentation-html'; readonly schema: string }
   | { readonly view: 'search-hits'; readonly text: string }
   | { readonly view: ViewId; readonly skipped: string }
 
@@ -86,7 +92,8 @@ function isHigher(a: Score, b: Score): boolean {
  * order of the index), Operations-Detail der Operation in den meisten PCRs (Querverweis-Index; ties:
  * most lines, then order of the index), „Aufgerufen aus“ of the schema, PCR or Fehlendes Objekt
  * with the most direct call sites (Querverweis-Index; ties: order of the index, a schema and a PCR
- * of the same name by their first call site), offene Trefferliste der Suche nach dem Namen der
+ * of the same name by their first call site), Dialog „Dokumentation erstellen“ and the downloaded HTML file of the
+ * first Hauptschema as Startobjekt, offene Trefferliste der Suche nach dem Namen der
  * Operation (last, the open search would cover the views after it). A view the export has nothing
  * for is skipped with a reason.
  */
@@ -125,6 +132,8 @@ export function planViews(stand: Stand): ViewPlan[] {
     called
       ? { view: 'called-from', kind: called.kind, name: called.name, missing: called.missing }
       : { view: 'called-from', skipped: 'kein Aufruf im Export' },
+    main ? { view: 'documentation-dialog', schema: main } : { view: 'documentation-dialog', skipped: 'kein Hauptschema' },
+    main ? { view: 'documentation-html', schema: main } : { view: 'documentation-html', skipped: 'kein Hauptschema' },
     operation ? { view: 'search-hits', text: operation } : { view: 'search-hits', skipped: 'keine Operation zum Suchen' },
   ]
 }
@@ -156,9 +165,21 @@ export function screenshotFile(exportName: string, view: ViewId, theme: Theme, w
 /**
  * True if the screenshot shows the viewport as a person sees it, false if it shows the part of
  * the page the view is about, completely. Wide: always the viewport. Narrow (columns stacked):
- * the part, except „Start nach dem Import“ (it is about the whole page) and „Suchtreffer“, whose field lies
- * over the header and whose hit list floats below the header's box (no element's box holds both).
+ * the part, except „Start nach dem Import“ (it is about the whole page), „Suchtreffer“, whose field lies
+ * over the header and whose hit list floats below the header's box (no element's box holds both), the
+ * Dokumentationsdialog (it lies over the page) and the HTML file (as long as hundreds of pages: its start).
  */
 export function screenshotsViewport(view: ViewId, width: number): boolean {
-  return width >= 768 || view === 'start' || view === 'search-hits'
+  return (
+    width >= 768 ||
+    view === 'start' ||
+    view === 'search-hits' ||
+    view === 'documentation-dialog' ||
+    view === 'documentation-html'
+  )
+}
+
+/** The HTML file of the Dokumentation is light only (printable): one picture per width, no dark one. */
+export function themesOf(view: ViewId): readonly Theme[] {
+  return view === 'documentation-html' ? ['light'] : THEMES
 }

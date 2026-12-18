@@ -1,4 +1,5 @@
 /** Drives the app like a person does: load a file, choose in the overview or search, expand, switch the theme. */
+import { pathToFileURL } from 'node:url'
 import { expect, type Page } from '@playwright/test'
 
 export type Theme = 'light' | 'dark'
@@ -215,4 +216,38 @@ export async function expandFirstLevel(page: Page) {
   // No focus ring on the root node in the picture.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   return expanded
+}
+
+export const documentationDialog = (page: Page) => page.getByRole('dialog', { name: 'Dokumentation erstellen' })
+
+/** Chooses the schema in the overview and opens „Dokumentation erstellen“ (closing a dialog still open first). */
+export async function openDocumentationDialog(page: Page, schema: string) {
+  if (await documentationDialog(page).isVisible()) await page.keyboard.press('Escape')
+  await expect(documentationDialog(page)).toHaveCount(0)
+  await choose(page, 'Schemen', schema)
+  await details(page).getByRole('button', { name: 'Dokumentation erstellen' }).click()
+  const dialog = documentationDialog(page)
+  await expect(dialog.getByRole('radio', { name: 'HTML' })).toBeChecked()
+  await page.mouse.move(0, 0)
+  return dialog
+}
+
+/**
+ * Downloads the Dokumentation of the schema as HTML (the preset), saves it to `dir` and opens it in a new page of the
+ * same size, as a person opens the file in the browser. Returns that page; the caller closes it.
+ */
+export async function openDocumentationHtml(page: Page, schema: string, dir: string) {
+  const dialog = await openDocumentationDialog(page, schema)
+  const download = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Herunterladen' }).click()
+  const file = await download
+  // With the extension, so the browser shows it as HTML (the download's own path has none).
+  const path = `${dir}/${file.suggestedFilename()}`
+  await file.saveAs(path)
+  const html = await page.context().newPage()
+  const size = page.viewportSize()
+  if (size) await html.setViewportSize(size)
+  await html.goto(pathToFileURL(path).href)
+  await expect(html.getByRole('heading', { level: 1 })).toHaveText(`Dokumentation ${schema}`)
+  return html
 }
