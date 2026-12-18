@@ -4,8 +4,8 @@ Dieses Projekt läuft über die **Software Factory**.
 
 ## Ablauf
 1. `/factory-init`: einmal zu Beginn. Liest `docs/briefing.md`, legt Vision (`docs/PRD.md`), Stack (`docs/stack.md`), Design (`docs/design-system.md`) und Feature-Karte (`features/INDEX.md`) fest und richtet das Projekt-Grundgerüst ein.
-2. Pro Feature `/grill-with-docs`: Feature im Gespräch klären. Dabei entstehen `GLOSSARY.md` und bei harten Entscheidungen ADRs in `docs/adr/`. Committen und nach `main` pushen: Die Factory zweigt von `main` ab und sieht die Doku sonst nicht.
-3. `/to-spec` in derselben Sitzung (kein `/clear` davor): Die Spec wird ein GitHub-Issue mit Label `factory`. Die Factory prüft, zerlegt in Tickets, baut, testet und öffnet einen Pull Request.
+2. Pro Feature `/grill-with-docs`: Zuerst `git fetch` und `origin/main` einmischen, dann das Feature im Gespräch klären. Dabei entstehen `GLOSSARY.md` und bei harten Entscheidungen ADRs in `docs/adr/`. Committen und nach `main` pushen: Die Factory zweigt von `main` ab und sieht die Doku sonst nicht.
+3. Sollwerte am echten Export vor `/to-spec` in eine `erwartet.json` schreiben, die `accept:real` prüft (`docs/abnahme.md`). `/to-spec` in derselben Sitzung (kein `/clear` davor): Die Spec wird ein GitHub-Issue mit Label `factory`. Die Factory prüft, zerlegt in Tickets, baut, testet und öffnet einen Pull Request.
 4. Pull Request prüfen (inkl. Vorschau-Link) und mergen, danach `/retro`. Ändert der PR den Import, eine Ansicht oder den Vergleich, vor dem Merge lokal mit echten Exporten prüfen: `docs/abnahme.md`.
 
 `/write-spec` und `/to-factory` gehören zum alten Workflow und werden hier nicht benutzt.
