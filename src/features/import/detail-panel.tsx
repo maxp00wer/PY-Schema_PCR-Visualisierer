@@ -11,6 +11,7 @@ import { sourceKey, type Export, type MissingObject, type Pcr, type Schema, type
 import { CallSitesSection, type SchemaLineRef } from '@/features/xref/call-sites'
 import { OperationDetail } from '@/features/xref/operation-detail'
 import { WageTypeDetail } from '@/features/xref/wage-type-detail'
+import { DocumentationButton } from '@/features/documentation/documentation-dialog'
 import { DetailHeader, SourceRow } from './detail-rows'
 import type { Selection } from './selection'
 
@@ -32,6 +33,7 @@ export function DetailPanel({
   onMarkLine,
   onBack,
   mark,
+  documentation = false,
 }: {
   stand: Stand
   /** The Vergleich, if any: source of the Gegenüberstellung. */
@@ -50,6 +52,8 @@ export function DetailPanel({
   onBack?: () => void
   /** Kennzeichen above the view (Vergleich: neu, entfernt, nicht vergleichbar). */
   mark?: ReactNode
+  /** Offers „Dokumentation erstellen“ for a shown schema of the Stand (never in a Vergleich). */
+  documentation?: boolean
 }) {
   return (
     <>
@@ -69,6 +73,7 @@ export function DetailPanel({
         onJump={onJump}
         onOpenSchemaLine={onOpenSchemaLine}
         onMarkLine={onMarkLine}
+        documentation={documentation}
       />
     </>
   )
@@ -83,6 +88,7 @@ function DetailContent({
   onJump,
   onOpenSchemaLine,
   onMarkLine,
+  documentation,
 }: {
   stand: Stand
   comparison?: Comparison
@@ -92,6 +98,7 @@ function DetailContent({
   onJump?: (target: Selection) => void
   onOpenSchemaLine?: (line: SchemaLineRef) => void
   onMarkLine?: (line: SchemaLineRef) => void
+  documentation: boolean
 }) {
   if (selection?.kind === 'comparison' && selection.objectKind === 'schema' && comparison) {
     const diff = schemaDiffOf(comparison, selection.baseName, selection.compareName)
@@ -133,6 +140,7 @@ function DetailContent({
           lineNo={selection.kind === 'schema-line' ? selection.lineNo : undefined}
           callSites={<CallSitesSection stand={stand} object={{ kind: 'schema', name: schema.name }} onJump={onJump} onOpenSchemaLine={onOpenSchemaLine} />}
           onOpen={onOpenAsDiagram && (() => onOpenAsDiagram({ kind: 'schema', name: schema.name }))}
+          actions={documentation && <DocumentationButton stand={stand} start={{ kind: 'schema', name: schema.name }} />}
         />
       )
   }
@@ -210,6 +218,7 @@ function SchemaDetail({
   lineNo,
   callSites,
   onOpen,
+  actions,
 }: {
   schema: Schema
   main: boolean
@@ -218,6 +227,8 @@ function SchemaDetail({
   /** Abschnitt „Aufgerufen aus“, above the lines. */
   callSites: ReactNode
   onOpen?: () => void
+  /** Further buttons in the header („Dokumentation erstellen“). */
+  actions?: ReactNode
 }) {
   return (
     <section className="flex min-h-0 flex-col gap-3">
@@ -227,6 +238,7 @@ function SchemaDetail({
         text={schema.text}
         meta={de.detail.occurrences(schema.occurrences.length)}
         onOpen={onOpen}
+        actions={actions}
       />
       {callSites}
       <ul aria-label={de.detail.lines} className="flex flex-col overflow-auto">
