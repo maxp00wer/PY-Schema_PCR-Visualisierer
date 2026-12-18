@@ -2,6 +2,7 @@ import { arrangePcr, OTHERWISE, orderedSubCases, type ArrangedBranch } from '@/f
 import { caseLabelOf, isEmptyCase, operandOf, operationNameOf } from '@/features/pcr-view/case-display'
 import { callSites } from '@/features/xref/xref'
 import { de } from '@/i18n/de'
+import { onlyViaDeactivated } from '@/parser'
 import {
   sameSource,
   sourceKey,
@@ -12,7 +13,7 @@ import {
   type Schema,
   type Stand,
 } from '@/model'
-import { callsByCaller, closureOf, objectKey, type Closure, type ObjectRef } from './closure'
+import { byName, callsByCaller, closureOf, objectKey, type Closure, type ObjectRef } from './closure'
 
 /**
  * Formatneutrale Struktur of a Dokumentation: Kopf, Inhaltsverzeichnis, one section per object, Hinweise. The
@@ -104,8 +105,35 @@ export interface DocSection {
 export interface DocumentationCounts {
   readonly schemas: number
   readonly pcrs: number
-  /** Fehlende Objekte called from within the Aufrufhülle. */
+  /** Fehlende Objekte called from within the Aufrufhülle (calls „fehlt im Stand“ in the document). */
   readonly missing: number
+  /** Contained objects marked „nur über deaktivierte Aufrufe“. */
+  readonly onlyViaDeactivated: number
+  /** Entries in „Hinweise zum Stand“, which refer to the whole Stand. */
+  readonly notes: StandNotesCounts
+}
+
+export interface StandNotesCounts {
+  /** „Im Stand, aber nicht enthalten“ (only with a Hauptschema as Startobjekt, else 0). */
+  readonly notContained: number
+  /** Fehlende Objekte of the whole Stand; the Kopf names the same number. */
+  readonly missing: number
+  readonly diagnoses: number
+}
+
+/**
+ * „Hinweise zum Stand“ at the end: Fehlende Objekte, Diagnosen and „Im Stand, aber nicht enthalten“, for the whole
+ * Stand. Only groups with entries; without any the document says „keine“ (no empty headings).
+ */
+export interface StandNotes {
+  readonly anchor: string
+  readonly title: string
+  readonly groups: readonly NoteGroup[]
+}
+
+export interface NoteGroup {
+  readonly title: string
+  readonly entries: readonly (readonly Inline[])[]
 }
 
 export interface DocumentStructure {
@@ -113,8 +141,12 @@ export interface DocumentStructure {
   readonly head: readonly Fact[]
   readonly toc: readonly TocEntry[]
   readonly sections: readonly DocSection[]
+  readonly notes: StandNotes
   readonly counts: DocumentationCounts
 }
+
+/** Sprungmarke of „Hinweise zum Stand“; object anchors always start with their Art, so it cannot collide. */
+export const NOTES_ANCHOR = 'hinweise'
 
 /**
  * Sprungmarke of an object: unique per Art + Name, also with special characters. Letters and digits stay, every
@@ -127,33 +159,128 @@ export function anchorOf(object: ObjectRef): string {
   return `${object.kind}-${name}`
 }
 
-export function countsOf(closure: Closure): DocumentationCounts {
-  return { schemas: closure.schemas.length, pcrs: closure.pcrs.length, missing: closure.missing.length }
+export function countsOf(stand: Stand, start: ObjectRef, closure: Closure): DocumentationCounts {
+  const onlyDeactivated = [
+    ...closure.schemas.filter((name) => onlyViaDeactivated(stand, { kind: 'schema', name })),
+    ...closure.pcrs.filter((name) => onlyViaDeactivated(stand, { kind: 'pcr', name })),
+  ]
+  return {
+    schemas: closure.schemas.length,
+    pcrs: closure.pcrs.length,
+    missing: closure.missing.length,
+    onlyViaDeactivated: onlyDeactivated.length,
+    notes: {
+      notContained: notContainedOf(stand, start, closure).length,
+      missing: stand.missing.length,
+      diagnoses: stand.diagnoses.length,
+    },
+  }
+}
+
+/**
+ * „Im Stand, aber nicht enthalten“: with a Hauptschema as Startobjekt, every object of the Stand outside its
+ * Aufrufhülle (schemas, then PCRs, each by name). Not the same as „nicht aufgerufen“ (PROJ-4). Empty otherwise.
+ */
+function notContainedOf(stand: Stand, start: ObjectRef, closure: Closure): ObjectRef[] {
+  if (start.kind !== 'schema' || !stand.mainSchemas.includes(start.name)) return []
+  const outside = (kind: ObjectRef['kind'], names: Iterable<string>): ObjectRef[] =>
+    [...names]
+      .filter((name) => !closure.contains({ kind, name }))
+      .sort(byName)
+      .map((name) => ({ kind, name }))
+  return [...outside('schema', stand.schemas.keys()), ...outside('pcr', stand.pcrs.keys())]
 }
 
 /** Builds the formatneutrale Struktur of the Dokumentation of `start` (which must be defined in the Stand). */
 export function buildStructure(stand: Stand, start: ObjectRef): DocumentStructure {
   const closure = closureOf(stand, start)
   const t = de.documentation.doc
+  // A Sprungmarke only to a contained object; a call to a Fehlendes Objekt says so (no section, no Sprungmarke).
   const link = (object: ObjectRef, text: string): Inline =>
-    closure.contains(object) ? { kind: 'link', text, anchor: anchorOf(object) } : text
+    closure.contains(object)
+      ? { kind: 'link', text, anchor: anchorOf(object) }
+      : isMissing(stand, object)
+        ? `${text}${t.missingSuffix}`
+        : text
   const objects: ObjectRef[] = [
     ...closure.schemas.map((name): ObjectRef => ({ kind: 'schema', name })),
     ...closure.pcrs.map((name): ObjectRef => ({ kind: 'pcr', name })),
   ]
-  const counts = countsOf(closure)
+  const counts = countsOf(stand, start, closure)
   const sections = objects.map((object) => sectionOf(stand, object, link))
+  const notes = notesOf(stand, start, closure, link)
+  const notesLink: Inline = {
+    kind: 'link',
+    text: notes.groups.length === 0 ? t.none : t.notesSummary(counts.notes.missing, counts.notes.diagnoses),
+    anchor: notes.anchor,
+  }
   return {
     title: t.title(start.name),
     head: [
       { label: t.startObject, values: [[link(start, t.section(t.kinds[start.kind], start.name))]] },
       { label: t.exports, values: stand.exports.map((exp) => [t.exportEntry(exp.fileName, exp.date)]) },
-      { label: t.counts, values: [[t.countList(counts.schemas, counts.pcrs, counts.missing)]] },
+      { label: t.counts, values: [[t.countList(counts.schemas, counts.pcrs)]] },
+      { label: t.notes, values: [[notesLink]] },
     ],
-    toc: sections.map((section) => ({ anchor: section.anchor, text: section.title })),
+    toc: [
+      ...sections.map((section) => ({ anchor: section.anchor, text: section.title })),
+      { anchor: notes.anchor, text: notes.title },
+    ],
     sections,
+    notes,
     counts,
   }
+}
+
+/** „Hinweise zum Stand“ (whole Stand); „Im Stand, aber nicht enthalten“ only with a Hauptschema as Startobjekt. */
+function notesOf(stand: Stand, start: ObjectRef, closure: Closure, link: LinkTo): StandNotes {
+  const t = de.documentation.doc
+  const name = (object: ObjectRef) => t.section(t.kinds[object.kind], object.name)
+  const missing = stand.missing.map((object): Inline[] => {
+    const callers = uniqueCallers(
+      object.callers.map((call) => ({
+        caller: call.from.kind === 'schema-line' ? { kind: 'schema', name: call.from.schema } : { kind: 'pcr', name: call.from.pcr },
+        text: call.from.kind === 'schema-line' ? t.schemaLine(call.from.schema, call.from.lineNo) : call.from.pcr,
+        deactivated: call.deactivated,
+      })),
+      link,
+    )
+    return [`${name(object)}${t.calledFromPrefix}`, ...callers.flatMap((entry, i) => (i === 0 ? entry : [', ', ...entry]))]
+  })
+  const diagnoses = stand.diagnoses.map((diagnosis): Inline[] => {
+    const sources = diagnosis.sources.map((source) => t.sourceRef(source.fileName, source.line)).join('; ')
+    const text = diagnosis.text.trimEnd()
+    return [`${de.diagnosisKinds[diagnosis.kind]}, ${sources}${text ? `: ${text}` : ''}`]
+  })
+  const notContained = notContainedOf(stand, start, closure).map((object): Inline[] => [name(object)])
+  const groups: NoteGroup[] = [
+    { title: t.missingObjects, entries: missing },
+    { title: t.diagnoses, entries: diagnoses },
+    { title: t.notContained, entries: notContained },
+  ]
+  return { anchor: NOTES_ANCHOR, title: t.notes, groups: groups.filter((group) => group.entries.length > 0) }
+}
+
+interface CallerEntry {
+  readonly caller: ObjectRef
+  /** `ZDO0, Zeile 010` or the calling PCR. */
+  readonly text: string
+  readonly deactivated: boolean
+}
+
+/** Each Aufrufstelle once, a Sprungmarke if the calling object has a section, a deactivated one marked. */
+function uniqueCallers(callers: readonly CallerEntry[], link: LinkTo): Inline[][] {
+  const t = de.documentation.doc
+  const seen = new Set<string>()
+  const entries: Inline[][] = []
+  for (const { caller, text, deactivated } of callers) {
+    const key = `${objectKey(caller)}|${text}|${deactivated}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    const entry = link(caller, text)
+    entries.push(deactivated ? [entry, t.deactivatedSuffix] : [entry])
+  }
+  return entries
 }
 
 type LinkTo = (object: ObjectRef, text: string) => Inline
@@ -169,7 +296,7 @@ function sectionOf(stand: Stand, object: ObjectRef, link: LinkTo): DocSection {
       anchor: anchorOf(object),
       title: t.section(t.kinds.schema, schema.name),
       facts: [
-        { label: t.kind, values: [[main ? `${t.kinds.schema}, ${t.main}` : t.kinds.schema]] },
+        { label: t.kind, values: [[kindOf(stand, object, main)]] },
         ...(schema.text ? [{ label: t.shortText, values: [[schema.text]] }] : []),
         { label: t.source, values: [[t.sourceRef(schema.source.fileName, schema.source.line)]] },
       ],
@@ -183,12 +310,25 @@ function sectionOf(stand: Stand, object: ObjectRef, link: LinkTo): DocSection {
     anchor: anchorOf(object),
     title: t.section(t.kinds.pcr, pcr.name),
     facts: [
-      { label: t.kind, values: [[t.kinds.pcr]] },
+      { label: t.kind, values: [[kindOf(stand, object, false)]] },
       { label: t.source, values: [[t.sourceRef(pcr.source.fileName, pcr.source.line)]] },
     ],
     calledFrom,
     body: [caseTreeOf(pcr, link)],
   }
+}
+
+const isMissing = (stand: Stand, object: ObjectRef) =>
+  !(object.kind === 'schema' ? stand.schemas.has(object.name) : stand.pcrs.has(object.name))
+
+/** Art with its Kennzeichen: „Hauptschema“, or „nur über deaktivierte Aufrufe“ as in the Querverweise. */
+function kindOf(stand: Stand, object: ObjectRef, main: boolean): string {
+  const t = de.documentation.doc
+  const marks = [
+    ...(main ? [t.main] : []),
+    ...(onlyViaDeactivated(stand, object) ? [t.onlyViaDeactivated] : []),
+  ]
+  return [t.kinds[object.kind], ...marks].join(', ')
 }
 
 /** The Fall-Baum as in the PCR-Ansicht (`arrangePcr`, `orderedSubCases`), with all levels expanded. */
@@ -241,19 +381,14 @@ function operationOf(operation: Operation, link: LinkTo): Inline[] {
 /** „Aufgerufen aus“: each direct Aufrufstelle once; a Sprungmarke only if the calling object has a section. */
 function calledFromOf(stand: Stand, object: ObjectRef, link: LinkTo): Inline[][] {
   const t = de.documentation.doc
-  const seen = new Set<string>()
-  const entries: Inline[][] = []
-  for (const site of callSites(stand, object).sites) {
-    const target = site.target
-    const caller: ObjectRef = target.kind === 'schema-line' ? { kind: 'schema', name: target.schema } : { kind: 'pcr', name: target.pcr }
-    const text = target.kind === 'schema-line' ? t.schemaLine(target.schema, target.lineNo) : target.pcr
-    const key = `${objectKey(caller)}|${text}|${site.deactivated}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    const entry = link(caller, text)
-    entries.push(site.deactivated ? [entry, t.deactivatedSuffix] : [entry])
-  }
-  return entries
+  return uniqueCallers(
+    callSites(stand, object).sites.map(({ target, deactivated }) => ({
+      caller: target.kind === 'schema-line' ? { kind: 'schema', name: target.schema } : { kind: 'pcr', name: target.pcr },
+      text: target.kind === 'schema-line' ? t.schemaLine(target.schema, target.lineNo) : target.pcr,
+      deactivated,
+    })),
+    link,
+  )
 }
 
 /** All Schemazeilen in order with Klammertiefe, Kennzeichen and Sprungmarken to the called objects. */

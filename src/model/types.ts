@@ -250,6 +250,11 @@ export interface XrefIndex {
   readonly operations: ReadonlyMap<string, readonly XrefHit[]>
   /** Wage type → PCR lines processing or generating it. */
   readonly wageTypes: ReadonlyMap<string, readonly WageTypeHit[]>
+  /**
+   * Objects „nur über deaktivierte Aufrufe erreichbar“ (see `XrefHit.onlyViaDeactivated`), as `kind:name`. Query it
+   * with `onlyViaDeactivated` from the parser.
+   */
+  readonly onlyViaDeactivated: ReadonlySet<string>
 }
 
 /** Stand: everything merged from one or more exports. */

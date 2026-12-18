@@ -391,6 +391,8 @@ export const de = {
     /** Zusatz of a muted group. */
     states: {
       onlyViaDeactivated: 'nur über deaktivierte Aufrufe',
+      /** After a call to a Fehlendes Objekt (no Sprungmarke). */
+      missingSuffix: ' (fehlt im Stand)',
       notCalled: 'nicht aufgerufen',
     },
   },
@@ -444,13 +446,27 @@ export const de = {
       exports: 'Exporte',
       exportEntry: (fileName: string, date: string) => (date ? `${fileName}, Druckdatum ${date}` : `${fileName}, ohne Druckdatum`),
       counts: 'Enthalten',
-      countList: (schemas: number, pcrs: number, missing: number) =>
-        `${plural(schemas, 'Schema', 'Schemen')}, ${plural(pcrs, 'PCR', 'PCRs')}, ${plural(missing, 'fehlendes Objekt', 'fehlende Objekte')}`,
+      countList: (schemas: number, pcrs: number) => `${plural(schemas, 'Schema', 'Schemen')}, ${plural(pcrs, 'PCR', 'PCRs')}`,
+      /** „Hinweise zum Stand“: heading at the end, and in the Kopf with the number of findings. */
+      notes: 'Hinweise zum Stand',
+      notesSummary: (missing: number, diagnoses: number) =>
+        `${plural(missing, 'fehlendes Objekt', 'fehlende Objekte')}, ${plural(diagnoses, 'Diagnose', 'Diagnosen')}`,
+      none: 'keine',
+      missingObjects: 'Fehlende Objekte',
+      diagnoses: 'Diagnosen',
+      /** Objects of the Stand outside the Aufrufhülle of a Hauptschema (not „nicht aufgerufen“ from the Querverweise). */
+      notContained: 'Im Stand, aber nicht enthalten',
+      /** Between a Fehlendes Objekt and its Aufrufstellen. */
+      calledFromPrefix: ', aufgerufen aus ',
       toc: 'Inhalt',
       kinds: { schema: 'Schema', pcr: 'PCR' },
       section: (kind: string, name: string) => `${kind} ${name}`,
       kind: 'Art',
       main: 'Hauptschema',
+      /** Kennzeichen of an object reachable from the Hauptschemen only via deactivated calls (as in the Querverweise). */
+      onlyViaDeactivated: 'nur über deaktivierte Aufrufe',
+      /** After a call to a Fehlendes Objekt (no Sprungmarke). */
+      missingSuffix: ' (fehlt im Stand)',
       shortText: 'Kurztext',
       source: 'Fundstelle',
       sourceRef: (fileName: string, line: number) => `${fileName}, Zeile ${line}`,

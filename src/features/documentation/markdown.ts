@@ -1,5 +1,15 @@
 import { de } from '@/i18n/de'
-import type { CaseTree, CaseTreeNode, DocBlock, DocSection, DocumentStructure, Fact, Inline, SchemaRow } from './structure'
+import type {
+  CaseTree,
+  CaseTreeNode,
+  DocBlock,
+  DocSection,
+  DocumentStructure,
+  Fact,
+  Inline,
+  SchemaRow,
+  StandNotes,
+} from './structure'
 
 /**
  * Markdown-Ausgabe of the formatneutrale Struktur. Sprungmarken are set explicitly (`<a id>` before each heading),
@@ -10,7 +20,19 @@ export function renderMarkdown(doc: DocumentStructure): string {
   const out: string[] = [`# ${escape(doc.title)}`, '', ...facts(doc.head), '', `## ${escape(t.toc)}`, '']
   for (const entry of doc.toc) out.push(`- [${escape(entry.text)}](#${entry.anchor})`)
   for (const section of doc.sections) out.push('', ...renderSection(section))
+  out.push('', ...renderNotes(doc.notes))
   return `${out.join('\n')}\n`
+}
+
+/** „Hinweise zum Stand“: one sub-heading per group with entries, „keine“ without any. */
+function renderNotes(notes: StandNotes): string[] {
+  const out = [`<a id="${notes.anchor}"></a>`, '', `## ${escape(notes.title)}`]
+  if (notes.groups.length === 0) out.push('', escape(de.documentation.doc.none))
+  for (const group of notes.groups) {
+    out.push('', `### ${escape(group.title)}`, '')
+    for (const entry of group.entries) out.push(`- ${inlines(entry)}`)
+  }
+  return out
 }
 
 /** One indentation step per Klammer, as non-breaking spaces so it survives in table cells. */
