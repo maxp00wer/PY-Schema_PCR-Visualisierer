@@ -1,6 +1,6 @@
 /**
- * PROJ-6 Dokumentation, Seam 2: button in the detail column, dialog with the Anzahlen, Abbrechen/Esc, Markdown
- * download, no button in a Vergleich or for a Fehlendes Objekt, operation at 375 px with the keyboard only.
+ * PROJ-6 Dokumentation, Seam 2: button in the detail column (schema and PCR), dialog with the Anzahlen, Abbrechen/Esc,
+ * Markdown download, no button in a Vergleich or for a Fehlendes Objekt, operation at 375 px with the keyboard only.
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -127,4 +127,24 @@ test('button and dialog work at 375 px with the keyboard only', async ({ page })
   await expect(target).toBeFocused()
   await page.keyboard.press('Enter')
   expect((await download).suggestedFilename()).toBe('ZDO0-dokumentation.md')
+})
+
+test('a PCR is a Startobjekt too: dialog without „ohne PCRs“, download `<PCR>-dokumentation.md`', async ({ page }) => {
+  await load(page)
+  await pick(page, 'PCRs', 'ZDN1')
+  await button(page).click()
+  await expect(dialog(page)).toContainText('ZDN1')
+  await expect(dialog(page)).toContainText('0 Schemen')
+  await expect(dialog(page)).toContainText('2 PCRs')
+  await expect(dialog(page).getByRole('switch')).toHaveCount(0)
+  await expect(dialog(page)).not.toContainText('ohne PCRs')
+
+  const download = page.waitForEvent('download')
+  await dialog(page).getByRole('button', { name: 'Herunterladen' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('ZDN1-dokumentation.md')
+  const content = readFileSync((await file.path())!, 'utf8')
+  expect(content).toContain('- Startobjekt: [PCR ZDN1](#pcr-ZDN1)')
+  expect(content).toContain('- PCY [ZDPB](#pcr-ZDPB)')
+  expect(content).not.toContain('<a id="schema-')
 })

@@ -246,3 +246,81 @@ describe('Dateiname und Anzahlen', () => {
     expect(documentationCounts(stand, { kind: 'schema', name: 'ZDO1' })).toEqual({ schemas: 2, pcrs: 3, missing: 0 })
   })
 })
+
+/** The Fall-Baum of a PCR section: its lines after „Aufgerufen aus“, without blank lines. */
+const caseTree = (content: string, anchor: string) => {
+  const lines = section(content, anchor)
+  const at = lines.findIndex((line) => line.startsWith('- Aufgerufen aus'))
+  return lines.slice(lines.indexOf('', at)).filter((line) => line !== '')
+}
+
+describe('PCR-Fallbaum', () => {
+  const tree = () => markdown(standOf(fixture('pcr-tree.fixed.txt')), { kind: 'schema', name: 'ZTB0' }).content
+
+  it('shows the ESG level when needed, `****` as „alle übrigen“ and „sonst“ last, as nested lists', () => {
+    expect(caseTree(tree(), 'pcr-ZB01')).toEqual([
+      '- ESG \\* (für alle Lohnarten)',
+      '  - ADDWT \\*',
+      '- ESG 1',
+      '  - Lohnart /101',
+      '    - ADDWT /201',
+      '  - Lohnart 1000',
+      '    - AMT ?0',
+      '      - = &lt;: ADDWT 1001',
+      '      - \\* sonst: ELIMI \\*',
+      '  - Lohnart \\*\\*\\*\\* (alle übrigen)',
+      '    - ELIMI \\* · ADDWT \\*',
+      '- ESG 2 (für alle Lohnarten)',
+      '  - PCY [ZB02](#pcr-ZB02)',
+    ])
+    // No Rohzeilen.
+    expect(tree()).not.toContain('ZB0111000')
+  })
+
+  it('hides the ESG and wage-type levels when not needed, with Unterfälle, a comment-only and an empty case', () => {
+    expect(caseTree(tree(), 'pcr-ZB05')).toEqual([
+      'gilt für alle ESG, für alle Lohnarten',
+      '- VWTCL 71',
+      '  - = 1: ADDWT \\* · ELIMI \\* · RESET RA · AMT \\*TSSOLL · AMT ?0',
+      '    - = =: *DIVISION DURCH NULL*',
+      '    - \\* sonst: PPPAR E',
+      '      - = E: AMT /TSDIVI · ADDWT /267',
+      '      - \\* sonst: PPPAR A',
+      '        - = A: AMT /TSDIVI · ADDWT /266',
+      '        - \\* sonst: ADDWT /265',
+      '  - = 2: keine Operation',
+    ])
+  })
+
+  it('shows comments, an unknown operation with its raw text and a Selbstaufruf as Sprungmarke on the PCR itself', () => {
+    const content = tree()
+    const lines = caseTree(content, 'pcr-ZB06')
+    expect(lines).toContain('  - = /108: ?QQQ12 · GCY [ZB06](#pcr-ZB06)')
+    expect(lines).toContain(
+      '  - = X\\*: ADDWT \\* · ELIMI \\* · RESET RA · ADDWT /101 · ADDWT /102 · ADDWT /103 *Erste Zeile* *Zweite Folgezeile*',
+    )
+    expect(targets(content).filter((a) => a === 'pcr-ZB06')).toHaveLength(1)
+  })
+
+  it('shows a Fall ohne Elternfall with its full variable key where the PCR-Ansicht shows it', () => {
+    expect(caseTree(tree(), 'pcr-ZB07')).toEqual([
+      'gilt für alle ESG',
+      '- Lohnart /401',
+      '  - = 1: ADDWT /402',
+      '- Lohnart \\*\\*\\*\\* (alle übrigen)',
+      '  - VWTCL 09',
+      '    - = 1: AMT ?0',
+      '      - = 1 = &lt;: ADDWT /301',
+    ])
+  })
+})
+
+describe('PCR als Startobjekt', () => {
+  it('contains the PCR and the PCRs it calls, no schemas', () => {
+    const doc = markdown(standOf(fixture('pcr-tree.fixed.txt')), { kind: 'pcr', name: 'ZB02' })
+    expect(targets(doc.content)).toEqual(['pcr-ZB02', 'pcr-ZB03', 'pcr-ZB04'])
+    expect(doc.fileName).toBe('ZB02-dokumentation.md')
+    expect(doc.content.split('\n')).toContain('- Startobjekt: [PCR ZB02](#pcr-ZB02)')
+    expect(doc.counts).toEqual({ schemas: 0, pcrs: 3, missing: 1 })
+  })
+})

@@ -421,7 +421,7 @@ export const de = {
   },
   /** Dokumentation (PROJ-6): button and dialog in the detail column, and all texts of the generated file. */
   documentation: {
-    /** Button in the detail column (schema of the Stand, not in a Vergleich). */
+    /** Button in the detail column (schema or PCR of the Stand, not in a Vergleich). */
     create: 'Dokumentation erstellen',
     dialog: {
       title: 'Dokumentation erstellen',
@@ -471,6 +471,8 @@ export const de = {
       },
       deactivated: 'deaktiviert',
       unclosed: 'Klammer nicht geschlossen',
+      /** Lohnart level of a PCR-Fallbaum. */
+      wageType: (wageType: string) => `Lohnart ${wageType}`,
     },
   },
 } as const
