@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import type { Stand } from '@/model'
 import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
-import { planViews, screenshotFile, screenshotsViewport, themesOf, type ViewId } from './plan'
+import { documentationHtmlFile, planViews, screenshotFile, screenshotsViewport, themesOf, type ViewId } from './plan'
 
 const standOf = (name: string, bytes: Uint8Array) => {
   const result = addExport(emptyStand(), { name, bytes })
@@ -279,5 +279,12 @@ describe('themesOf', () => {
     expect(themesOf('documentation-html-pcr')).toEqual(['light'])
     expect(themesOf('documentation-dialog')).toEqual(['light', 'dark'])
     expect(themesOf('start')).toEqual(['light', 'dark'])
+  })
+})
+
+describe('documentationHtmlFile', () => {
+  test('names the HTML file of the Dokumentation after the export, one per export', () => {
+    expect(documentationHtmlFile('D000.txt')).toBe('D000__dokumentation.html')
+    expect(documentationHtmlFile('Kunde D000 (Prod).txt')).toBe('Kunde-D000-Prod__dokumentation.html')
   })
 })
