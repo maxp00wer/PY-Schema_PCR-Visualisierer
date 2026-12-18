@@ -194,3 +194,34 @@ test('HTML is the preset format; the downloaded file works on its own and a Spru
   await page.setViewportSize({ width: 375, height: 812 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })
+
+test('„ohne PCRs“ changes the Anzahl at once, works with the keyboard at 375 px and leaves out the PCR sections', async ({ page }) => {
+  await load(page, 375)
+  await pick(page, 'Hauptschemen', 'ZDO0')
+  await button(page).click()
+  const toggle = dialog(page).getByRole('switch', { name: 'ohne PCRs' })
+  await expect(toggle).not.toBeChecked()
+  await expect(dialog(page)).toContainText('4 PCRs')
+
+  await toggle.focus()
+  await page.keyboard.press('Space')
+  await expect(toggle).toBeChecked()
+  await expect(dialog(page)).toContainText('4 Schemen')
+  await expect(dialog(page)).toContainText('0 PCRs')
+  const box = (await dialog(page).boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(375)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+
+  await chooseFormat(page, 'Markdown')
+  await expect(toggle).toBeChecked()
+  const download = page.waitForEvent('download')
+  await dialog(page).getByRole('button', { name: 'Herunterladen' }).click()
+  const content = readFileSync((await (await download).path())!, 'utf8')
+  expect(content).toContain('<a id="schema-ZDO1"></a>')
+  expect(content).not.toContain('<a id="pcr-')
+  expect(content).toContain('ZDPC (nicht enthalten)')
+  expect(content).toContain('- PCRs: ausgelassen („ohne PCRs“)')
+
+  await button(page).click()
+  await expect(dialog(page).getByRole('switch', { name: 'ohne PCRs' })).not.toBeChecked()
+})

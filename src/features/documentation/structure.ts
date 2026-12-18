@@ -13,7 +13,7 @@ import {
   type Schema,
   type Stand,
 } from '@/model'
-import { byName, callsByCaller, closureOf, objectKey, type Closure, type ObjectRef } from './closure'
+import { byName, callsByCaller, closureOf, objectKey, type Closure, type ClosureOptions, type ObjectRef } from './closure'
 
 /**
  * Formatneutrale Struktur of a Dokumentation: Kopf, Inhaltsverzeichnis, one section per object, Hinweise. The
@@ -183,25 +183,32 @@ export function countsOf(stand: Stand, start: ObjectRef, closure: Closure): Docu
  */
 function notContainedOf(stand: Stand, start: ObjectRef, closure: Closure): ObjectRef[] {
   if (start.kind !== 'schema' || !stand.mainSchemas.includes(start.name)) return []
+  // PCRs left out by „ohne PCRs“ are left out on purpose, so they are not listed here.
   const outside = (kind: ObjectRef['kind'], names: Iterable<string>): ObjectRef[] =>
     [...names]
-      .filter((name) => !closure.contains({ kind, name }))
+      .filter((name) => !closure.contains({ kind, name }) && !closure.omits({ kind, name }))
       .sort(byName)
       .map((name) => ({ kind, name }))
   return [...outside('schema', stand.schemas.keys()), ...outside('pcr', stand.pcrs.keys())]
 }
 
-/** Builds the formatneutrale Struktur of the Dokumentation of `start` (which must be defined in the Stand). */
-export function buildStructure(stand: Stand, start: ObjectRef): DocumentStructure {
-  const closure = closureOf(stand, start)
+/**
+ * Builds the formatneutrale Struktur of the Dokumentation of `start` (which must be defined in the Stand); with
+ * „ohne PCRs“ (Schema as Startobjekt only) without the PCRs.
+ */
+export function buildStructure(stand: Stand, start: ObjectRef, options: ClosureOptions = {}): DocumentStructure {
+  const closure = closureOf(stand, start, options)
   const t = de.documentation.doc
-  // A Sprungmarke only to a contained object; a call to a Fehlendes Objekt says so (no section, no Sprungmarke).
+  // A Sprungmarke only to a contained object; a call to a Fehlendes Objekt or to a PCR left out by „ohne PCRs“ says
+  // so (no section, no Sprungmarke).
   const link = (object: ObjectRef, text: string): Inline =>
     closure.contains(object)
       ? { kind: 'link', text, anchor: anchorOf(object) }
       : isMissing(stand, object)
         ? `${text}${t.missingSuffix}`
-        : text
+        : closure.omits(object)
+          ? `${text}${t.omittedSuffix}`
+          : text
   const objects: ObjectRef[] = [
     ...closure.schemas.map((name): ObjectRef => ({ kind: 'schema', name })),
     ...closure.pcrs.map((name): ObjectRef => ({ kind: 'pcr', name })),
@@ -220,6 +227,7 @@ export function buildStructure(stand: Stand, start: ObjectRef): DocumentStructur
       { label: t.startObject, values: [[link(start, t.section(t.kinds[start.kind], start.name))]] },
       { label: t.exports, values: stand.exports.map((exp) => [t.exportEntry(exp.fileName, exp.date)]) },
       { label: t.counts, values: [[t.countList(counts.schemas, counts.pcrs)]] },
+      ...(start.kind === 'schema' && options.withoutPcrs ? [{ label: t.pcrsLabel, values: [[t.pcrsOmitted]] }] : []),
       { label: t.notes, values: [[notesLink]] },
     ],
     toc: [

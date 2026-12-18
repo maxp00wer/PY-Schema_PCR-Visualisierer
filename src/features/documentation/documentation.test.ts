@@ -633,3 +633,87 @@ describe('Auffälliges in HTML und Markdown', () => {
     expect(html(stand, start)).not.toContain('<h3>')
   })
 })
+
+describe('„ohne PCRs“', () => {
+  const withoutPcrs = (stand: Stand, name: string, format: 'markdown' | 'html' = 'markdown') =>
+    createDocumentation(stand, { start: { kind: 'schema', name }, format, withoutPcrs: true })
+
+  it('has no PCR sections, names every PCR call „nicht enthalten“ without a Sprungmarke and says so in the Kopf', () => {
+    const { content, counts } = withoutPcrs(standOf(fixture('documentation.fixed.txt')), 'ZDO0')
+    expect(targets(content)).toEqual(['schema-ZDO0', 'schema-ZDO1', 'schema-ZDN1', 'schema-ZDO2', 'hinweise'])
+    expect(links(content).filter((anchor) => anchor.startsWith('pcr-'))).toEqual([])
+    expect(rows(content, 'schema-ZDO0')[3][2]).toBe('ZDPC (nicht enthalten)')
+    expect(rows(content, 'schema-ZDO1')[1][2]).toBe('ZDN1 (nicht enthalten)')
+    expect(rows(content, 'schema-ZDO1')[2][2]).toBe('[ZDN1](#schema-ZDN1)')
+    const lines = content.split('\n')
+    expect(lines).toContain('- Enthalten: 4 Schemen, 0 PCRs')
+    expect(lines).toContain('- PCRs: ausgelassen („ohne PCRs“)')
+    expect(counts).toMatchObject({ schemas: 4, pcrs: 0, missing: 1 })
+  })
+  it('does not list the PCRs it leaves out under „Im Stand, aber nicht enthalten“, but PCRs outside the Aufrufhülle', () => {
+    const stand = standOf(fixture('documentation.fixed.txt'), fixture('pcr-tree.fixed.txt'))
+    const { content, counts } = withoutPcrs(stand, 'ZDO0')
+    const lines = section(content, 'hinweise')
+    const at = lines.indexOf('### Im Stand, aber nicht enthalten')
+    expect(lines.slice(at + 2, lines.indexOf('', at + 2))).toEqual([
+      '- Schema ZTB0',
+      ...['ZB01', 'ZB02', 'ZB03', 'ZB04', 'ZB05', 'ZB06', 'ZB07'].map((name) => `- PCR ${name}`),
+    ])
+    expect(counts.notes.notContained).toBe(8)
+  })
+
+  it('still names a call to a missing PCR „fehlt im Stand“, and counts only what the schemas call as missing', () => {
+    const stand = standOf(
+      exportOf(
+        'ZSP1 001 PIT   ZSP9 GEN                Fehlende PCR',
+        'ZSP1 002 PIT   ZSPA GEN                Vorhandene PCR',
+        'ZSPA*****          PCY ZSP8',
+      ),
+    )
+    const { content, counts } = withoutPcrs(stand, 'ZSP1')
+    expect(rows(content, 'schema-ZSP1').map((row) => row[2])).toEqual(['ZSP9 (fehlt im Stand)', 'ZSPA (nicht enthalten)'])
+    expect(counts.missing).toBe(1)
+    expect(documentationCounts(stand, { kind: 'schema', name: 'ZSP1' }).missing).toBe(2)
+  })
+  it('has no Sprungmarke into nothing and the same „nicht enthalten“ in HTML and Markdown', () => {
+    const stand = standOf(fixture('documentation.fixed.txt'), fixture('pcr-tree.fixed.txt'))
+    const md = withoutPcrs(stand, 'ZDO0').content
+    for (const target of links(md)) expect(targets(md)).toContain(target)
+    const page = withoutPcrs(stand, 'ZDO0', 'html').content
+    const ids = [...page.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
+    const hrefs = [...page.matchAll(/href="#([^"]*)"/g)].map((m) => m[1])
+    expect(hrefs.length).toBeGreaterThan(0)
+    for (const href of hrefs) expect(ids).toContain(href)
+    expect([...page.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual(targets(md))
+    const count = (content: string, text: string) => content.split(text).length - 1
+    expect(count(md, '(nicht enthalten)')).toBe(3) // ZDO0 004, ZDO1 002, ZDN1 002
+    expect(count(page, '(nicht enthalten)')).toBe(3)
+    expect(count(page, 'ausgelassen („ohne PCRs“)')).toBe(1)
+    expect(page).not.toMatch(/id="pcr-/)
+  })
+
+  it('gives the dialog the same Anzahlen as the file, in both formats the same text when generated twice', () => {
+    const stand = standOf(fixture('documentation.fixed.txt'))
+    const start: StartObject = { kind: 'schema', name: 'ZDO0' }
+    expect(documentationCounts(stand, start, { withoutPcrs: true })).toEqual(withoutPcrs(stand, 'ZDO0').counts)
+    expect(documentationCounts(stand, start, { withoutPcrs: true })).toEqual({
+      schemas: 4,
+      pcrs: 0,
+      missing: 1,
+      onlyViaDeactivated: 1,
+      notes: { notContained: 0, missing: 1, diagnoses: 2 },
+    })
+    for (const format of ['markdown', 'html'] as const)
+      expect(withoutPcrs(stand, 'ZDO0', format).content).toBe(
+        withoutPcrs(standOf(fixture('documentation.fixed.txt')), 'ZDO0', format).content,
+      )
+  })
+
+  it('is ignored with a PCR as Startobjekt', () => {
+    const stand = standOf(fixture('documentation.fixed.txt'))
+    const start: StartObject = { kind: 'pcr', name: 'ZDN1' }
+    const doc = createDocumentation(stand, { start, format: 'markdown', withoutPcrs: true })
+    expect(doc.content).toBe(markdown(stand, start).content)
+    expect(documentationCounts(stand, start, { withoutPcrs: true })).toEqual(documentationCounts(stand, start))
+  })
+})
