@@ -143,5 +143,9 @@ Sollwerte am Stand zählen, nicht aus der Dokumentation übernehmen.
 
 - `<Export>__dokumentation-dialog__{hell,dunkel}__{1440,375}px.png`: der Dialog „Dokumentation erstellen“ über der Seite.
 - `<Export>__dokumentation-html__hell__{1440,375}px.png`: die heruntergeladene HTML-Datei, im Browser geöffnet (Anfang der Datei). Nur hell, die Datei hat kein dunkles Layout.
+- `<Export>__dokumentation-html-schema-meiste-zeilen__hell__{1440,375}px.png`: dieselbe HTML-Datei, an den Abschnitt des Schemas mit den meisten Zeilen gescrollt. Zu sehen ist die Schematabelle, nicht Kopf und Inhaltsverzeichnis.
+- `<Export>__dokumentation-html-pcr-meiste-zeilen__hell__{1440,375}px.png`: ebenso an den Abschnitt der PCR mit den meisten Zeilen (Fall-Baum).
+
+Gezählt werden nur die Objekte, die in dieser Dokumentation stehen (Aufrufhülle des ersten Hauptschemas, mit PCRs), ermittelt aus dem Stand des Imports. Bei Gleichstand gilt die Reihenfolge im Dokument: Schemen in der Reihenfolge ihres ersten Aufrufs, PCRs nach Namen. Die Layout-Prüfung (Überlauf, Überlagerung) läuft auf dem jeweiligen Abschnitt, Treffer stehen wie bei den anderen Ansichten im Bericht des Laufs. Enthält die Dokumentation keine PCR, steht im Bericht `übersprungen: dokumentation-html-pcr-meiste-zeilen (keine PCR in der Dokumentation des Hauptschemas)`; ohne Hauptschema entfallen alle Ansichten der Dokumentation mit `(kein Hauptschema)`.
 
 Die heruntergeladene Datei liegt nur während des Laufs in einem temporären Ordner und wird danach gelöscht.

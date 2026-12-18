@@ -2,6 +2,7 @@
  * Plan of `npm run accept:real:ui`: which views are taken of an export and under which file
  * name. Reads only the Stand from the import (ADR 0001), the browser then drives the UI there.
  */
+import { closureOf } from '@/features/documentation/closure'
 import type { ObjectKind, Stand } from '@/model'
 import { isPcrToPcr } from '../accept-real/calls'
 import { countBy } from '../accept-real/count'
@@ -20,6 +21,8 @@ export type ViewId =
   | 'called-from'
   | 'documentation-dialog'
   | 'documentation-html'
+  | 'documentation-html-schema'
+  | 'documentation-html-pcr'
   | 'search-hits'
 
 /** How a view is called in the console output and in screenshot file names (German, like the UI). */
@@ -36,6 +39,8 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   'called-from': 'aufgerufen-aus',
   'documentation-dialog': 'dokumentation-dialog',
   'documentation-html': 'dokumentation-html',
+  'documentation-html-schema': 'dokumentation-html-schema-meiste-zeilen',
+  'documentation-html-pcr': 'dokumentation-html-pcr-meiste-zeilen',
   'search-hits': 'suchtreffer',
 }
 
@@ -50,6 +55,15 @@ export type ViewPlan =
   | { readonly view: 'called-from'; readonly kind: ObjectKind; readonly name: string; readonly missing: boolean }
   /** Dokumentation (PROJ-6) with the Hauptschema as Startobjekt: the dialog, and the downloaded HTML file opened. */
   | { readonly view: 'documentation-dialog' | 'documentation-html'; readonly schema: string }
+  /**
+   * The opened HTML file of the Dokumentation of the Hauptschema `schema`, scrolled to the section of `object`: the
+   * schema („documentation-html-schema“) or PCR („documentation-html-pcr“) of that Dokumentation with the most lines.
+   */
+  | {
+      readonly view: 'documentation-html-schema' | 'documentation-html-pcr'
+      readonly schema: string
+      readonly object: string
+    }
   | { readonly view: 'search-hits'; readonly text: string }
   | { readonly view: ViewId; readonly skipped: string }
 
@@ -93,7 +107,9 @@ function isHigher(a: Score, b: Score): boolean {
  * most lines, then order of the index), „Aufgerufen aus“ of the schema, PCR or Fehlendes Objekt
  * with the most direct call sites (Querverweis-Index; ties: order of the index, a schema and a PCR
  * of the same name by their first call site), Dialog „Dokumentation erstellen“ and the downloaded HTML file of the
- * first Hauptschema as Startobjekt, offene Trefferliste der Suche nach dem Namen der
+ * first Hauptschema as Startobjekt, the HTML file scrolled to the schema and to the PCR with the most lines among
+ * the objects of that Dokumentation (ties: order in the document, i.e. schemas in order of their first call, PCRs by
+ * name), offene Trefferliste der Suche nach dem Namen der
  * Operation (last, the open search would cover the views after it). A view the export has nothing
  * for is skipped with a reason.
  */
@@ -112,6 +128,14 @@ export function planViews(stand: Stand): ViewPlan[] {
     hits.length,
   ])?.[0]
   const called = firstWithHighestScore(calledObjects(stand), (o) => [o.calls])
+  // The objects of the Dokumentation of the first Hauptschema (with PCRs, the preset of the dialog), in document order.
+  const documented = main ? closureOf(stand, { kind: 'schema', name: main }) : undefined
+  const documentedSchema = documented
+    ? firstWithHighestScore(documented.schemas, (name) => [stand.schemas.get(name)!.lines.length])
+    : undefined
+  const documentedPcr = documented
+    ? firstWithHighestScore(documented.pcrs, (name) => [stand.pcrs.get(name)!.lines.length])
+    : undefined
 
   return [
     { view: 'start' },
@@ -134,6 +158,14 @@ export function planViews(stand: Stand): ViewPlan[] {
       : { view: 'called-from', skipped: 'kein Aufruf im Export' },
     main ? { view: 'documentation-dialog', schema: main } : { view: 'documentation-dialog', skipped: 'kein Hauptschema' },
     main ? { view: 'documentation-html', schema: main } : { view: 'documentation-html', skipped: 'kein Hauptschema' },
+    main && documentedSchema
+      ? { view: 'documentation-html-schema', schema: main, object: documentedSchema }
+      : { view: 'documentation-html-schema', skipped: 'kein Hauptschema' },
+    !main
+      ? { view: 'documentation-html-pcr', skipped: 'kein Hauptschema' }
+      : documentedPcr
+        ? { view: 'documentation-html-pcr', schema: main, object: documentedPcr }
+        : { view: 'documentation-html-pcr', skipped: 'keine PCR in der Dokumentation des Hauptschemas' },
     operation ? { view: 'search-hits', text: operation } : { view: 'search-hits', skipped: 'keine Operation zum Suchen' },
   ]
 }
@@ -162,12 +194,22 @@ export function screenshotFile(exportName: string, view: ViewId, theme: Theme, w
   return `${base}__${VIEW_LABELS[view]}__${THEME_NAMES[theme]}__${width}px.png`
 }
 
+/** The views of the opened HTML file of the Dokumentation: its start, and scrolled to a section. */
+export const DOCUMENTATION_HTML_VIEWS: readonly ViewId[] = [
+  'documentation-html',
+  'documentation-html-schema',
+  'documentation-html-pcr',
+]
+
+const isDocumentationHtml = (view: ViewId) => DOCUMENTATION_HTML_VIEWS.includes(view)
+
 /**
  * True if the screenshot shows the viewport as a person sees it, false if it shows the part of
  * the page the view is about, completely. Wide: always the viewport. Narrow (columns stacked):
  * the part, except „Start nach dem Import“ (it is about the whole page), „Suchtreffer“, whose field lies
  * over the header and whose hit list floats below the header's box (no element's box holds both), the
- * Dokumentationsdialog (it lies over the page) and the HTML file (as long as hundreds of pages: its start).
+ * Dokumentationsdialog (it lies over the page) and the HTML file (as long as hundreds of pages: its start, or the
+ * window scrolled to the section of the schema or PCR with the most lines, which alone may be thousands of lines).
  */
 export function screenshotsViewport(view: ViewId, width: number): boolean {
   return (
@@ -175,11 +217,11 @@ export function screenshotsViewport(view: ViewId, width: number): boolean {
     view === 'start' ||
     view === 'search-hits' ||
     view === 'documentation-dialog' ||
-    view === 'documentation-html'
+    isDocumentationHtml(view)
   )
 }
 
 /** The HTML file of the Dokumentation is light only (printable): one picture per width, no dark one. */
 export function themesOf(view: ViewId): readonly Theme[] {
-  return view === 'documentation-html' ? ['light'] : THEMES
+  return isDocumentationHtml(view) ? ['light'] : THEMES
 }
