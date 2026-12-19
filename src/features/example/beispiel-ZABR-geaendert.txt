@@ -1,0 +1,81 @@
+19.12.2026   Schemen und Rechenregeln drucken                                  1
+--------------------------------------------------------------------------------
+
+ZABR 001 COM                           Beispiel: Musterwerk GmbH (erfunden)
+ZABR 002 COM                           Monatsabrechnung Angestellte
+ZABR 003 BLOCK BEG                     Vorbereitung
+ZABR 004 COPY  ZINI                    Initialisierung
+ZINI 001 COM                           Initialisierung Musterwerk
+ZINI 002 WPBP                          Arbeitsplatz und Basisbezüge
+ZINI 003 PIT   ZI01 GEN                Lohnarten vorbelegen
+ZI01*****          ADDWT *
+ZI01*M100          ADDWT *    Grundgehalt übernehmen
+ZI01*M110          ADDWT *    Stundenlohn übernehmen
+ZABR 005 BLOCK END
+ZABR 006 COPY  ZBRU                    Bruttofindung
+ZBRU 001 COM                           Bruttofindung Musterwerk
+ZBRU 002 PIT   ZB01 GEN                Grundgehalt bewerten
+ZB01*****          ADDWT *
+ZB01*M100         DVWTCL 05
+ZB01*M100*         ADDWT *
+ZB01*M1001         ADDWT *   ADDWT M900 Monatsgehalt
+ZB01*M1002        DAMT?0
+ZB01*M1002 *       ADDWT *   ADDWT M900
+ZB01*M1002 <       ADDWT M990 Korrektur
+ZB01*M110          MULTINRA  ADDWT M100 Stunden mal Satz
+ZBRU 003 IF    ZB02                    Zuschläge vorhanden?
+ZB02*M200         DAMT?0
+ZB02*M200*         SCOND F
+ZB02*M200>         SCOND T
+ZBRU 004 COPY  ZZUS                    Zuschläge berechnen
+ZZUS 001 COM                           Schicht- und Sonntagszuschläge
+ZZUS 002 PIT   ZZ01 GEN                Schichtzuschlag
+ZZ01*M200         DVWTCL 07
+ZZ01*M200*         ADDWT *
+ZZ01*M2001         MULTINRA  ADDWT M210 Nachtzuschlag 25 %
+ZZ01*M2002         MULTINRA  ADDWT M220 Sonntagszuschlag 50 %
+--------------------------------------------------------------------------------
+ZZ011M200         PADDWT *   PCY ZZ02
+--------------------------------------------------------------------------------
+ZZ012M200          ADDWT *    Aushilfen ohne Zuschlag
+ZZ02*M210         DAMT?0
+ZZ02*M210*         ADDWT *
+ZZ02*M210>         ADDWT *   ADDWT M900
+ZZUS 003 PIT   ZZ04 GEN                Jobticket-Zuschuss
+ZZ04*M300          ADDWT *   ADDWT M900 Jobticket, steuerfrei
+ZBRU 005 ENDIF
+ZBRU 006 PIT   ZB03 GEN                Gesamtbrutto bilden
+ZB03*****          ADDWT *
+ZB03*M100          ADDWT *   ADDWT M900
+ZB03*M900          ADDWT *
+ZABR 007 COPY  ZNET                    Nettofindung
+ZNET 001 COM                           Nettofindung Musterwerk
+ZNET 002 PIT   ZN01 GEN                Steuerbrutto ermitteln
+ZN01*M100          ADDWT *    Grundgehalt steuerpflichtig
+ZN01*M300          ADDWT *    Fahrtkosten steuerfrei
+ZN01*M900          ADDWT *   ADDWT M910
+
+--------------------------------------------------------------------------------
+19.12.2026   Schemen und Rechenregeln drucken                                  2
+--------------------------------------------------------------------------------
+
+ZNET 003 ACTIO ZN02 GEN                SV-Brutto je Teilperiode
+ZN02*****         DVWTCL 10
+ZN02******         ADDWT *
+ZN02*****1         ADDWT M920 SV-pflichtig
+--------------------------------------------------------------------------------
+ZN021****          ADDWT M920 Gleitzone, erfunden
+--------------------------------------------------------------------------------
+ZN022****          ADDWT *    Minijob, keine SV
+ZNET 004 PIT   ZN03 GEN                Gesetzliche Abzüge
+ZN03*M910          ADDWT *   SUBWT M950 Steuer
+ZN03*M920          ADDWT *   SUBWT M950 Sozialversicherung
+ZABR 008 COPY  ZAUS                    Auszahlung
+ZAUS 001 COM                           Auszahlung Musterwerk
+ZAUS 002 PIT   ZA01 GEN                Nettobetrag runden
+ZA01*M950          ROUND 10  ADDWT M960 auf volle 10 Cent
+ZAUS 003 PRINT NP   IT                 Eingabetabelle drucken
+ZABR 009 PRINT NP   IT             *   Testausgabe, abgeschaltet
+ZABR 010 COM                           Ende der Abrechnung
+
+--------------------------------------------------------------------------------

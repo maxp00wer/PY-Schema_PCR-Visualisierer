@@ -49,6 +49,8 @@ export const de = {
   example: {
     mark: 'Beispieldaten',
     note: 'Frei erfunden, keine echten Kundendaten.',
+    /** Starts the Vergleich of the Beispiel with its mitgelieferten, geänderten Fassung (only with the Beispiel loaded). */
+    compare: 'Beispiel vergleichen',
   },
   header: {
     addFiles: 'Datei hinzufügen',

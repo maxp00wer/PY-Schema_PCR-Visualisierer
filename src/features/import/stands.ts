@@ -39,6 +39,8 @@ export function createStands(
   let queue = Promise.resolve()
   /** Number of „Tauschen“ so far. */
   let swaps = 0
+  /** The Stand of the Beispiel as loaded (unchanged while the Beispiel is loaded: own files replace it). */
+  let example: Stand | undefined
 
   const update = (next: Stands) => {
     current = next
@@ -104,13 +106,35 @@ export function createStands(
     loadExample(files: readonly File[]) {
       enqueue(async () => {
         const { stand: next, outcomes } = await load(emptyStand(), files)
-        if (outcomes.some((o) => o.result.status === 'accepted')) update({ stand: next, example: true })
+        if (outcomes.some((o) => o.result.status === 'accepted')) {
+          example = next
+          update({ stand: next, example: true })
+        }
         report(outcomes, next)
       })
     },
 
-    /** „Vergleich beenden“: drops the Vergleichsstand. */
-    endComparison: () => update({ stand: current.stand, example: current.example }),
+    /**
+     * „Beispiel vergleichen“: the Vergleichsfassung of the Beispiel goes through the gewöhnlichen Import into a new
+     * Vergleichsstand and starts the gewöhnlichen Vergleich; the Stände stay the Beispiel. Only while the Beispiel is
+     * loaded without a Vergleich (never against an own Stand), and only if at least one export was accepted.
+     */
+    compareExample(files: readonly File[]) {
+      enqueue(async () => {
+        if (!current.example || current.compare) return
+        const { stand: next, outcomes } = await load(emptyStand(), files)
+        if (current.example && !current.compare && outcomes.some((o) => o.result.status === 'accepted'))
+          update({ ...current, compare: next })
+        report(outcomes, next)
+      })
+    },
+
+    /**
+     * „Vergleich beenden“: drops the Vergleichsstand. The Beispielvergleich always returns to the Beispiel, also after
+     * „Tauschen“ (so „Beispiel vergleichen“ compares it with its Vergleichsfassung again).
+     */
+    endComparison: () =>
+      update({ stand: current.example && example ? example : current.stand, example: current.example }),
 
     /** „Tauschen“: the Vergleichsstand becomes the Ausgangsstand and vice versa. */
     swap() {

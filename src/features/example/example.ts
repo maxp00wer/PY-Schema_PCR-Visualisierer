@@ -2,6 +2,7 @@ import { callPathKey, type DiagramRoot, type ExpansionState } from '@/features/s
 import type { ExportFile } from '@/parser'
 // Embedded in the build (no request at runtime), so the Beispiel works without a server under any path.
 import abrechnung from './beispiel-ZABR.txt?raw'
+import abrechnungGeaendert from './beispiel-ZABR-geaendert.txt?raw'
 
 const encoder = new TextEncoder()
 const exportOf = (name: string, text: string): ExportFile => ({ name, bytes: encoder.encode(text) })
@@ -12,9 +13,22 @@ const exportOf = (name: string, text: string): ExportFile => ({ name, bytes: enc
  */
 export const EXAMPLE_EXPORTS: readonly ExportFile[] = [exportOf('beispiel-ZABR.txt', abrechnung)]
 
+/**
+ * The Vergleichsfassung of the Beispiel for „Beispiel vergleichen“: a changed copy (also „unkonvertiert“) with a
+ * changed Schemazeile (ZAUS 003), a changed PCR (ZA01), a new PCR (ZZ04) and a removed one (ZZ03).
+ */
+export const EXAMPLE_COMPARE_EXPORTS: readonly ExportFile[] = [
+  exportOf('beispiel-ZABR-geaendert.txt', abrechnungGeaendert),
+]
+
+const filesOf = (exports: readonly ExportFile[]): File[] =>
+  exports.map((file) => new File([file.bytes as Uint8Array<ArrayBuffer>], file.name, { type: 'text/plain' }))
+
 /** The exports of the Beispiel as files for the gewöhnlichen Import (`loadFiles`). */
-export const exampleFiles = (): File[] =>
-  EXAMPLE_EXPORTS.map((file) => new File([file.bytes as Uint8Array<ArrayBuffer>], file.name, { type: 'text/plain' }))
+export const exampleFiles = (): File[] => filesOf(EXAMPLE_EXPORTS)
+
+/** The Vergleichsfassung of the Beispiel as files for the gewöhnlichen Import (`loadFiles`). */
+export const exampleCompareFiles = (): File[] => filesOf(EXAMPLE_COMPARE_EXPORTS)
 
 /**
  * How the Beispiel opens: the diagram of its Hauptschema with exactly one Unterschema expanded (the Bruttofindung,

@@ -1,8 +1,12 @@
-import { FlaskConical } from 'lucide-react'
+import { FlaskConical, GitCompareArrows } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { de } from '@/i18n/de'
 
-/** Kennzeichnung „Beispieldaten“ at the top of the app, while the Beispiel is the loaded Stand. */
-export function ExampleMark() {
+/**
+ * Kennzeichnung „Beispieldaten“ at the top of the app, while the Beispiel is the loaded Stand. With `onCompare` it
+ * offers „Beispiel vergleichen“.
+ */
+export function ExampleMark({ onCompare }: { readonly onCompare?: () => void }) {
   return (
     <div
       role="note"
@@ -14,6 +18,12 @@ export function ExampleMark() {
         {de.example.mark}
       </span>
       <span className="text-muted-foreground">{de.example.note}</span>
+      {onCompare && (
+        <Button variant="outline" size="xs" onClick={onCompare}>
+          <GitCompareArrows aria-hidden />
+          {de.example.compare}
+        </Button>
+      )}
     </div>
   )
 }

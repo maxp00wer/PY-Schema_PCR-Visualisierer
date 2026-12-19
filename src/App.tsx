@@ -47,6 +47,7 @@ export default function App() {
     addFiles: importFiles,
     compareWith,
     loadExample,
+    compareExample,
     swap,
     endComparison,
     reset,
@@ -91,10 +92,11 @@ export default function App() {
     },
     [restartHistory, importFiles],
   )
-  // During a Vergleich the Zielabfrage asks which Stand the files go to.
+  // During a Vergleich the Zielabfrage asks which Stand the files go to; not in the Beispielvergleich, where own
+  // files replace both Stände.
   const addFiles = useCallback(
-    (files: readonly File[]) => (compare ? setPending(files) : load(files, 'base')),
-    [compare, load],
+    (files: readonly File[]) => (compare && !example ? setPending(files) : load(files, 'base')),
+    [compare, example, load],
   )
   /** Every change of the Detailauswahl from outside (overview, diagram, export, reset) goes here and clears the Verlauf. */
   const selectDetail = useCallback(
@@ -288,7 +290,7 @@ export default function App() {
           <ThemeToggle />
         </div>
       </header>
-      {example && <ExampleMark />}
+      {example && <ExampleMark onCompare={comparing ? undefined : compareExample} />}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-auto md:flex-row md:overflow-visible">
         <aside aria-label={de.shell.navigation} className="shrink-0 border-b bg-card p-3 md:w-[280px] md:overflow-auto md:border-r md:border-b-0">

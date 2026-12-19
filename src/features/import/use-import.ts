@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { de } from '@/i18n/de'
 import type { Stand } from '@/model'
-import { exampleFiles } from '@/features/example/example'
+import { exampleCompareFiles, exampleFiles } from '@/features/example/example'
 import { loadFiles, type FileOutcome } from './load-files'
 import { createStands, initialStands, type Stands } from './stands'
 
@@ -38,6 +38,7 @@ export function useImport() {
   const [actions] = useState(() => createStands(loadFiles, setStands, report, stands))
   const { addFiles, compareWith, swap, endComparison, reset } = actions
   const [loadExample] = useState(() => () => actions.loadExample(exampleFiles()))
+  const [compareExample] = useState(() => () => actions.compareExample(exampleCompareFiles()))
   return {
     stand: stands.stand,
     compare: stands.compare,
@@ -46,6 +47,8 @@ export function useImport() {
     addFiles,
     compareWith,
     loadExample,
+    /** „Beispiel vergleichen“: the Vergleichsfassung of the Beispiel becomes the Vergleichsstand. */
+    compareExample,
     swap,
     endComparison,
     reset,
