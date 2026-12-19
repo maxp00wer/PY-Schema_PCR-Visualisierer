@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { de } from '@/i18n/de'
-import type { Stand } from '@/model'
+import { isEmptyStand, type Stand } from '@/model'
 import { exampleCompareFiles, exampleFiles } from '@/features/example/example'
 import { loadFiles, type FileOutcome } from './load-files'
 import { createStands, initialStands, type Stands } from './stands'
@@ -29,13 +29,36 @@ function report(outcomes: readonly FileOutcome[], stand: Stand) {
   }
 }
 
+/** What happens to the Beispiel, for the view to follow (called outside rendering, with the new Stände). */
+export interface ExampleEvents {
+  /** The Beispiel became the loaded Stand („Beispiel laden“, `?beispiel`). */
+  readonly onExampleLoaded?: () => void
+  /** Own files replaced the Beispiel (not „Neu beginnen“, which empties the Stand). */
+  readonly onExampleReplaced?: () => void
+}
+
 /**
  * Holds the Stand (and during a Vergleich the Vergleichsstand) in React state (never persisted) and adds files
  * to them, reporting a summary toast and one error toast per rejected file. Loads run one after another.
  */
-export function useImport() {
+export function useImport(events: ExampleEvents = {}) {
   const [stands, setStands] = useState<Stands>(initialStands)
-  const [actions] = useState(() => createStands(loadFiles, setStands, report, stands))
+  const [{ actions, listen }] = useState(() => {
+    let previous = stands
+    let listeners: ExampleEvents = {}
+    const onChange = (next: Stands) => {
+      if (!previous.example && next.example) listeners.onExampleLoaded?.()
+      if (previous.example && !next.example && !isEmptyStand(next.stand)) listeners.onExampleReplaced?.()
+      previous = next
+      setStands(next)
+    }
+    const listen = (events: ExampleEvents) => {
+      listeners = events
+    }
+    return { actions: createStands(loadFiles, onChange, report, stands), listen }
+  })
+  // The latest handlers (after each render); the Stände change only outside rendering, after loading.
+  useEffect(() => listen(events))
   const { addFiles, compareWith, swap, endComparison, reset } = actions
   const [loadExample] = useState(() => () => actions.loadExample(exampleFiles()))
   const [compareExample] = useState(() => () => actions.compareExample(exampleCompareFiles()))

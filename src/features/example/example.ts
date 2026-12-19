@@ -5,16 +5,24 @@ import abrechnung from './beispiel-ZABR.txt?raw'
 import abrechnungGeaendert from './beispiel-ZABR-geaendert.txt?raw'
 
 const encoder = new TextEncoder()
-const exportOf = (name: string, text: string): ExportFile => ({ name, bytes: encoder.encode(text) })
+/**
+ * The files are kept with LF in the repo (easy to edit); the export gets CRLF like a real download. The text stays
+ * UTF-8 (which the import reads first) instead of Windows-1252, so the umlauts stay readable in the repo.
+ */
+const exportOf = (name: string, text: string): ExportFile => ({
+  name,
+  bytes: encoder.encode(text.replace(/\r?\n/g, '\r\n')),
+})
 
 /**
- * The exports of the Beispiel: synthetic RPDASC00 exports (Download-Variante „unkonvertiert“, customer namespace,
- * everything invented). They go through the gewöhnlichen Import like own files (ADR 0001).
+ * The exports of the Beispiel: synthetic RPDASC00 exports in the Druckbild of the Download-Variante
+ * „unkonvertiert“ (CRLF, but UTF-8 instead of Windows-1252), customer namespace, everything invented. They go
+ * through the gewöhnlichen Import like own files (ADR 0001).
  */
 export const EXAMPLE_EXPORTS: readonly ExportFile[] = [exportOf('beispiel-ZABR.txt', abrechnung)]
 
 /**
- * The Vergleichsfassung of the Beispiel for „Beispiel vergleichen“: a changed copy (also „unkonvertiert“) with a
+ * The Vergleichsfassung of the Beispiel for „Beispiel vergleichen“: a changed copy (same Druckbild and encoding) with a
  * changed Schemazeile (ZAUS 003), a changed PCR (ZA01), a new PCR (ZZ04) and a removed one (ZZ03).
  */
 export const EXAMPLE_COMPARE_EXPORTS: readonly ExportFile[] = [

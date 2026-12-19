@@ -789,6 +789,12 @@ describe('Vermerk „Beispieldaten“ (PROJ-11)', () => {
     expect(content.match(/Beispieldaten/g)).toHaveLength(1)
   })
 
+  it('HTML styles the Vermerk with the Warnung, not with a tint of the Vergleich (neu, entfernt, geändert)', () => {
+    const rules = exampleDoc('html').match(/\.example-note[^{]*\{[^}]*\}/g)!.join('\n').toLowerCase()
+    expect(rules).toContain('#a16207')
+    for (const tint of ['#15803d', '#f0fdf4', '#b91c1c', '#fff7f7', '#92400e', '#fffbeb']) expect(rules).not.toContain(tint)
+  })
+
   it('a Dokumentation from own exports has no Vermerk, in both formats, and is unchanged by `example: false`', () => {
     const stand = standOf(fixture('documentation.fixed.txt'))
     const start: StartObject = { kind: 'schema', name: 'ZDO0' }

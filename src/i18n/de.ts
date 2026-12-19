@@ -7,6 +7,9 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
 }
 
+/** Kennzeichnung of the Beispiel: in the app (strip under the header) and in the Kopf of its Dokumentation. */
+const exampleNote = { label: 'Beispieldaten', text: 'Frei erfunden, keine echten Kundendaten.' } as const
+
 export const de = {
   app: {
     name: 'Schema-Lupe',
@@ -47,8 +50,8 @@ export const de = {
   },
   /** Kennzeichnung while the Beispiel is the loaded Stand. */
   example: {
-    mark: 'Beispieldaten',
-    note: 'Frei erfunden, keine echten Kundendaten.',
+    mark: exampleNote.label,
+    note: exampleNote.text,
     /** Starts the Vergleich of the Beispiel with its mitgelieferten, geänderten Fassung (only with the Beispiel loaded). */
     compare: 'Beispiel vergleichen',
   },
@@ -470,7 +473,7 @@ export const de = {
     doc: {
       title: (name: string) => `Dokumentation ${name}`,
       /** Vermerk in the Kopf of a Dokumentation from the Beispiel (PROJ-11), never from own exports. */
-      exampleNote: { label: 'Beispieldaten', text: 'Frei erfunden, keine echten Kundendaten.' },
+      exampleNote,
       startObject: 'Startobjekt',
       exports: 'Exporte',
       exportEntry: (fileName: string, date: string) => (date ? `${fileName}, Druckdatum ${date}` : `${fileName}, ohne Druckdatum`),

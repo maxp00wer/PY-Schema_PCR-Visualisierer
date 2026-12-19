@@ -50,16 +50,24 @@ export function createStands(
     queue = queue.then(task)
   }
   /**
+   * Loads files into a new, empty Stand and reports them; `accept` runs only if at least one export was accepted (it
+   * may still keep the Stände, e.g. when they changed in the meantime).
+   */
+  const loadNew = async (files: readonly File[], accept: (next: Stand) => void) => {
+    const { stand: next, outcomes } = await load(emptyStand(), files)
+    if (outcomes.some((o) => o.result.status === 'accepted')) accept(next)
+    report(outcomes, next)
+  }
+  /**
    * Own files while the Beispiel is loaded (also during the Beispielvergleich): they form a new, gewöhnlichen Stand
    * on their own, as if starting afresh, instead of joining the Beispiel. Replaced only if at least one export was
    * accepted and the Beispiel is still loaded („Neu beginnen“ in the meantime drops the files); otherwise the
    * Beispiel stays.
    */
-  const replaceExample = async (files: readonly File[]) => {
-    const { stand: next, outcomes } = await load(emptyStand(), files)
-    if (current.example && outcomes.some((o) => o.result.status === 'accepted')) update({ stand: next, example: false })
-    report(outcomes, next)
-  }
+  const replaceExample = (files: readonly File[]) =>
+    loadNew(files, (next) => {
+      if (current.example) update({ stand: next, example: false })
+    })
 
   return {
     current: () => current,
@@ -93,9 +101,7 @@ export function createStands(
     compareWith(files: readonly File[]) {
       enqueue(async () => {
         if (current.example) return replaceExample(files)
-        const { stand: next, outcomes } = await load(emptyStand(), files)
-        if (outcomes.some((o) => o.result.status === 'accepted')) update({ ...current, compare: next })
-        report(outcomes, next)
+        return loadNew(files, (next) => update({ ...current, compare: next }))
       })
     },
 
@@ -104,14 +110,12 @@ export function createStands(
      * as the Beispiel (only if at least one export was accepted).
      */
     loadExample(files: readonly File[]) {
-      enqueue(async () => {
-        const { stand: next, outcomes } = await load(emptyStand(), files)
-        if (outcomes.some((o) => o.result.status === 'accepted')) {
+      enqueue(() =>
+        loadNew(files, (next) => {
           example = next
           update({ stand: next, example: true })
-        }
-        report(outcomes, next)
-      })
+        }),
+      )
     },
 
     /**
@@ -122,10 +126,9 @@ export function createStands(
     compareExample(files: readonly File[]) {
       enqueue(async () => {
         if (!current.example || current.compare) return
-        const { stand: next, outcomes } = await load(emptyStand(), files)
-        if (current.example && !current.compare && outcomes.some((o) => o.result.status === 'accepted'))
-          update({ ...current, compare: next })
-        report(outcomes, next)
+        return loadNew(files, (next) => {
+          if (current.example && !current.compare) update({ ...current, compare: next })
+        })
       })
     },
 

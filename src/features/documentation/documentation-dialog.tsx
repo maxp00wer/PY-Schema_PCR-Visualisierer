@@ -34,7 +34,7 @@ const loadFonts = () => import('./fonts').then((module) => module.DOCUMENT_FONTS
  * the file. „Abbrechen“ (and Esc) download nothing. With `example` (the Stand is the Beispiel) the file says
  * „Beispieldaten“ in its Kopf.
  */
-export function DocumentationButton({ stand, start, example = false }: { stand: Stand; start: StartObject; example?: boolean }) {
+export function DocumentationButton({ stand, start, example }: { stand: Stand; start: StartObject; example: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
