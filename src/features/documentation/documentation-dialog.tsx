@@ -31,9 +31,10 @@ const loadFonts = () => import('./fonts').then((module) => module.DOCUMENT_FONTS
 
 /**
  * „Dokumentation erstellen“ in the detail column: opens the dialog with the Anzahlen of the Aufrufhülle and downloads
- * the file. „Abbrechen“ (and Esc) download nothing.
+ * the file. „Abbrechen“ (and Esc) download nothing. With `example` (the Stand is the Beispiel) the file says
+ * „Beispieldaten“ in its Kopf.
  */
-export function DocumentationButton({ stand, start }: { stand: Stand; start: StartObject }) {
+export function DocumentationButton({ stand, start, example = false }: { stand: Stand; start: StartObject; example?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -43,12 +44,22 @@ export function DocumentationButton({ stand, start }: { stand: Stand; start: Sta
           {de.documentation.create}
         </Button>
       </DialogTrigger>
-      {open && <DocumentationDialogContent stand={stand} start={start} onDone={() => setOpen(false)} />}
+      {open && <DocumentationDialogContent stand={stand} start={start} example={example} onDone={() => setOpen(false)} />}
     </Dialog>
   )
 }
 
-function DocumentationDialogContent({ stand, start, onDone }: { stand: Stand; start: StartObject; onDone: () => void }) {
+function DocumentationDialogContent({
+  stand,
+  start,
+  example,
+  onDone,
+}: {
+  stand: Stand
+  start: StartObject
+  example: boolean
+  onDone: () => void
+}) {
   const t = de.documentation.dialog
   // „ohne PCRs“ only exists for a Schema as Startobjekt.
   const [withoutPcrs, setWithoutPcrs] = useState(false)
@@ -57,7 +68,7 @@ function DocumentationDialogContent({ stand, start, onDone }: { stand: Stand; st
   const formatLabel = useId()
   const download = async () => {
     const fonts = format === 'html' ? await loadFonts() : undefined
-    const doc = createDocumentation(stand, { start, format, fonts, withoutPcrs })
+    const doc = createDocumentation(stand, { start, format, fonts, withoutPcrs, example })
     downloadFile(doc.content, doc.fileName, MIME_TYPES[format])
     onDone()
   }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand } from '@/model'
 import { addExport, onlyViaDeactivated, type ExportFile } from '@/parser'
+import { EXAMPLE_EXPORTS } from '@/features/example/example'
 import { fixture } from '@/test/fixture'
 import { createDocumentation, documentationCounts, type EmbeddedFont, type StartObject } from './documentation'
 import { renderMarkdown } from './markdown'
@@ -724,6 +725,7 @@ describe('„ohne PCRs“', () => {
 describe('Markdown comments', () => {
   const withComments = (comments: string[]): DocumentStructure => ({
     title: 'Dokumentation ZC01',
+    example: false,
     head: [],
     toc: [],
     sections: [
@@ -761,5 +763,45 @@ describe('anchorOf', () => {
     const astral = anchorOf({ kind: 'pcr', name: 'Z\u{1F600}' })
     expect(astral).not.toBe(anchorOf({ kind: 'pcr', name: 'Zὠ0' }))
     expect(astral).toMatch(/^[A-Za-z0-9_-]+$/)
+  })
+})
+
+describe('Vermerk „Beispieldaten“ (PROJ-11)', () => {
+  const ZABR: StartObject = { kind: 'schema', name: 'ZABR' }
+  const exampleDoc = (format: 'html' | 'markdown') =>
+    createDocumentation(standOf(...EXAMPLE_EXPORTS), { start: ZABR, format, example: true }).content
+
+  it('Markdown from the Beispiel says „Beispieldaten“ in the Kopf, right below the title', () => {
+    const lines = exampleDoc('markdown').split('\n')
+    expect(lines.slice(0, 3)).toEqual([
+      '# Dokumentation ZABR',
+      '',
+      '> **Beispieldaten:** Frei erfunden, keine echten Kundendaten.',
+    ])
+    expect(lines.filter((line) => line.includes('Beispieldaten'))).toHaveLength(1)
+  })
+
+  it('HTML from the Beispiel shows „Beispieldaten“ as a note right below the title', () => {
+    const content = exampleDoc('html')
+    expect(content).toContain(
+      '<h1>Dokumentation ZABR</h1>\n<p class="example-note" role="note"><strong>Beispieldaten:</strong> Frei erfunden, keine echten Kundendaten.</p>',
+    )
+    expect(content.match(/Beispieldaten/g)).toHaveLength(1)
+  })
+
+  it('a Dokumentation from own exports has no Vermerk, in both formats, and is unchanged by `example: false`', () => {
+    const stand = standOf(fixture('documentation.fixed.txt'))
+    const start: StartObject = { kind: 'schema', name: 'ZDO0' }
+    for (const format of ['html', 'markdown'] as const) {
+      const own = createDocumentation(stand, { start, format }).content
+      expect(own).not.toContain('Beispieldaten')
+      expect(own).not.toContain('class="example-note"')
+      expect(createDocumentation(stand, { start, format, example: false }).content).toBe(own)
+    }
+  })
+
+  it('the Beispiel without the flag has no Vermerk either (the flag decides, not the content)', () => {
+    const content = createDocumentation(standOf(...EXAMPLE_EXPORTS), { start: ZABR, format: 'markdown' }).content
+    expect(content).not.toContain('Beispieldaten')
   })
 })

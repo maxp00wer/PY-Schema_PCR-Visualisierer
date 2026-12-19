@@ -43,6 +43,12 @@ export function renderHtml(doc: DocumentStructure, fonts: readonly EmbeddedFont[
     '<body>',
     '<main>',
     `<h1>${escapeHtml(doc.title)}</h1>`,
+    ...(doc.example
+      ? [
+          `<p class="example-note" role="note"><strong>${escapeHtml(t.exampleNote.label)}:</strong> ` +
+            `${escapeHtml(t.exampleNote.text)}</p>`,
+        ]
+      : []),
     facts(doc.head),
     `<nav aria-labelledby="toc"><h2 id="toc">${escapeHtml(t.toc)}</h2>`,
     `<ul class="toc">${toc.join('')}</ul></nav>`,
@@ -228,6 +234,7 @@ td.note { color: #a16207; min-width: 8em; }
 tr.deactivated td { color: #64748b; }
 tr.deactivated td.note { color: #a16207; }
 .hint { color: #64748b; margin: 8px 0 4px; }
+.example-note { margin: 0 0 12px; padding: 6px 10px; border: 1px solid #fde68a; border-radius: 6px; background: #fffbeb; color: #92400e; }
 .tree { margin-top: 8px; font-size: 14px; }
 .tree ul { border-left: 1px solid #e2e8f0; margin-left: 4px; padding-left: 16px; }
 .tree li { margin: 2px 0; overflow-wrap: anywhere; }

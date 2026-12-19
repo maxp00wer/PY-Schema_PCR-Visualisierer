@@ -18,7 +18,8 @@ import {
  */
 export function renderMarkdown(doc: DocumentStructure): string {
   const t = de.documentation.doc
-  const out: string[] = [`# ${escape(doc.title)}`, '', ...facts(doc.head), '', `## ${escape(t.toc)}`, '']
+  const note = doc.example ? [`> **${escape(t.exampleNote.label)}:** ${escape(t.exampleNote.text)}`, ''] : []
+  const out: string[] = [`# ${escape(doc.title)}`, '', ...note, ...facts(doc.head), '', `## ${escape(t.toc)}`, '']
   for (const entry of doc.toc) out.push(`- [${escape(entry.text)}](#${entry.anchor})`)
   for (const section of doc.sections) out.push('', ...renderSection(section))
   out.push('', ...renderNotes(doc.notes))
