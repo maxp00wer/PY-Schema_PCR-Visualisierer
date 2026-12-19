@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GitCompareArrows, Plus, X } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,7 @@ import { diagramMarksOf } from '@/features/compare/diagram-marks'
 import { Toaster } from '@/components/ui/sonner'
 import { DetailPanel } from '@/features/import/detail-panel'
 import { DiagnosesList } from '@/features/import/diagnoses-list'
+import { asksForExample, withoutExample } from '@/features/example/direct-link'
 import { EXAMPLE_START } from '@/features/example/example'
 import { ExampleMark } from '@/features/example/example-mark'
 import { EmptyState } from '@/features/import/empty-state'
@@ -112,6 +113,15 @@ export default function App() {
     updateExpansion(EXAMPLE_START.root, () => EXAMPLE_START.expanded)
     loadExample()
   }
+  // Direktlink `?beispiel`: opens the Beispiel on startup like „Beispiel laden“. Only once, also when StrictMode runs
+  // the effect twice.
+  const askedForExample = useRef(false)
+  useEffect(() => {
+    if (askedForExample.current || !asksForExample(window.location.search)) return
+    askedForExample.current = true
+    openExample()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- startup only
+  }, [])
   const empty = isEmptyStand(stand)
   const comparing = comparison !== undefined
 
@@ -249,6 +259,8 @@ export default function App() {
                 setSearchKey((key) => key + 1)
                 clearExpansion()
                 reset()
+                // `?beispiel` leaves the address (without reloading), so a reload shows the empty start page.
+                window.history.replaceState(window.history.state, '', withoutExample(window.location.href))
               }}
             />
           )}
