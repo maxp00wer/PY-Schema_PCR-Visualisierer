@@ -40,31 +40,6 @@ import { isEmptyStand } from '@/model'
 const dropExampleFromAddress = () => window.history.replaceState(window.history.state, '', withoutExample(window.location.href))
 
 export default function App() {
-  const {
-    stand: loaded,
-    compare,
-    example,
-    addFiles: importFiles,
-    compareWith,
-    loadExample,
-    compareExample,
-    swap,
-    endComparison,
-    reset,
-  } = useImport()
-  /** Vergleich: the Ausgangsstand (`loaded`) against the Vergleichsstand. */
-  const comparison = useMemo(() => compare && compareStands(loaded, compare), [loaded, compare])
-  /** „Nur Text ausblenden“: a parameter of the queries of the Vergleich, not a new Vergleich (starts off). */
-  const [hideTextOnly, setHideTextOnly] = useState(false)
-  /** Manuelle Zuordnungen: only while the Vergleich runs (in the order they were made). */
-  const [assignments, setAssignments] = useState<readonly Assignment[]>([])
-  /** Vergleichsangaben for the diagram of the Vergleichsstand (every schema and PCR against its wirksamen Partner). */
-  const marks = useMemo(
-    () => comparison && diagramMarksOf(comparison, effectivePartner(comparison, assignments), { hideTextOnly }),
-    [comparison, assignments, hideTextOnly],
-  )
-  /** The Stand that diagram, search and details show: the Vergleichsstand during a Vergleich. */
-  const stand = compare ?? loaded
   /** Diagrammwurzel (centre) and Detailauswahl (right column) are separate. */
   const [root, setRoot] = useState<DiagramRoot>()
   const [selection, setSelection] = useState<Selection>()
@@ -83,21 +58,6 @@ export default function App() {
   const restartHistory = detail.restart
   /** Files waiting for the Zielabfrage (during a Vergleich). */
   const [pending, setPending] = useState<readonly File[]>()
-  // An import keeps the Detailauswahl, Diagrammwurzel and manual Zuordnungen and what the detail column shows, but
-  // starts a new Verlauf; the Vergleich is computed again from both Stände.
-  const load = useCallback(
-    (files: readonly File[], target: LoadTarget) => {
-      restartHistory()
-      importFiles(files, target)
-    },
-    [restartHistory, importFiles],
-  )
-  // During a Vergleich the Zielabfrage asks which Stand the files go to; not in the Beispielvergleich, where own
-  // files replace both Stände.
-  const addFiles = useCallback(
-    (files: readonly File[]) => (compare && !example ? setPending(files) : load(files, 'base')),
-    [compare, example, load],
-  )
   /** Every change of the Detailauswahl from outside (overview, diagram, export, reset) goes here and clears the Verlauf. */
   const selectDetail = useCallback(
     (next: Selection | undefined) => {
@@ -113,20 +73,76 @@ export default function App() {
     (update: (state: ExpansionState) => ExpansionState) => root && updateExpansion(root, update),
     [root, updateExpansion],
   )
-  // „Beispiel laden“: the Beispiel opens with the diagram of its Hauptschema and one Unterschema expanded.
-  const openExample = () => {
-    updateExpansion(EXAMPLE_START.root, () => EXAMPLE_START.expanded)
-    loadExample()
+  // A new view as on the empty start page: no Diagrammwurzel (the first main schema becomes it), no Detailauswahl,
+  // a new Suchfeld and no Klappzustand.
+  const clearView = () => {
+    setRoot(undefined)
+    selectDetail(undefined)
+    setReveal(undefined)
+    setSearchKey((key) => key + 1)
+    clearExpansion()
   }
-  // Direktlink `?beispiel`: opens the Beispiel on startup like „Beispiel laden“. Only once, also when StrictMode runs
-  // the effect twice.
+  const {
+    stand: loaded,
+    compare,
+    example,
+    addFiles: importFiles,
+    compareWith,
+    loadExample,
+    compareExample,
+    swap,
+    endComparison,
+    reset,
+  } = useImport({
+    // The Beispiel opens with the diagram of its Hauptschema and one Unterschema expanded.
+    onExampleLoaded: () => {
+      setRoot(EXAMPLE_START.root)
+      selectDetail({ kind: EXAMPLE_START.root.kind, name: EXAMPLE_START.root.name })
+      updateExpansion(EXAMPLE_START.root, () => EXAMPLE_START.expanded)
+    },
+    // Own files replaced the Beispiel: the view starts afresh, as if the files were loaded on the empty start page,
+    // and `?beispiel` leaves the address (without reloading), so a reload does not bring the Beispiel back.
+    onExampleReplaced: () => {
+      clearView()
+      dropExampleFromAddress()
+    },
+  })
+  /** Vergleich: the Ausgangsstand (`loaded`) against the Vergleichsstand. */
+  const comparison = useMemo(() => compare && compareStands(loaded, compare), [loaded, compare])
+  /** „Nur Text ausblenden“: a parameter of the queries of the Vergleich, not a new Vergleich (starts off). */
+  const [hideTextOnly, setHideTextOnly] = useState(false)
+  /** Manuelle Zuordnungen: only while the Vergleich runs (in the order they were made). */
+  const [assignments, setAssignments] = useState<readonly Assignment[]>([])
+  /** Vergleichsangaben for the diagram of the Vergleichsstand (every schema and PCR against its wirksamen Partner). */
+  const marks = useMemo(
+    () => comparison && diagramMarksOf(comparison, effectivePartner(comparison, assignments), { hideTextOnly }),
+    [comparison, assignments, hideTextOnly],
+  )
+  /** The Stand that diagram, search and details show: the Vergleichsstand during a Vergleich. */
+  const stand = compare ?? loaded
+  // An import keeps the Detailauswahl, Diagrammwurzel and manual Zuordnungen and what the detail column shows, but
+  // starts a new Verlauf; the Vergleich is computed again from both Stände.
+  const load = useCallback(
+    (files: readonly File[], target: LoadTarget) => {
+      restartHistory()
+      importFiles(files, target)
+    },
+    [restartHistory, importFiles],
+  )
+  // During a Vergleich the Zielabfrage asks which Stand the files go to; not in the Beispielvergleich, where own
+  // files replace both Stände.
+  const addFiles = useCallback(
+    (files: readonly File[]) => (compare && !example ? setPending(files) : load(files, 'base')),
+    [compare, example, load],
+  )
+  // Direktlink `?beispiel`: opens the Beispiel on startup like „Beispiel laden“ (`onExampleLoaded` sets up its view).
+  // Only once, also when StrictMode runs the effect twice.
   const askedForExample = useRef(false)
   useEffect(() => {
     if (askedForExample.current || !asksForExample(window.location.search)) return
     askedForExample.current = true
-    openExample()
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- startup only
-  }, [])
+    loadExample()
+  }, [loadExample])
   const empty = isEmptyStand(stand)
   const comparing = comparison !== undefined
 
@@ -139,34 +155,8 @@ export default function App() {
     setAssignments([])
     setHideTextOnly(false)
     setPending(undefined)
-    setRoot(undefined)
-    selectDetail(undefined)
-    setReveal(undefined)
-    setSearchKey((key) => key + 1)
-    clearExpansion()
+    clearView()
   }
-  // A new view as on the empty start page: no Diagrammwurzel (the first main schema becomes it), no Detailauswahl,
-  // a new Suchfeld and no Klappzustand.
-  const clearView = () => {
-    setRoot(undefined)
-    selectDetail(undefined)
-    setReveal(undefined)
-    setSearchKey((key) => key + 1)
-    clearExpansion()
-  }
-  // Own files replaced the Beispiel (or „Neu beginnen“ dropped it): the view starts afresh, as if the files were
-  // loaded on the empty start page.
-  const [wasExample, setWasExample] = useState(false)
-  if (example !== wasExample) {
-    setWasExample(example)
-    if (!example) clearView()
-  }
-  // `?beispiel` leaves the address once the Beispiel is gone (without reloading), so a reload does not bring it back.
-  const hadExample = useRef(false)
-  useEffect(() => {
-    if (hadExample.current && !example) dropExampleFromAddress()
-    hadExample.current = example
-  }, [example])
   const dragging = useWindowDrop(addFiles)
   const showDiagnoses = !empty && selection?.kind === 'diagnoses'
   const showDiagram = !empty && !showDiagnoses && root !== undefined
@@ -280,9 +270,10 @@ export default function App() {
           {!empty && (
             <ResetButton
               onConfirm={() => {
+                // The one place for „Neu beginnen“ (it empties the Stand, so `onExampleReplaced` does not run): a new
+                // view, and `?beispiel` leaves the address also with an own Stand, so a reload shows the empty start page.
                 clearView()
                 reset()
-                // `?beispiel` leaves the address (also with an own Stand), so a reload shows the empty start page.
                 dropExampleFromAddress()
               }}
             />
@@ -322,7 +313,7 @@ export default function App() {
           )}
         >
           {empty ? (
-            <EmptyState onFiles={addFiles} onLoadExample={openExample} />
+            <EmptyState onFiles={addFiles} onLoadExample={loadExample} />
           ) : showDiagnoses ? (
             <DiagnosesList
               stand={comparison && selection.side === 'base' ? comparison.base : stand}
