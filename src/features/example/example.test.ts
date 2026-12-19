@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { emptyStand, type PcrCase, type Stand } from '@/model'
 import { addExport } from '@/parser'
 import { callPathKey } from '@/features/schema-graph'
-import { EXAMPLE_EXPORTS, EXAMPLE_START } from './example'
+import { changeList, changeOf, compareStands } from '@/features/compare/compare'
+import { EXAMPLE_COMPARE_EXPORTS, EXAMPLE_EXPORTS, EXAMPLE_START } from './example'
 
-/** The Stand of the Beispiel, read by the gewöhnlichen Import. */
-function exampleStand(): Stand {
+/** The Stand of the Beispiel (or its Vergleichsfassung), read by the gewöhnlichen Import. */
+function exampleStand(exports = EXAMPLE_EXPORTS): Stand {
   let stand = emptyStand()
-  for (const file of EXAMPLE_EXPORTS) {
+  for (const file of exports) {
     const result = addExport(stand, file)
     if (result.status !== 'accepted') throw new Error(`${file.name}: rejected (${result.reason})`)
     stand = result.stand
@@ -71,5 +72,38 @@ describe('Beispiel', () => {
         : '',
     )
     expect(keys).toContain([...EXAMPLE_START.expanded][0])
+  })
+})
+
+describe('Vergleichsfassung des Beispiels', () => {
+  const compare = exampleStand(EXAMPLE_COMPARE_EXPORTS)
+  const comparison = compareStands(exampleStand(), compare)
+
+  it('is read by the gewöhnlichen Import without any Diagnose or Fehlendes Objekt', () => {
+    expect(compare.exports.length).toBeGreaterThan(0)
+    expect(compare.diagnoses).toEqual([])
+    expect(compare.missing).toEqual([])
+  })
+
+  it('has another file name and stays within 80 columns per line', () => {
+    const names = new Set(EXAMPLE_EXPORTS.map((file) => file.name))
+    for (const file of EXAMPLE_COMPARE_EXPORTS) {
+      expect(names.has(file.name)).toBe(false)
+      for (const line of new TextDecoder().decode(file.bytes).split(/\r?\n/)) expect(line.length, line).toBeLessThanOrEqual(80)
+    }
+  })
+
+  it('yields a changed Schemazeile, a changed PCR, a new and a removed object against the Beispiel', () => {
+    expect(changeOf(comparison, 'compare', 'schema', 'ZAUS')).toBe('changed')
+    expect(changeOf(comparison, 'compare', 'pcr', 'ZA01')).toBe('changed')
+    expect(changeOf(comparison, 'compare', 'pcr', 'ZZ04')).toBe('added')
+    expect(changeOf(comparison, 'base', 'pcr', 'ZZ03')).toBe('removed')
+  })
+
+  it('shows its changes also with „Nur Text ausblenden“', () => {
+    const list = changeList(comparison, { hideTextOnly: true })
+    expect(list.identical).toBe(false)
+    expect(list.schemas.map((e) => e.name)).toContain('ZAUS')
+    expect(list.pcrs.map((e) => e.name)).toEqual(expect.arrayContaining(['ZA01', 'ZZ03', 'ZZ04']))
   })
 })

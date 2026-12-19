@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand } from '@/model'
 import { addExport } from '@/parser'
 import { fixture } from '@/test/fixture'
-import { EXAMPLE_EXPORTS, exampleFiles } from '@/features/example/example'
+import { EXAMPLE_COMPARE_EXPORTS, EXAMPLE_EXPORTS, exampleCompareFiles, exampleFiles } from '@/features/example/example'
 import { loadFiles, type FileOutcome } from './load-files'
 import { createStands, type Load } from './stands'
 
@@ -225,5 +225,69 @@ describe('createStands: Beispiel', () => {
 
     expect(exportNames(stands.current().stand)).toEqual([BASE, MORE])
     expect(stands.current().example).toBe(false)
+  })
+
+  const exampleNames = EXAMPLE_EXPORTS.map((e) => e.name)
+  const compareNames = EXAMPLE_COMPARE_EXPORTS.map((e) => e.name)
+  async function inExampleComparison() {
+    const stands = await withExample()
+    stands.compareExample(exampleCompareFiles())
+    await settle()
+    return stands
+  }
+
+  it('„Beispiel vergleichen“ loads the Vergleichsfassung as Vergleichsstand; the Stände stay the Beispiel', async () => {
+    const stands = await inExampleComparison()
+
+    expect(exportNames(stands.current().stand)).toEqual(exampleNames)
+    expect(exportNames(stands.current().compare)).toEqual(compareNames)
+    expect(stands.current().example).toBe(true)
+  })
+
+  it('„Beispiel vergleichen“ does nothing with an own Stand', async () => {
+    const stands = createStands(loadFiles, () => {}, () => {})
+    stands.addFiles([own(BASE)])
+    stands.compareExample(exampleCompareFiles())
+    await settle()
+
+    expect(exportNames(stands.current().stand)).toEqual([BASE])
+    expect(stands.current().compare).toBeUndefined()
+    expect(stands.current().example).toBe(false)
+  })
+
+  it('„Tauschen“ during the Beispielvergleich keeps the Beispiel; „Vergleich beenden“ returns to the Beispiel', async () => {
+    const stands = await inExampleComparison()
+
+    stands.swap()
+    expect(exportNames(stands.current().stand)).toEqual(compareNames)
+    expect(exportNames(stands.current().compare)).toEqual(exampleNames)
+    expect(stands.current().example).toBe(true)
+    stands.endComparison()
+
+    expect(exportNames(stands.current().stand)).toEqual(exampleNames)
+    expect(stands.current().compare).toBeUndefined()
+    expect(stands.current().example).toBe(true)
+  })
+
+  it('an own file during the Beispielvergleich replaces both Stände by a gewöhnlichen Stand of the own file', async () => {
+    const stands = await inExampleComparison()
+
+    stands.addFiles([own(BASE)], 'compare')
+    await settle()
+
+    expect(exportNames(stands.current().stand)).toEqual([BASE])
+    expect(stands.current().compare).toBeUndefined()
+    expect(stands.current().example).toBe(false)
+  })
+
+  it('a rejected file during the Beispielvergleich leaves it standing', async () => {
+    const stands = await inExampleComparison()
+
+    stands.addFiles([own('foreign-text.txt')])
+    await settle()
+
+    expect(exportNames(stands.current().stand)).toEqual(exampleNames)
+    expect(exportNames(stands.current().compare)).toEqual(compareNames)
+    expect(stands.current().example).toBe(true)
   })
 })
