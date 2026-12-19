@@ -148,6 +148,8 @@ export interface NoteGroup {
 
 export interface DocumentStructure {
   readonly title: string
+  /** The Stand is the Beispiel (PROJ-11): the Kopf carries the Vermerk „Beispieldaten“ right below the title. */
+  readonly example: boolean
   readonly head: readonly Fact[]
   readonly toc: readonly TocEntry[]
   readonly sections: readonly DocSection[]
@@ -205,9 +207,13 @@ function notContainedOf(stand: Stand, start: ObjectRef, closure: Closure): Objec
 
 /**
  * Builds the formatneutrale Struktur of the Dokumentation of `start` (which must be defined in the Stand); with
- * „ohne PCRs“ (Schema as Startobjekt only) without the PCRs.
+ * „ohne PCRs“ (Schema as Startobjekt only) without the PCRs, and with `example` with the Vermerk „Beispieldaten“.
  */
-export function buildStructure(stand: Stand, start: ObjectRef, options: ClosureOptions = {}): DocumentStructure {
+export function buildStructure(
+  stand: Stand,
+  start: ObjectRef,
+  options: ClosureOptions & { readonly example?: boolean } = {},
+): DocumentStructure {
   const closure = closureOf(stand, start, options)
   const t = de.documentation.doc
   // A Sprungmarke only to a contained object; a call to a Fehlendes Objekt or to a PCR left out by „ohne PCRs“ says
@@ -234,6 +240,7 @@ export function buildStructure(stand: Stand, start: ObjectRef, options: ClosureO
   }
   return {
     title: t.title(start.name),
+    example: options.example ?? false,
     head: [
       { label: t.startObject, values: [[link(start, t.section(t.kinds[start.kind], start.name))]] },
       { label: t.exports, values: stand.exports.map((exp) => [t.exportEntry(exp.fileName, exp.date)]) },

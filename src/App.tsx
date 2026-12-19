@@ -370,6 +370,7 @@ export default function App() {
             onBack={detail.canGoBack ? detail.back : undefined}
             mark={mark}
             documentation={!comparing}
+            example={example}
           />
         </aside>
       </div>

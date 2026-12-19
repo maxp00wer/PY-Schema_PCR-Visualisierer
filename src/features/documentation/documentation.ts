@@ -27,6 +27,8 @@ export interface DocumentationRequest {
   readonly fonts?: readonly EmbeddedFont[]
   /** „ohne PCRs“: only the schemas; PCR calls are named „nicht enthalten“. Ignored with a PCR as Startobjekt. */
   readonly withoutPcrs?: boolean
+  /** The Stand is the Beispiel (PROJ-11): the Kopf says „Beispieldaten“. Without it the file has no Vermerk. */
+  readonly example?: boolean
 }
 
 export interface Documentation {
@@ -40,7 +42,7 @@ export type { DocumentationCounts }
 const EXTENSIONS: Readonly<Record<DocumentationFormat, string>> = { html: 'html', markdown: 'md' }
 
 export function createDocumentation(stand: Stand, request: DocumentationRequest): Documentation {
-  const structure = buildStructure(stand, request.start, { withoutPcrs: request.withoutPcrs })
+  const structure = buildStructure(stand, request.start, { withoutPcrs: request.withoutPcrs, example: request.example })
   return {
     content: request.format === 'html' ? renderHtml(structure, request.fonts) : renderMarkdown(structure),
     fileName: fileNameOf(request.start.name, EXTENSIONS[request.format]),

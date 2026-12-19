@@ -469,6 +469,8 @@ export const de = {
     /** Texts inside the generated file. */
     doc: {
       title: (name: string) => `Dokumentation ${name}`,
+      /** Vermerk in the Kopf of a Dokumentation from the Beispiel (PROJ-11), never from own exports. */
+      exampleNote: { label: 'Beispieldaten', text: 'Frei erfunden, keine echten Kundendaten.' },
       startObject: 'Startobjekt',
       exports: 'Exporte',
       exportEntry: (fileName: string, date: string) => (date ? `${fileName}, Druckdatum ${date}` : `${fileName}, ohne Druckdatum`),
