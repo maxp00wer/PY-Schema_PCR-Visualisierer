@@ -16,6 +16,8 @@ import { diagramMarksOf } from '@/features/compare/diagram-marks'
 import { Toaster } from '@/components/ui/sonner'
 import { DetailPanel } from '@/features/import/detail-panel'
 import { DiagnosesList } from '@/features/import/diagnoses-list'
+import { EXAMPLE_START } from '@/features/example/example'
+import { ExampleMark } from '@/features/example/example-mark'
 import { EmptyState } from '@/features/import/empty-state'
 import { FilePickerButton } from '@/features/import/file-picker-button'
 import { OverviewTree } from '@/features/import/overview-tree'
@@ -34,7 +36,17 @@ import { cn } from '@/lib/utils'
 import { isEmptyStand } from '@/model'
 
 export default function App() {
-  const { stand: loaded, compare, addFiles: importFiles, compareWith, swap, endComparison, reset } = useImport()
+  const {
+    stand: loaded,
+    compare,
+    example,
+    addFiles: importFiles,
+    compareWith,
+    loadExample,
+    swap,
+    endComparison,
+    reset,
+  } = useImport()
   /** Vergleich: the Ausgangsstand (`loaded`) against the Vergleichsstand. */
   const comparison = useMemo(() => compare && compareStands(loaded, compare), [loaded, compare])
   /** „Nur Text ausblenden“: a parameter of the queries of the Vergleich, not a new Vergleich (starts off). */
@@ -95,6 +107,11 @@ export default function App() {
     (update: (state: ExpansionState) => ExpansionState) => root && updateExpansion(root, update),
     [root, updateExpansion],
   )
+  // „Beispiel laden“: the Beispiel opens with the diagram of its Hauptschema and one Unterschema expanded.
+  const openExample = () => {
+    updateExpansion(EXAMPLE_START.root, () => EXAMPLE_START.expanded)
+    loadExample()
+  }
   const empty = isEmptyStand(stand)
   const comparing = comparison !== undefined
 
@@ -238,6 +255,7 @@ export default function App() {
           <ThemeToggle />
         </div>
       </header>
+      {example && <ExampleMark />}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-auto md:flex-row md:overflow-visible">
         <aside aria-label={de.shell.navigation} className="shrink-0 border-b bg-card p-3 md:w-[280px] md:overflow-auto md:border-r md:border-b-0">
@@ -269,7 +287,7 @@ export default function App() {
           )}
         >
           {empty ? (
-            <EmptyState onFiles={addFiles} />
+            <EmptyState onFiles={addFiles} onLoadExample={openExample} />
           ) : showDiagnoses ? (
             <DiagnosesList
               stand={comparison && selection.side === 'base' ? comparison.base : stand}

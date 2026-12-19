@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { emptyStand, type Stand } from '@/model'
 import { addExport } from '@/parser'
 import { fixture } from '@/test/fixture'
-import type { FileOutcome } from './load-files'
+import { EXAMPLE_EXPORTS, exampleFiles } from '@/features/example/example'
+import { loadFiles, type FileOutcome } from './load-files'
 import { createStands, type Load } from './stands'
 
 /** A Stand with the exports of the fixtures. */
@@ -125,5 +126,37 @@ describe('createStands: „Tauschen“ while a file is still loading', () => {
     await finish()
 
     expect(exportNames(reported[0])).toEqual(exportNames(standOf(BASE)))
+  })
+})
+
+describe('createStands: Beispiel', () => {
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+
+  it('„Beispiel laden“ reads the Beispiel by the gewöhnlichen Import into a Stand marked as Beispiel', async () => {
+    const stands = createStands(loadFiles, () => {}, () => {})
+
+    stands.loadExample(exampleFiles())
+    await settle()
+
+    expect(stands.current().example).toBe(true)
+    expect(exportNames(stands.current().stand)).toEqual(EXAMPLE_EXPORTS.map((e) => e.name))
+    expect(stands.current().stand.mainSchemas).toEqual(['ZABR'])
+  })
+
+  it('an own Stand is not the Beispiel, and „Neu beginnen“ drops the mark', async () => {
+    const own = createStands(loadFiles, () => {}, () => {})
+    own.addFiles([new File([fixture(BASE).bytes as Uint8Array<ArrayBuffer>], BASE)])
+    await settle()
+    expect(exportNames(own.current().stand)).toEqual([BASE])
+    expect(own.current().example).toBe(false)
+
+    const stands = createStands(loadFiles, () => {}, () => {})
+    stands.loadExample(exampleFiles())
+    await settle()
+    stands.reset()
+    expect(stands.current().example).toBe(false)
+    expect(stands.current().stand.exports).toEqual([])
   })
 })
