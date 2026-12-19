@@ -1,9 +1,10 @@
 import { FileText, FlaskConical, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { de } from '@/i18n/de'
+import { ExportGuide, FeedbackNote } from './export-guide'
 import { FilePickerButton } from './file-picker-button'
 
-/** Centre of the empty Stand: drop field look, file selection, „Beispiel laden“ and privacy notes. */
+/** Centre of the empty Stand: drop field look, file selection, „Beispiel laden“, privacy notes, export guide and Feedback-Satz. */
 export function EmptyState({ onFiles, onLoadExample }: { onFiles: (files: File[]) => void; onLoadExample: () => void }) {
   return (
     <div className="flex max-w-md flex-col items-center gap-3 rounded-lg border-2 border-dashed p-6 text-center sm:p-10">
@@ -21,6 +22,10 @@ export function EmptyState({ onFiles, onLoadExample }: { onFiles: (files: File[]
           <FlaskConical aria-hidden />
           {de.emptyState.loadExample}
         </Button>
+      </div>
+      <div className="mt-2 flex w-full flex-col gap-3 border-t pt-4">
+        <ExportGuide />
+        <FeedbackNote />
       </div>
     </div>
   )
