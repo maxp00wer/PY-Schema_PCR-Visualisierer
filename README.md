@@ -6,7 +6,9 @@ Abrechnungsschemen und Personalrechenregeln (PCR) lesbar machen, für SAP HCM, o
 - Schema als Ablaufdiagramm, Unterschemen und PCR-Aufrufe aufklappbar
 - Querverweise: Wo wird eine Lohnart verarbeitet? Welche PCR ruft welche Operation auf?
 
-Status: in Entwicklung (MVP). Roadmap in [features/INDEX.md](features/INDEX.md), Vision in [docs/PRD.md](docs/PRD.md).
+**App öffnen:** https://maxp00wer.github.io/Schema-Lupe/
+
+Status: erste nutzbare Version. Import, Diagramm, PCR-Ansicht, Querverweise, Vergleich und Dokumentations-Export sind fertig; getestet bisher mit deutschen D000-Schemen. Roadmap in [features/INDEX.md](features/INDEX.md), Vision in [docs/PRD.md](docs/PRD.md).
 
 ## Entwickeln
 
