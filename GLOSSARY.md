@@ -8,6 +8,10 @@ Begriffe rund um SAP-HCM-Abrechnungsschemen und Personalrechenregeln, wie sie di
 Eine einzelne Textdatei mit der Ausgabe von Report RPDASC00, in der Download-Variante „unkonvertiert“.
 _Avoid_: Datei (als Fachbegriff), Upload, Dump
 
+**Beispiel**:
+Mitgelieferte, frei erfundene Exporte, mit denen man die Schema-Lupe ohne eigenen Export ausprobiert, auf Wunsch samt Vergleich. Ein Beispiel wird nie mit eigenen Exporten zu einem Stand zusammengeführt: Eine eigene Datei ersetzt es.
+_Avoid_: Demo, Testdaten, Muster
+
 **Download-Variante**:
 Die Form, in der die SAP GUI die RPDASC00-Liste gespeichert hat: „unkonvertiert“ (festbreitig) oder „Text mit Tabulatoren“. Nur „unkonvertiert“ wird eingelesen, „Text mit Tabulatoren“ wird abgelehnt (ADR 0002).
 _Avoid_: Format, Dateityp
