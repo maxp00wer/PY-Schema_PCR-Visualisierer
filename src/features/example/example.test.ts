@@ -43,6 +43,14 @@ describe('Beispiel', () => {
     }
   })
 
+  it('ends its lines with CRLF like a real download (docs/rpdasc00-format.md), also the Vergleichsfassung', () => {
+    for (const file of [...EXAMPLE_EXPORTS, ...EXAMPLE_COMPARE_EXPORTS]) {
+      const text = new TextDecoder().decode(file.bytes)
+      expect(text, file.name).toContain('\r\n')
+      expect(text.replaceAll('\r\n', ''), file.name).not.toMatch(/[\r\n]/)
+    }
+  })
+
   it('has a deactivated Schemazeile in the Hauptschema', () => {
     expect(stand.schemas.get('ZABR')!.lines.some((l) => l.deactivated)).toBe(true)
   })
