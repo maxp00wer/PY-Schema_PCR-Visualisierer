@@ -36,6 +36,9 @@ import { de } from '@/i18n/de'
 import { cn } from '@/lib/utils'
 import { isEmptyStand } from '@/model'
 
+/** Removes `?beispiel` from the address without reloading. */
+const dropExampleFromAddress = () => window.history.replaceState(window.history.state, '', withoutExample(window.location.href))
+
 export default function App() {
   const {
     stand: loaded,
@@ -140,6 +143,28 @@ export default function App() {
     setSearchKey((key) => key + 1)
     clearExpansion()
   }
+  // A new view as on the empty start page: no Diagrammwurzel (the first main schema becomes it), no Detailauswahl,
+  // a new Suchfeld and no Klappzustand.
+  const clearView = () => {
+    setRoot(undefined)
+    selectDetail(undefined)
+    setReveal(undefined)
+    setSearchKey((key) => key + 1)
+    clearExpansion()
+  }
+  // Own files replaced the Beispiel (or „Neu beginnen“ dropped it): the view starts afresh, as if the files were
+  // loaded on the empty start page.
+  const [wasExample, setWasExample] = useState(false)
+  if (example !== wasExample) {
+    setWasExample(example)
+    if (!example) clearView()
+  }
+  // `?beispiel` leaves the address once the Beispiel is gone (without reloading), so a reload does not bring it back.
+  const hadExample = useRef(false)
+  useEffect(() => {
+    if (hadExample.current && !example) dropExampleFromAddress()
+    hadExample.current = example
+  }, [example])
   const dragging = useWindowDrop(addFiles)
   const showDiagnoses = !empty && selection?.kind === 'diagnoses'
   const showDiagram = !empty && !showDiagnoses && root !== undefined
@@ -253,14 +278,10 @@ export default function App() {
           {!empty && (
             <ResetButton
               onConfirm={() => {
-                setRoot(undefined)
-                selectDetail(undefined)
-                setReveal(undefined)
-                setSearchKey((key) => key + 1)
-                clearExpansion()
+                clearView()
                 reset()
-                // `?beispiel` leaves the address (without reloading), so a reload shows the empty start page.
-                window.history.replaceState(window.history.state, '', withoutExample(window.location.href))
+                // `?beispiel` leaves the address (also with an own Stand), so a reload shows the empty start page.
+                dropExampleFromAddress()
               }}
             />
           )}
