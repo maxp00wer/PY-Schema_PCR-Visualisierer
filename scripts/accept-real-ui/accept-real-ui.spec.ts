@@ -13,20 +13,34 @@
  * (compare-plan.ts), in denselben Breiten und Farbmodi.
  * Die Dokumentation (PROJ-6) des ersten Hauptschemas: Dialog „Dokumentation erstellen“ (hell und dunkel) und die
  * heruntergeladene, im Browser geöffnete HTML-Datei (nur hell, sie hat kein dunkles Layout), je 1440 und 375 px. Die
- * HTML-Datei liegt nur während des Laufs in einem temporären Ordner.
+ * HTML-Datei bleibt neben den Screenshots liegen (`<Export>__dokumentation.html`, enthält Kundenlogik). Die HTML-Datei
+ * zusätzlich an den belasteten Stellen (#112): an den Abschnitt des Schemas und den der PCR mit den meisten Zeilen dieser Dokumentation gescrollt, je
+ * 1440 und 375 px, die Layout-Prüfung auf diesem Abschnitt.
  * Ohne Dateien wird der Lauf übersprungen.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { anchorOf } from '@/features/documentation/structure'
 import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
 import { privateExports, privatePairs, SCREENSHOT_DIR, type PrivatePair } from '../paths'
 import { captureView } from './capture'
 import { COMPARE_VIEW_LABELS, compareScreenshotFile, planCompareViews, type CompareViewPlan } from './compare-plan'
 import { findLayoutProblems, summarizeLayoutProblems } from './layout'
-import { planViews, screenshotFile, screenshotsViewport, THEMES, themesOf, VIEW_LABELS, WIDTHS, type ViewId, type ViewPlan } from './plan'
+import {
+  documentationHtmlFile,
+  isDocumentationHtml,
+  planViews,
+  screenshotFile,
+  screenshotsViewport,
+  THEMES,
+  themesOf,
+  VIEW_LABELS,
+  WIDTHS,
+  type ViewId,
+  type ViewPlan,
+} from './plan'
 import {
   choose,
   chooseHit,
@@ -45,6 +59,7 @@ import {
   SEARCH_GROUP_OF,
   setTheme,
   showDiagnoses,
+  showDocumentationSection,
   waitForToasts,
   type Theme,
 } from './ui'
@@ -56,10 +71,11 @@ const pairs = privatePairs()
 if (exports.length === 0 && pairs.length === 0) test.skip('accept:real:ui: keine Exporte in fixtures/private/', () => {})
 
 /**
- * Brings the view up in the UI and returns the part of the page it is about. „documentation-html“ returns the body
- * of a new page with the opened HTML file (saved to `dir`); the caller closes it.
+ * Brings the view up in the UI and returns the part of the page it is about. The views of the HTML file of the
+ * Dokumentation return a part of a new page with the opened file (saved to `htmlFile`): its body, or the section of the
+ * schema or PCR, scrolled to; the caller closes the page.
  */
-async function show(page: Page, plan: ViewPlan, dir: string): Promise<Locator> {
+async function show(page: Page, plan: ViewPlan, htmlFile: string): Promise<Locator> {
   if ('skipped' in plan) throw new Error(`${plan.view} skipped`)
   // „Start nach dem Import“ shows the import summary; the other views come without it.
   if (plan.view !== 'start') await waitForToasts(page)
@@ -107,7 +123,12 @@ async function show(page: Page, plan: ViewPlan, dir: string): Promise<Locator> {
     case 'documentation-dialog':
       return openDocumentationDialog(page, plan.schema)
     case 'documentation-html':
-      return (await openDocumentationHtml(page, plan.schema, dir)).locator('body')
+      return (await openDocumentationHtml(page, plan.schema, htmlFile)).locator('body')
+    case 'documentation-html-schema':
+    case 'documentation-html-pcr': {
+      const html = await openDocumentationHtml(page, plan.schema, htmlFile)
+      return showDocumentationSection(html, anchorOf({ kind: plan.kind, name: plan.object }))
+    }
     case 'search-hits': {
       const list = await search(page, plan.text)
       await expect(list.getByRole('option').first()).toBeVisible()
@@ -124,12 +145,12 @@ async function show(page: Page, plan: ViewPlan, dir: string): Promise<Locator> {
  * hit list is closed for the switch and opened again in the new theme. The open Dokumentationsdialog covers the
  * page (modal): closed for the switch and opened again. The HTML file of the Dokumentation has no theme.
  */
-async function switchTheme(page: Page, plan: ViewPlan, theme: Theme, target: Locator, dir: string): Promise<Locator> {
-  if (plan.view === 'documentation-html') return target
+async function switchTheme(page: Page, plan: ViewPlan, theme: Theme, target: Locator, htmlFile: string): Promise<Locator> {
+  if (isDocumentationHtml(plan.view)) return target
   if (plan.view === 'documentation-dialog') {
     await page.keyboard.press('Escape')
     await setTheme(page, theme)
-    return show(page, plan, dir)
+    return show(page, plan, htmlFile)
   }
   if (plan.view !== 'search-hits') {
     await setTheme(page, theme)
@@ -137,7 +158,7 @@ async function switchTheme(page: Page, plan: ViewPlan, theme: Theme, target: Loc
   }
   await closeSearch(page)
   await setTheme(page, theme)
-  return show(page, plan, dir)
+  return show(page, plan, htmlFile)
 }
 
 /** One view in one theme and width, as the page shows it right now. */
@@ -175,8 +196,8 @@ for (const { name, path } of exports) {
       'skipped' in p ? [`  übersprungen: ${VIEW_LABELS[p.view]} (${p.skipped})`] : [],
     )
 
-    // The downloaded Dokumentation holds customer logic: only in a temporary folder, removed afterwards.
-    const dir = mkdtempSync(join(tmpdir(), 'accept-real-ui-'))
+    // The downloaded Dokumentation holds customer logic: next to the screenshots (gitignored), overwritten by each download.
+    const htmlFile = join(SCREENSHOT_DIR, documentationHtmlFile(name))
     // A view that fails ends the export; the findings of the views before it are printed anyway.
     try {
       for (const width of WIDTHS) {
@@ -184,18 +205,17 @@ for (const { name, path } of exports) {
         for (const plan of plans) {
           if ('skipped' in plan) continue
           const label = VIEW_LABELS[plan.view]
-          const target = await test.step(`${width}px ${label}`, () => show(page, plan, dir))
+          const target = await test.step(`${width}px ${label}`, () => show(page, plan, htmlFile))
           for (const theme of themesOf(plan.view)) {
-            const shown = await switchTheme(page, plan, theme, target, dir)
+            const shown = await switchTheme(page, plan, theme, target, htmlFile)
             const findings = await capture({ page: shown.page(), target: shown, exportName: name, view: plan.view, theme, width })
             if (findings.length > 0) report.push(`  ${label} ${theme} ${width}px:`, ...findings.map((f) => `    ${f}`))
           }
-          if (plan.view === 'documentation-html') await target.page().close()
+          if (isDocumentationHtml(plan.view)) await target.page().close()
           if (plan.view === 'documentation-dialog') await page.keyboard.press('Escape')
         }
       }
     } finally {
-      rmSync(dir, { recursive: true, force: true })
       console.log([`■ ${name}`, ...report].join('\n'))
     }
   })

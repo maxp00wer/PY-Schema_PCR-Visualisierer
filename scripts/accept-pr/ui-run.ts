@@ -1,7 +1,7 @@
 import { copyFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
-import { DEFAULT_UI_PORT, FRESH_SERVER_ENV, UI_PORT_ENV } from '../accept-ui-env.ts'
+import { DEFAULT_UI_PORT, FRESH_SERVER_ENV, UI_PORT_ENV, uiRunOutputs } from '../accept-ui-env.ts'
 import type { AcceptPrHooks } from './accept-pr.ts'
 
 /**
@@ -87,30 +87,31 @@ export async function chooseUiPort(probe: PortProbe, log: (msg: string) => void)
 const SCREENSHOTS = 'accept-screenshots'
 
 /**
- * Copies the screenshots of `accept:real:ui` from the worktree to `accept-screenshots/pr-<Nummer>/` in the calling
- * checkout `root`, replacing an earlier version of that folder. Only the PNGs of the screenshot folder: the real exports
- * (`fixtures/private/`) stay where they are. Without screenshots an earlier folder is left as it is.
+ * Copies the screenshots of `accept:real:ui` and the downloaded HTML file of the Dokumentation from the worktree to
+ * `accept-screenshots/pr-<Nummer>/` in the calling checkout `root`, replacing an earlier version of that folder. Only the
+ * PNGs and HTML files of the screenshot folder: the real exports (`fixtures/private/`) stay where they are. Without
+ * either an earlier folder is left as it is.
  */
 export async function copyScreenshots(
   { worktree, root, number }: { readonly worktree: string; readonly root: string; readonly number: number },
   log: (msg: string) => void,
 ): Promise<void> {
   const from = join(worktree, SCREENSHOTS)
-  const files = (await readdir(from, { withFileTypes: true }).catch(() => []))
-    .filter((f) => f.isFile() && f.name.endsWith('.png'))
-    .map((f) => f.name)
-  if (files.length === 0) {
+  const names = (await readdir(from, { withFileTypes: true }).catch(() => [])).filter((f) => f.isFile()).map((f) => f.name)
+  const { pngs, htmls } = uiRunOutputs(names)
+  if (pngs.length + htmls.length === 0) {
     log(`Keine Screenshots entstanden; ${SCREENSHOTS}/pr-${number}/ bleibt unverändert.`)
     return
   }
   const to = join(root, SCREENSHOTS, `pr-${number}`)
   await rm(to, { recursive: true, force: true })
   await mkdir(to, { recursive: true })
-  for (const f of files) await copyFile(join(from, f), join(to, f))
-  log(`Screenshots (${files.length}) liegen in ${to}.`)
+  for (const f of [...pngs, ...htmls]) await copyFile(join(from, f), join(to, f))
+  const html = htmls.length > 0 ? ` und HTML-Dateien der Dokumentation (${htmls.length})` : ''
+  log(`Screenshots (${pngs.length})${html} liegen in ${to}.`)
 }
 
-/** The hooks of {@link acceptPr}: a free port for `accept:real:ui`, then the screenshots into `root` (calling checkout). */
+/** The hooks of {@link acceptPr}: a free port for `accept:real:ui`, then screenshots and HTML file into `root` (calling checkout). */
 export function uiRunHooks({
   root,
   probe,

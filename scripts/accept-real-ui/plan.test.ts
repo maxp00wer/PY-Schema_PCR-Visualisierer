@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import type { Stand } from '@/model'
 import { emptyStand } from '@/model/stand'
 import { addExport } from '@/parser'
-import { planViews, screenshotFile, screenshotsViewport, themesOf, type ViewId } from './plan'
+import { documentationHtmlFile, planViews, screenshotFile, screenshotsViewport, themesOf, type ViewId } from './plan'
 
 const standOf = (name: string, bytes: Uint8Array) => {
   const result = addExport(emptyStand(), { name, bytes })
@@ -45,6 +45,8 @@ describe('planViews', () => {
       { view: 'called-from', kind: 'pcr', name: 'ZDP5', missing: false },
       { view: 'documentation-dialog', schema: 'ZD00' },
       { view: 'documentation-html', schema: 'ZD00' },
+      { view: 'documentation-html-schema', schema: 'ZD00', kind: 'schema', object: 'ZD00' },
+      { view: 'documentation-html-pcr', schema: 'ZD00', kind: 'pcr', object: 'ZDP2' },
       { view: 'search-hits', text: 'ADDWT' },
     ])
   })
@@ -69,6 +71,8 @@ describe('planViews', () => {
       { view: 'called-from', skipped: 'kein Aufruf im Export' },
       { view: 'documentation-dialog', schema: 'ZT00' },
       { view: 'documentation-html', schema: 'ZT00' },
+      { view: 'documentation-html-schema', schema: 'ZT00', kind: 'schema', object: 'ZT00' },
+      { view: 'documentation-html-pcr', skipped: 'keine PCR in der Dokumentation des Hauptschemas' },
       { view: 'search-hits', skipped: 'keine Operation zum Suchen' },
     ])
   })
@@ -179,6 +183,59 @@ describe('planViews', () => {
     expect(viewOf(schemaFirst, 'called-from')).toEqual({ view: 'called-from', kind: 'schema', name: 'ZT01', missing: true })
   })
 
+  test('the HTML Dokumentation is shown at the schema and the PCR with the most lines among its own objects', () => {
+    // xref-search: ZX00 (7 lines) and ZXM2 (27 lines) are the largest in the Dokumentation of ZX00.
+    const stand = fixture('xref-search.fixed.txt')
+    expect(viewOf(stand, 'documentation-html-schema')).toEqual({ view: 'documentation-html-schema', schema: 'ZX00', kind: 'schema', object: 'ZX00' })
+    expect(viewOf(stand, 'documentation-html-pcr')).toEqual({ view: 'documentation-html-pcr', schema: 'ZX00', kind: 'pcr', object: 'ZXM2' })
+    // ZTT9 is a second Hauptschema: its larger schema and PCR are not in the Dokumentation of ZTT0.
+    const outside = exportOf(
+      'ZTT0 001 PIT   ZT01 GEN                Erstes Hauptschema',
+      'ZT01*****          ADDWT *',
+      'ZTT9 001 PIT   ZT09 GEN                Zweites Hauptschema',
+      'ZTT9 002 PIT   ZT09 GEN                Zweites Hauptschema',
+      'ZT09*****          ADDWT *',
+      'ZT09*****          ELIMI *',
+    )
+    expect(viewOf(outside, 'documentation-html-schema')).toEqual({ view: 'documentation-html-schema', schema: 'ZTT0', kind: 'schema', object: 'ZTT0' })
+    expect(viewOf(outside, 'documentation-html-pcr')).toEqual({ view: 'documentation-html-pcr', schema: 'ZTT0', kind: 'pcr', object: 'ZT01' })
+  })
+
+  test('on equal lines in the HTML Dokumentation the object that comes first in the document wins', () => {
+    // The Dokumentation lists the PCRs by name, the Stand in order of the export.
+    const stand = exportOf(
+      'ZTT0 001 PIT   ZT02 GEN                ZT02 zuerst im Export',
+      'ZT02*****          ADDWT *',
+      'ZTT0 002 PIT   ZT01 GEN                ZT01 zuerst im Dokument',
+      'ZT01*****          ADDWT *',
+    )
+    expect(viewOf(stand, 'documentation-html-pcr')).toEqual({ view: 'documentation-html-pcr', schema: 'ZTT0', kind: 'pcr', object: 'ZT01' })
+  })
+
+  test('on equal lines of schemas in the HTML Dokumentation the one called first wins', () => {
+    // The Dokumentation lists the schemas in order of their first call, the Stand in order of the export.
+    const line = (schema: string, seq: string) => `${schema} ${seq} PIT   ZT01 GEN                Zeile`
+    const stand = exportOf(
+      ...['001', '002', '003'].map((seq) => line('ZT0A', seq)),
+      'ZTT0 001 COPY  ZT0B                    ZT0B zuerst aufgerufen',
+      'ZTT0 002 COPY  ZT0A                    ZT0A zuerst im Export',
+      ...['001', '002', '003'].map((seq) => line('ZT0B', seq)),
+    )
+    expect(viewOf(stand, 'documentation-html-schema')).toEqual({
+      view: 'documentation-html-schema',
+      schema: 'ZTT0',
+      kind: 'schema',
+      object: 'ZT0B',
+    })
+  })
+
+  test('without a Hauptschema the views of the Dokumentation are skipped with a reason', () => {
+    // Two schemas calling each other: neither is a Hauptschema.
+    const stand = exportOf('ZTT0 001 COPY  ZTT1                    Kreis', 'ZTT1 001 COPY  ZTT0                    Kreis')
+    for (const view of ['documentation-html', 'documentation-html-schema', 'documentation-html-pcr'] as const)
+      expect(viewOf(stand, view)).toEqual({ view, skipped: 'kein Hauptschema' })
+  })
+
   test('the hit list is searched for the name the Operation view chose, as the last view', () => {
     const plan = planViews(fixture('xref-search.fixed.txt'))
     expect(plan.at(-1)).toEqual({ view: 'search-hits', text: 'ADDWT' })
@@ -204,6 +261,12 @@ describe('screenshotFile', () => {
     expect(screenshotFile('D000.txt', 'search-hits', 'dark', 375)).toBe('D000__suchtreffer__dunkel__375px.png')
     expect(screenshotFile('D000.txt', 'documentation-dialog', 'dark', 375)).toBe('D000__dokumentation-dialog__dunkel__375px.png')
     expect(screenshotFile('D000.txt', 'documentation-html', 'light', 1440)).toBe('D000__dokumentation-html__hell__1440px.png')
+    expect(screenshotFile('D000.txt', 'documentation-html-schema', 'light', 375)).toBe(
+      'D000__dokumentation-html-schema-meiste-zeilen__hell__375px.png',
+    )
+    expect(screenshotFile('D000.txt', 'documentation-html-pcr', 'light', 1440)).toBe(
+      'D000__dokumentation-html-pcr-meiste-zeilen__hell__1440px.png',
+    )
   })
 })
 
@@ -219,16 +282,26 @@ describe('screenshotsViewport', () => {
       expect(screenshotsViewport(view, 375)).toBe(false)
   })
 
-  test('the Dokumentation as a person sees it: the dialog over the page, the start of the HTML file', () => {
+  test('the Dokumentation as a person sees it: the dialog over the page, the HTML file at its start or scrolled to the section', () => {
     for (const width of [1440, 375])
-      for (const view of ['documentation-dialog', 'documentation-html'] as const) expect(screenshotsViewport(view, width)).toBe(true)
+      for (const view of ['documentation-dialog', 'documentation-html', 'documentation-html-schema', 'documentation-html-pcr'] as const)
+        expect(screenshotsViewport(view, width)).toBe(true)
   })
 })
 
 describe('themesOf', () => {
   test('the HTML file of the Dokumentation is light only, every other view light and dark', () => {
     expect(themesOf('documentation-html')).toEqual(['light'])
+    expect(themesOf('documentation-html-schema')).toEqual(['light'])
+    expect(themesOf('documentation-html-pcr')).toEqual(['light'])
     expect(themesOf('documentation-dialog')).toEqual(['light', 'dark'])
     expect(themesOf('start')).toEqual(['light', 'dark'])
+  })
+})
+
+describe('documentationHtmlFile', () => {
+  test('names the HTML file of the Dokumentation after the export, one per export', () => {
+    expect(documentationHtmlFile('D000.txt')).toBe('D000__dokumentation.html')
+    expect(documentationHtmlFile('Kunde D000 (Prod).txt')).toBe('Kunde-D000-Prod__dokumentation.html')
   })
 })

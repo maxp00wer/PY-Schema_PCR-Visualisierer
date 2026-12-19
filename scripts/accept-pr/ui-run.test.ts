@@ -84,6 +84,26 @@ describe('copyScreenshots', () => {
     expect(readdirSync(join(root, 'accept-screenshots/pr-42'))).toEqual(['a.png'])
   })
 
+  it('copies the HTML file of the Dokumentation with the screenshots, not the real exports or other files', async () => {
+    const worktree = folder([
+      'accept-screenshots/D000__start__hell__1440px.png',
+      'accept-screenshots/D000__dokumentation.html',
+      'accept-screenshots/notiz.txt',
+      'fixtures/private/D000.txt',
+    ])
+    const root = folder()
+    const logs: string[] = []
+    await copyScreenshots({ worktree, root, number: 42 }, (m) => logs.push(m))
+    expect(readdirSync(root)).toEqual(['accept-screenshots'])
+    expect(readdirSync(join(root, 'accept-screenshots/pr-42')).sort()).toEqual([
+      'D000__dokumentation.html',
+      'D000__start__hell__1440px.png',
+    ])
+    expect(logs).toEqual([
+      `Screenshots (1) und HTML-Dateien der Dokumentation (1) liegen in ${join(root, 'accept-screenshots', 'pr-42')}.`,
+    ])
+  })
+
   it('leaves an earlier folder alone and says so when no screenshots came out', async () => {
     const worktree = folder()
     const root = folder(['accept-screenshots/pr-42/alt.png'])

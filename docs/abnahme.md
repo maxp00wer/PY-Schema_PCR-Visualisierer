@@ -9,7 +9,7 @@ Vor dem Merge, nur lokal: Die Factory hat keine echten Exporte und prüft nur mi
 | Vergleich | beide | zusätzlich jedes Vergleichspaar grün gegen seine `erwartet.json` (beide Richtungen) |
 | Dokumentation | beide | Dokumentationsbilanz grün, Sollwerte aus `dokumentation/erwartet.json` passend; Screenshots von Dialog und HTML-Datei angesehen |
 
-`accept:pr` führt beide Befehle für den Stand des PRs aus. Die Screenshots liegen danach in `accept-screenshots/pr-<Nummer>/`, bei einem Lauf von `accept:real:ui` direkt im Checkout in `accept-screenshots/`.
+`accept:pr` führt beide Befehle für den Stand des PRs aus. Die Screenshots und die HTML-Datei der Dokumentation liegen danach in `accept-screenshots/pr-<Nummer>/`, bei einem Lauf von `accept:real:ui` direkt im Checkout in `accept-screenshots/`.
 
 ## Einen Pull Request prüfen: `npm run accept:pr -- <Nummer>`
 
@@ -19,7 +19,7 @@ Aus einem beliebigen Checkout des Repos aufrufen, zum Beispiel `npm run accept:p
 2. nennt PR-Nummer und geprüften Commit (`accept:pr: Pull Request #<Nummer>, Commit <SHA> (<Branch>)`).
 3. holt den Kopf des PRs (`git fetch origin pull/<Nummer>/head`), prüft, dass er noch der von `gh` genannte Commit ist, und legt dafür einen losgelösten Worktree in einem frischen temporären Ordner (`accept-pr-…`) an.
 4. führt dort `npm ci`, dann `npm run accept:real` und danach `npm run accept:real:ui` aus. Der zweite Lauf startet auch, wenn der erste rot ist. Schlägt `npm ci` fehl, läuft keiner von beiden.
-5. kopiert die Screenshots (`*.png`) nach `accept-screenshots/pr-<Nummer>/` im aufrufenden Checkout. Eine frühere Fassung dieses Ordners wird ersetzt. Entstehen keine Screenshots, bleibt er unverändert. Echte Exporte werden nicht kopiert.
+5. kopiert die Screenshots (`*.png`) und die HTML-Datei der Dokumentation (`*.html`) nach `accept-screenshots/pr-<Nummer>/` im aufrufenden Checkout und meldet `Screenshots (<n>) und HTML-Dateien der Dokumentation (<m>) liegen in <Ordner>.` Eine frühere Fassung dieses Ordners wird ersetzt. Entsteht nichts davon, bleibt er unverändert (`Keine Screenshots entstanden; …`). Echte Exporte und andere Dateien werden nicht kopiert.
 6. entfernt Worktree und temporären Ordner, auch nach einem Fehler oder Abbruch mit Strg+C, auch während `git worktree add` (danach `git worktree prune`). Nach Strg+C beendet es zuerst den laufenden Befehl (z. B. `npm ci`) und wartet auf sein Ende, bevor es löscht. Lässt sich der temporäre Ordner trotzdem nicht entfernen, nennt eine Warnung den Pfad. Das Ergebnis des Laufs ändert sie nicht.
 7. nennt am Ende noch einmal PR-Nummer und Commit und das Ergebnis beider Läufe (auch wenn `git fetch` oder der Worktree fehlschlägt), jeweils `grün`, `rot (Exit-Code n)` oder `nicht gelaufen`, dann `Ergebnis: beide Läufe grün.` oder `Ergebnis: nicht grün.`
 
@@ -143,5 +143,9 @@ Sollwerte am Stand zählen, nicht aus der Dokumentation übernehmen.
 
 - `<Export>__dokumentation-dialog__{hell,dunkel}__{1440,375}px.png`: der Dialog „Dokumentation erstellen“ über der Seite.
 - `<Export>__dokumentation-html__hell__{1440,375}px.png`: die heruntergeladene HTML-Datei, im Browser geöffnet (Anfang der Datei). Nur hell, die Datei hat kein dunkles Layout.
+- `<Export>__dokumentation-html-schema-meiste-zeilen__hell__{1440,375}px.png`: dieselbe HTML-Datei, an den Abschnitt des Schemas mit den meisten Zeilen gescrollt. Zu sehen ist die Schematabelle, nicht Kopf und Inhaltsverzeichnis.
+- `<Export>__dokumentation-html-pcr-meiste-zeilen__hell__{1440,375}px.png`: ebenso an den Abschnitt der PCR mit den meisten Zeilen (Fall-Baum).
 
-Die heruntergeladene Datei liegt nur während des Laufs in einem temporären Ordner und wird danach gelöscht.
+Gezählt werden nur die Objekte, die in dieser Dokumentation stehen (Aufrufhülle des ersten Hauptschemas, mit PCRs), ermittelt aus dem Stand des Imports. Bei Gleichstand gilt die Reihenfolge im Dokument: Schemen in der Reihenfolge ihres ersten Aufrufs, PCRs nach Namen. Die Layout-Prüfung (Überlauf, Überlagerung) läuft auf dem jeweiligen Abschnitt, Treffer stehen wie bei den anderen Ansichten im Bericht des Laufs. Enthält die Dokumentation keine PCR, steht im Bericht `übersprungen: dokumentation-html-pcr-meiste-zeilen (keine PCR in der Dokumentation des Hauptschemas)`; ohne Hauptschema entfallen alle Ansichten der Dokumentation mit `(kein Hauptschema)`.
+
+Die heruntergeladene HTML-Datei bleibt nach dem Lauf neben den Screenshots liegen: `accept-screenshots/<Export>__dokumentation.html`, unter `accept:pr` in `accept-screenshots/pr-<Nummer>/`. Je Export gibt es eine Datei; jeder Lauf überschreibt sie. Am Ende des Laufs steht ihr Pfad unter den Screenshots. Sie enthält Kundenlogik und bleibt wie die Screenshots außerhalb von Git (`accept-screenshots/` ist gitignored), nicht weitergeben.
