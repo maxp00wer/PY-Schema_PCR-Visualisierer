@@ -24,6 +24,14 @@ export const de = {
     hint: 'Die Datei wird nur in deinem Browser gelesen. Nichts wird hochgeladen.',
     noStorage: 'Nichts wird gespeichert, auch nicht im Browser. Nach dem Neuladen der Seite ist der Stand weg.',
     pickFiles: 'Datei auswählen',
+    /** Loads the Beispiel (mitgelieferte, frei erfundene Exporte). */
+    loadExample: 'Beispiel laden',
+    exampleHint: 'Kein Export zur Hand? Das Beispiel ist eine frei erfundene kleine Abrechnung.',
+  },
+  /** Kennzeichnung while the Beispiel is the loaded Stand. */
+  example: {
+    mark: 'Beispieldaten',
+    note: 'Frei erfunden, keine echten Kundendaten.',
   },
   header: {
     addFiles: 'Datei hinzufügen',

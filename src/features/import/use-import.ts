@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { de } from '@/i18n/de'
-import { emptyStand, type Stand } from '@/model'
+import type { Stand } from '@/model'
+import { exampleFiles } from '@/features/example/example'
 import { loadFiles, type FileOutcome } from './load-files'
-import { createStands, type Stands } from './stands'
+import { createStands, initialStands, type Stands } from './stands'
 
 export type { LoadTarget } from './stands'
 
@@ -33,8 +34,20 @@ function report(outcomes: readonly FileOutcome[], stand: Stand) {
  * to them, reporting a summary toast and one error toast per rejected file. Loads run one after another.
  */
 export function useImport() {
-  const [stands, setStands] = useState<Stands>(() => ({ stand: emptyStand() }))
+  const [stands, setStands] = useState<Stands>(initialStands)
   const [actions] = useState(() => createStands(loadFiles, setStands, report, stands))
   const { addFiles, compareWith, swap, endComparison, reset } = actions
-  return { stand: stands.stand, compare: stands.compare, addFiles, compareWith, swap, endComparison, reset }
+  const [loadExample] = useState(() => () => actions.loadExample(exampleFiles()))
+  return {
+    stand: stands.stand,
+    compare: stands.compare,
+    /** The loaded Stand is the Beispiel. */
+    example: stands.example,
+    addFiles,
+    compareWith,
+    loadExample,
+    swap,
+    endComparison,
+    reset,
+  }
 }

@@ -7,7 +7,15 @@ export interface Stands {
   readonly stand: Stand
   /** Vergleichsstand; set only during a Vergleich. */
   readonly compare?: Stand
+  /**
+   * The Stände are the Beispiel (mitgelieferte, frei erfundene Exporte): shown with „Beispieldaten“. False for a Stand
+   * from own exports; an empty Stand is never the Beispiel.
+   */
+  readonly example: boolean
 }
+
+/** The Stände at the start and after „Neu beginnen“: an empty Stand, no Vergleich, not the Beispiel. */
+export const initialStands = (): Stands => ({ stand: emptyStand(), example: false })
 
 /** Target Stand of a load: the loaded Stand (Ausgangsstand) or the Vergleichsstand. */
 export type LoadTarget = 'base' | 'compare'
@@ -25,7 +33,7 @@ export function createStands(
   load: Load,
   onChange: (stands: Stands) => void,
   report: (outcomes: readonly FileOutcome[], stand: Stand) => void,
-  initial: Stands = { stand: emptyStand() },
+  initial: Stands = initialStands(),
 ) {
   let current = initial
   let queue = Promise.resolve()
@@ -47,7 +55,7 @@ export function createStands(
     addFiles(files: readonly File[], target: LoadTarget = 'base') {
       const asked = swaps
       /** Where the chosen Stand is now: on the other side after each „Tauschen“ since the files were added. */
-      const side = (): keyof Stands => ((target === 'compare') === ((swaps - asked) % 2 === 0) ? 'compare' : 'stand')
+      const side = (): 'stand' | 'compare' => ((target === 'compare') === ((swaps - asked) % 2 === 0) ? 'compare' : 'stand')
       enqueue(async () => {
         const into = current[side()]
         // The Vergleich ended before the load started: the files go nowhere.
@@ -72,18 +80,30 @@ export function createStands(
       })
     },
 
+    /**
+     * „Beispiel laden“: the exports of the Beispiel go through the gewöhnlichen Import into a new Stand that is marked
+     * as the Beispiel (only if at least one export was accepted).
+     */
+    loadExample(files: readonly File[]) {
+      enqueue(async () => {
+        const { stand: next, outcomes } = await load(emptyStand(), files)
+        if (outcomes.some((o) => o.result.status === 'accepted')) update({ stand: next, example: true })
+        report(outcomes, next)
+      })
+    },
+
     /** „Vergleich beenden“: drops the Vergleichsstand. */
-    endComparison: () => update({ stand: current.stand }),
+    endComparison: () => update({ stand: current.stand, example: current.example }),
 
     /** „Tauschen“: the Vergleichsstand becomes the Ausgangsstand and vice versa. */
     swap() {
       const { stand, compare } = current
       if (!compare) return
       swaps++
-      update({ stand: compare, compare: stand })
+      update({ ...current, stand: compare, compare: stand })
     },
 
     /** „Neu beginnen“: empties the Stand (and the Vergleichsstand, which ends the Vergleich). */
-    reset: () => update({ stand: emptyStand() }),
+    reset: () => update(initialStands()),
   }
 }
