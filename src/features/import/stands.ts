@@ -47,16 +47,31 @@ export function createStands(
   const enqueue = (task: () => Promise<void>) => {
     queue = queue.then(task)
   }
+  /**
+   * Own files while the Beispiel is loaded (also during the Beispielvergleich): they form a new, gewöhnlichen Stand
+   * on their own, as if starting afresh, instead of joining the Beispiel. Replaced only if at least one export was
+   * accepted and the Beispiel is still loaded („Neu beginnen“ in the meantime drops the files); otherwise the
+   * Beispiel stays.
+   */
+  const replaceExample = async (files: readonly File[]) => {
+    const { stand: next, outcomes } = await load(emptyStand(), files)
+    if (current.example && outcomes.some((o) => o.result.status === 'accepted')) update({ stand: next, example: false })
+    report(outcomes, next)
+  }
 
   return {
     current: () => current,
 
-    /** Adds files to the loaded Stand, or during a Vergleich to the chosen Stand. */
+    /**
+     * Adds files to the loaded Stand, or during a Vergleich to the chosen Stand. Own files replace the Beispiel
+     * (`replaceExample`).
+     */
     addFiles(files: readonly File[], target: LoadTarget = 'base') {
       const asked = swaps
       /** Where the chosen Stand is now: on the other side after each „Tauschen“ since the files were added. */
       const side = (): 'stand' | 'compare' => ((target === 'compare') === ((swaps - asked) % 2 === 0) ? 'compare' : 'stand')
       enqueue(async () => {
+        if (current.example) return replaceExample(files)
         const into = current[side()]
         // The Vergleich ended before the load started: the files go nowhere.
         if (!into) return
@@ -70,10 +85,12 @@ export function createStands(
 
     /**
      * „Vergleichen mit …“: loads the files into a new, empty Vergleichsstand. The Vergleich starts only if at least
-     * one export was accepted; otherwise the app stays in the gewohnten Stand.
+     * one export was accepted; otherwise the app stays in the gewohnten Stand. With the Beispiel loaded no Vergleich
+     * starts: the files replace the Beispiel (`replaceExample`).
      */
     compareWith(files: readonly File[]) {
       enqueue(async () => {
+        if (current.example) return replaceExample(files)
         const { stand: next, outcomes } = await load(emptyStand(), files)
         if (outcomes.some((o) => o.result.status === 'accepted')) update({ ...current, compare: next })
         report(outcomes, next)

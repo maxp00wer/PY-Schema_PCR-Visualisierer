@@ -159,4 +159,71 @@ describe('createStands: Beispiel', () => {
     expect(stands.current().example).toBe(false)
     expect(stands.current().stand.exports).toEqual([])
   })
+
+  const own = (name: string) => new File([fixture(name).bytes as Uint8Array<ArrayBuffer>], name)
+  async function withExample() {
+    const stands = createStands(loadFiles, () => {}, () => {})
+    stands.loadExample(exampleFiles())
+    await settle()
+    return stands
+  }
+
+  it('an own file added to the Beispiel replaces it by a gewöhnlichen Stand of the own file only', async () => {
+    const stands = await withExample()
+
+    stands.addFiles([own(BASE)])
+    await settle()
+
+    expect(exportNames(stands.current().stand)).toEqual([BASE])
+    expect(stands.current().example).toBe(false)
+    expect(stands.current().compare).toBeUndefined()
+  })
+
+  it('„Vergleichen mit …“ with the Beispiel starts no Vergleich but makes the files the gewöhnlichen Stand', async () => {
+    const stands = await withExample()
+
+    stands.compareWith([own(BASE), own(MORE)])
+    await settle()
+
+    expect(exportNames(stands.current().stand)).toEqual([BASE, MORE])
+    expect(stands.current().compare).toBeUndefined()
+    expect(stands.current().example).toBe(false)
+  })
+
+  it('a rejected file leaves the Beispiel and reports the rejection', async () => {
+    const reported: (readonly FileOutcome[])[] = []
+    const stands = createStands(loadFiles, () => {}, (outcomes) => reported.push(outcomes))
+    stands.loadExample(exampleFiles())
+    await settle()
+
+    stands.addFiles([own('tab-variant-6-fields.txt')])
+    stands.compareWith([own('foreign-text.txt')])
+    await settle()
+
+    expect(stands.current().example).toBe(true)
+    expect(exportNames(stands.current().stand)).toEqual(EXAMPLE_EXPORTS.map((e) => e.name))
+    expect(stands.current().compare).toBeUndefined()
+    expect(reported.slice(1).map((outcomes) => outcomes.map((o) => o.result.status))).toEqual([['rejected'], ['rejected']])
+  })
+
+  it('of several files only the accepted ones form the new Stand', async () => {
+    const stands = await withExample()
+
+    stands.addFiles([own('tab-variant-6-fields.txt'), own(BASE), own('foreign-text.txt')])
+    await settle()
+
+    expect(exportNames(stands.current().stand)).toEqual([BASE])
+    expect(stands.current().example).toBe(false)
+  })
+
+  it('a second own file then joins the own Stand as usual', async () => {
+    const stands = await withExample()
+
+    stands.addFiles([own(BASE)])
+    stands.addFiles([own(MORE)])
+    await settle()
+
+    expect(exportNames(stands.current().stand)).toEqual([BASE, MORE])
+    expect(stands.current().example).toBe(false)
+  })
 })
