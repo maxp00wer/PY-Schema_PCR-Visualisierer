@@ -28,6 +28,23 @@ export const de = {
     loadExample: 'Beispiel laden',
     exampleHint: 'Kein Export zur Hand? Das Beispiel ist eine frei erfundene kleine Abrechnung.',
   },
+  /** Zugeklappter Abschnitt on the start page: how to create a RPDASC00 export (no selection-screen field names). */
+  exportGuide: {
+    title: 'Wie erzeuge ich den Export?',
+    runReport: 'Im SAP-System den Report RPDASC00 für das gewünschte Abrechnungsschema ausführen.',
+    includeSubobjects: 'Dabei die Unterschemen und Rechenregeln mit ausgeben lassen.',
+    /** Step with the menu path; the path itself is shown highlighted between before and after. */
+    saveBefore: 'Die Liste über ',
+    savePath: 'Liste → Exportieren → Lokale Datei → unkonvertiert',
+    saveAfter: ' als Textdatei speichern.',
+    loadFile: 'Die gespeicherte Datei hier ablegen oder über „Datei auswählen“ laden.',
+  },
+  /** Feedback-Satz on the start page; the address is a mailto link. */
+  feedback: {
+    address: 'schema-lupe@gmx.de',
+    before: 'Rückmeldungen gern an ',
+    after: '. Bitte keine Kundenexporte schicken.',
+  },
   /** Kennzeichnung while the Beispiel is the loaded Stand. */
   example: {
     mark: 'Beispieldaten',
