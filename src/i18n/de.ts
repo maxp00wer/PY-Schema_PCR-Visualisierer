@@ -7,6 +7,9 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
 }
 
+/** Kennzeichnung of the Beispiel: in the app (strip under the header) and in the Kopf of its Dokumentation. */
+const exampleNote = { label: 'Beispieldaten', text: 'Frei erfunden, keine echten Kundendaten.' } as const
+
 export const de = {
   app: {
     name: 'Schema-Lupe',
@@ -24,6 +27,33 @@ export const de = {
     hint: 'Die Datei wird nur in deinem Browser gelesen. Nichts wird hochgeladen.',
     noStorage: 'Nichts wird gespeichert, auch nicht im Browser. Nach dem Neuladen der Seite ist der Stand weg.',
     pickFiles: 'Datei auswählen',
+    /** Loads the Beispiel (mitgelieferte, frei erfundene Exporte). */
+    loadExample: 'Beispiel laden',
+    exampleHint: 'Kein Export zur Hand? Das Beispiel ist eine frei erfundene kleine Abrechnung.',
+  },
+  /** Zugeklappter Abschnitt on the start page: how to create a RPDASC00 export (no selection-screen field names). */
+  exportGuide: {
+    title: 'Wie erzeuge ich den Export?',
+    runReport: 'Im SAP-System den Report RPDASC00 für das gewünschte Abrechnungsschema ausführen.',
+    includeSubobjects: 'Dabei die Unterschemen und Rechenregeln mit ausgeben lassen.',
+    /** Step with the menu path; the path itself is shown highlighted between before and after. */
+    saveBefore: 'Die Liste über ',
+    savePath: 'Liste → Exportieren → Lokale Datei → unkonvertiert',
+    saveAfter: ' als Textdatei speichern.',
+    loadFile: 'Die gespeicherte Datei hier ablegen oder über „Datei auswählen“ laden.',
+  },
+  /** Feedback-Satz on the start page; the address is a mailto link. */
+  feedback: {
+    address: 'schema-lupe@gmx.de',
+    before: 'Rückmeldungen gern an ',
+    after: '. Bitte keine Kundenexporte schicken.',
+  },
+  /** Kennzeichnung while the Beispiel is the loaded Stand. */
+  example: {
+    mark: exampleNote.label,
+    note: exampleNote.text,
+    /** Starts the Vergleich of the Beispiel with its mitgelieferten, geänderten Fassung (only with the Beispiel loaded). */
+    compare: 'Beispiel vergleichen',
   },
   header: {
     addFiles: 'Datei hinzufügen',
@@ -442,6 +472,8 @@ export const de = {
     /** Texts inside the generated file. */
     doc: {
       title: (name: string) => `Dokumentation ${name}`,
+      /** Vermerk in the Kopf of a Dokumentation from the Beispiel (PROJ-11), never from own exports. */
+      exampleNote,
       startObject: 'Startobjekt',
       exports: 'Exporte',
       exportEntry: (fileName: string, date: string) => (date ? `${fileName}, Druckdatum ${date}` : `${fileName}, ohne Druckdatum`),

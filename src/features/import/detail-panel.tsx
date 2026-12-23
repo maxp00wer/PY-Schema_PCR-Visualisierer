@@ -34,6 +34,7 @@ export function DetailPanel({
   onBack,
   mark,
   documentation = false,
+  example = false,
 }: {
   stand: Stand
   /** The Vergleich, if any: source of the Gegenüberstellung. */
@@ -54,6 +55,8 @@ export function DetailPanel({
   mark?: ReactNode
   /** Offers „Dokumentation erstellen“ for a shown schema of the Stand (never in a Vergleich). */
   documentation?: boolean
+  /** The Stand is the Beispiel (PROJ-11): its Dokumentation says „Beispieldaten“. */
+  example?: boolean
 }) {
   return (
     <>
@@ -74,6 +77,7 @@ export function DetailPanel({
         onOpenSchemaLine={onOpenSchemaLine}
         onMarkLine={onMarkLine}
         documentation={documentation}
+        example={example}
       />
     </>
   )
@@ -89,6 +93,7 @@ function DetailContent({
   onOpenSchemaLine,
   onMarkLine,
   documentation,
+  example,
 }: {
   stand: Stand
   comparison?: Comparison
@@ -99,6 +104,7 @@ function DetailContent({
   onOpenSchemaLine?: (line: SchemaLineRef) => void
   onMarkLine?: (line: SchemaLineRef) => void
   documentation: boolean
+  example: boolean
 }) {
   if (selection?.kind === 'comparison' && selection.objectKind === 'schema' && comparison) {
     const diff = schemaDiffOf(comparison, selection.baseName, selection.compareName)
@@ -140,7 +146,7 @@ function DetailContent({
           lineNo={selection.kind === 'schema-line' ? selection.lineNo : undefined}
           callSites={<CallSitesSection stand={stand} object={{ kind: 'schema', name: schema.name }} onJump={onJump} onOpenSchemaLine={onOpenSchemaLine} />}
           onOpen={onOpenAsDiagram && (() => onOpenAsDiagram({ kind: 'schema', name: schema.name }))}
-          actions={documentation && <DocumentationButton stand={stand} start={{ kind: 'schema', name: schema.name }} />}
+          actions={documentation && <DocumentationButton stand={stand} start={{ kind: 'schema', name: schema.name }} example={example} />}
         />
       )
   }
@@ -164,7 +170,7 @@ function DetailContent({
           }
           marked={selection.source}
           onOpen={onOpenAsDiagram && (() => onOpenAsDiagram({ kind: 'pcr', name: pcr.name }))}
-          actions={documentation && <DocumentationButton stand={stand} start={{ kind: 'pcr', name: pcr.name }} />}
+          actions={documentation && <DocumentationButton stand={stand} start={{ kind: 'pcr', name: pcr.name }} example={example} />}
           onJump={
             onJump &&
             ((name) =>
